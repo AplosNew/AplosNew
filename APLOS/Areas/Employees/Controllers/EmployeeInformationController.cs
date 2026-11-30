@@ -3515,8 +3515,10 @@ left join ORG.Entity EN on EN.Id = dte.EntityId";
                 string lostRng = "R" + groupStart + "C" + colLostTime + ":R" + groupEnd + "C" + colLostTime;
 
                 sheet.Range[groupStart, colStandardEfficiency].FormulaR1C1 =
-                    "=IF((SUM(" + availRng + ")-SUM(" + lostRng + "))<=0,0,SUM(" + produceRng + ")/(SUM(" + availRng + ")-SUM(" + lostRng + ")))";
-                sheet.Range[groupStart, colStandardEfficiency].NumberFormat = "0.00";
+    "=IF(OR(SUM(" + availRng + ")<=0,(SUM(" + availRng + ")-SUM(" + lostRng + "))<=0),0,SUM(" + produceRng + ")/(SUM(" + availRng + ")-SUM(" + lostRng + ")))";
+                //sheet.Range[groupStart, colStandardEfficiency].FormulaR1C1 =
+                //    "=IF((SUM(" + availRng + ")-SUM(" + lostRng + "))<=0,0,SUM(" + produceRng + ")/(SUM(" + availRng + ")-SUM(" + lostRng + ")))";
+                //sheet.Range[groupStart, colStandardEfficiency].NumberFormat = "0.00";
 
                 // একাধিক রো থাকলে merge
                 if (groupEnd > groupStart)
@@ -3530,6 +3532,8 @@ left join ORG.Entity EN on EN.Id = dte.EntityId";
                     }
                 }
             }
+            sheet.Range[5, colOverAllEfficiency, row - 1, colStandardEfficiency].NumberFormat = "0.00%";
+
             sheet.UsedRange.CellStyle.Font.Size = 8;
             sheet.Range["A1:" + reportUtility.GetColumnNameForXls(colLast) + "1"].Merge();
             sheet.Range["A1:" + reportUtility.GetColumnNameForXls(colLast) + "1"].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
