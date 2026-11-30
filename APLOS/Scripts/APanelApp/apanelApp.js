@@ -537,6 +537,7 @@ angular.module("apanelApp", ["ngRoute", "ngCookies", "angularUtils.directives.di
     .controller("IncentiveTypeController", IncentiveTypeController)
     .controller("workCenterGroupController", workCenterGroupController)
     .controller("dashboardBaseController", dashboardBaseController)
+    .controller("GatePassReasonMasterController", GatePassReasonMasterController)
 
     
 

@@ -442,5 +442,10 @@ function ProductConfig($routeProvider, $locationProvider) {
             templateUrl: 'Products/PurchaseOrder/ServiceAcknowledgement',
             controller: 'ServiceAcknowledgementController'
         })
+
+        .when('/gatepass-reason', {
+            templateUrl: 'Products/GatePassRegister/GatePassReasonMaster',
+            controller: 'GatePassReasonMasterController'
+        })
         ;
 }
