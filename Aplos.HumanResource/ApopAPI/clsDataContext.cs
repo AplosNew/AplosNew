@@ -15313,7 +15313,9 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
 
 
-        public string PostUpdateToolIssueControl(IEnumerable<ToolIssueControl> DataToSave)
+
+        public string PostUpdateToolIssueControl(
+            IEnumerable<ToolIssueControl> DataToSave)
         {
             try
             {
@@ -15325,25 +15327,53 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 if (items.Count == 0)
                     return "";
 
+                // ------------------------------------------
+                // 1. Validate and prepare input
+                // ------------------------------------------
+
+                var validItems = items
+                    .Where(x => !string.IsNullOrWhiteSpace(x.ToolItemDetailId))
+                    .ToList();
+
+                if (validItems.Count == 0)
+                    throw new Exception("No valid ToolItemDetailId found.");
+
+                // Prevent ambiguous duplicate tool IDs
+                var duplicateIds = validItems
+                    .GroupBy(
+                        x => x.ToolItemDetailId.Trim(),
+                        StringComparer.OrdinalIgnoreCase)
+                    .Where(g => g.Count() > 1)
+                    .Select(g => g.Key)
+                    .ToList();
+
+                if (duplicateIds.Count > 0)
+                {
+                    throw new Exception(
+                        "Duplicate ToolItemDetailId found: " +
+                        string.Join(", ", duplicateIds));
+                }
+
+                // Create lookup for matching UpdatedBy
+                var itemLookup = validItems.ToDictionary(
+                    x => x.ToolItemDetailId.Trim(),
+                    x => x,
+                    StringComparer.OrdinalIgnoreCase);
+
+                var toolIds = itemLookup.Keys.ToList();
+
+                string toolIdList = string.Join(",",
+                    toolIds.Select(id =>
+                        "N'" + id.Replace("'", "''") + "'"));
+
                 ConnectionManager.DAL.ConManager con =
                     new ConnectionManager.DAL.ConManager("1");
 
-                // Get distinct Tool IDs
-                var toolIds = items
-                    .Where(x => !string.IsNullOrWhiteSpace(x.ToolItemDetailId))
-                    .Select(x => x.ToolItemDetailId.Trim())
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-
-                if (toolIds.Count == 0)
-                    throw new Exception("No valid ToolItemDetailId found.");
+                DateTime updateDate = DateTime.Now;
 
                 // ------------------------------------------
-                // 1. Prepare ToolIssueControl dataset
+                // 2. Get pending ToolIssueControl records
                 // ------------------------------------------
-
-                string toolIdList = string.Join(",",
-                    toolIds.Select(id => "N'" + id.Replace("'", "''") + "'"));
 
                 DataSet dsMaster;
 
@@ -15363,34 +15393,59 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                     dsMaster.Tables[0].Rows.Count == 0)
                 {
                     throw new Exception(
-                        "No pending Tool Issue records found for the selected tools.");
+                        "No pending Tool Issue records found.");
                 }
 
-                // Update all matching pending issue records
-                foreach (DataRow dr in dsMaster.Tables[0].Rows)
-                {
-                    var matchingItem = items.FirstOrDefault(x =>
-                        string.Equals(
-                            x.ToolItemDetailId?.Trim(),
-                            dr["ToolItemDetailId"]?.ToString()?.Trim(),
-                            StringComparison.OrdinalIgnoreCase));
+                DataTable masterTable = dsMaster.Tables[0];
 
-                    if (matchingItem == null)
+                // Track which tools have pending issue records
+                HashSet<string> updatedToolIds =
+                    new HashSet<string>(
+                        StringComparer.OrdinalIgnoreCase);
+
+                string masterId = "";
+
+                // ------------------------------------------
+                // 3. Update all pending issue records
+                // ------------------------------------------
+
+                foreach (DataRow dr in masterTable.Rows)
+                {
+                    string toolId =
+                        dr["ToolItemDetailId"]?.ToString()?.Trim() ?? "";
+
+                    if (!itemLookup.TryGetValue(toolId, out ToolIssueControl item))
                         continue;
 
                     dr.BeginEdit();
 
-                    dr["UpdatedBy"] = matchingItem.UpdatedBy ?? "";
-                    dr["UpdatedDate"] = DateTime.Now;
+                    dr["UpdatedBy"] = item.UpdatedBy ?? "";
+                    dr["UpdatedDate"] = updateDate;
 
                     dr.EndEdit();
+
+                    updatedToolIds.Add(toolId);
+
+                    if (string.IsNullOrWhiteSpace(masterId))
+                    {
+                        masterId = dr["Id"]?.ToString() ?? "";
+                    }
                 }
 
-                // Keep first updated master ID for response
-                string masterId = dsMaster.Tables[0].Rows[0]["Id"].ToString();
+                // Ensure every requested tool has a pending issue
+                var missingIssueIds = toolIds
+                    .Where(id => !updatedToolIds.Contains(id))
+                    .ToList();
+
+                if (missingIssueIds.Count > 0)
+                {
+                    throw new Exception(
+                        "Pending issue record not found for Tool IDs: " +
+                        string.Join(", ", missingIssueIds));
+                }
 
                 // ------------------------------------------
-                // 2. Prepare ToolItemDetail dataset
+                // 4. Get ToolItemDetail records
                 // ------------------------------------------
 
                 DataSet dsTool;
@@ -15407,20 +15462,43 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                     "1");
 
                 if (dsTool.Tables.Count == 0)
-                    throw new Exception("ToolItemDetail table was not returned.");
-
-                if (dsTool.Tables[0].Rows.Count != toolIds.Count)
                     throw new Exception(
-                        "One or more ToolItemDetail records were not found.");
+                        "ToolItemDetail table was not returned.");
 
-                // Make tools available again
-                foreach (DataRow toolRow in dsTool.Tables[0].Rows)
+                DataTable toolTable = dsTool.Tables[0];
+
+                // Validate all requested tools exist
+                var foundToolIds = toolTable.AsEnumerable()
+                    .Select(row =>
+                        row["Id"]?.ToString()?.Trim() ?? "")
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                var missingTools = toolIds
+                    .Where(id => !foundToolIds.Contains(id))
+                    .ToList();
+
+                if (missingTools.Count > 0)
                 {
-                    toolRow["IsAvalable"] = 1;
+                    throw new Exception(
+                        "Tool records not found for IDs: " +
+                        string.Join(", ", missingTools));
                 }
 
                 // ------------------------------------------
-                // 3. Save both datasets in ONE call
+                // 5. Make all tools available
+                // ------------------------------------------
+
+                foreach (DataRow toolRow in toolTable.Rows)
+                {
+                    toolRow.BeginEdit();
+
+                    toolRow["IsAvalable"] = 1;
+
+                    toolRow.EndEdit();
+                }
+
+                // ------------------------------------------
+                // 6. Save both datasets together
                 // ------------------------------------------
 
                 clsStaticInfo info = new clsStaticInfo();
@@ -15438,6 +15516,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 return ex.ToString();
             }
         }
+
 
 
 
