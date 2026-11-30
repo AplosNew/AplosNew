@@ -15290,7 +15290,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 if (dsTool.Tables.Count == 0)
                     throw new Exception("ToolItemDetail table was not returned.");
 
-                if (!dsTool.Tables[0].Columns.Contains("IsAvalable"))
+                if (!dsTool.Tables[0].Columns.Contains("IsAvailable"))
                     throw new Exception(
                         "IsAvalable column does not exist in ToolItemDetail.");
 
