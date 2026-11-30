@@ -15197,7 +15197,8 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
 
 
-        public string SaveToolIssueControl(IEnumerable<ToolIssueControl> DataToSave)
+        public string SaveToolIssueControl(
+     IEnumerable<ToolIssueControl> DataToSave)
         {
             try
             {
@@ -15210,14 +15211,13 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 if (items.Count == 0)
                     return "";
 
-                string tableName = "[dbo].[ToolIssueControl]";
-                string lastId = "";
+                string tableName = "dbo.ToolIssueControl";
 
                 ConnectionManager.DAL.ConManager con =
                     new ConnectionManager.DAL.ConManager("1");
 
                 // ------------------------------------------
-                // 1. Prepare ToolIssueControl dataset
+                // 1. Prepare ToolIssueControl Dataset
                 // ------------------------------------------
 
                 DataSet dsMaster;
@@ -15228,43 +15228,53 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                     false,
                     "1");
 
+                if (dsMaster.Tables.Count == 0)
+                    throw new Exception("ToolIssueControl table not found.");
+
                 foreach (ToolIssueControl item in items)
                 {
                     if (string.IsNullOrWhiteSpace(item.ToolItemDetailId))
                         throw new Exception("ToolItemDetailId is required.");
 
-                    clsGenID genid = new clsGenID();
-                    genid.GenID(tableName, out lastId);
-
                     DataRow dr = dsMaster.Tables[0].NewRow();
 
-                    dr["Id"] = lastId;
-                    dr["ToolItemDetailId"] = item.ToolItemDetailId;
+                    // Id is IDENTITY, so do not assign it.
+
+                    dr["ToolItemDetailId"] = item.ToolItemDetailId.Trim();
                     dr["IssueDateTime"] = DateTime.Now;
                     dr["ByIssueId"] = item.ByIssueId ?? "";
                     dr["ToIssueId"] = item.ToIssueId ?? "";
-                    dr["Addedby"] = item.AddedBy ?? "";
                     dr["Remarks"] = item.Remarks ?? "";
+
+                    // Your database column is NOT NULL.
+                    dr["ReturnDateTime"] = new DateTime(1900, 1, 1);
+
+                    dr["AddedBy"] = item.AddedBy ?? "";
                     dr["AddedDate"] = DateTime.Now;
                     dr["AddedFromIP"] = ":01";
 
                     dsMaster.Tables[0].Rows.Add(dr);
                 }
 
-                // ------------------------------------------
-                // 2. Prepare ToolItemDetail update dataset
-                // ------------------------------------------
+                // Save issue records.
+                clsStaticInfo info = new clsStaticInfo();
 
-                DataSet dsTool;
+                info.SaveDataSets(dsMaster);
+
+                // ------------------------------------------
+                // 2. Prepare ToolItemDetail Dataset
+                // ------------------------------------------
 
                 var toolIds = items
                     .Select(x => x.ToolItemDetailId.Trim())
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
-                // Escape values before constructing IN clause
                 string toolIdList = string.Join(",",
-                    toolIds.Select(id => "N'" + id.Replace("'", "''") + "'"));
+                    toolIds.Select(id =>
+                        "N'" + id.Replace("'", "''") + "'"));
+
+                DataSet dsTool;
 
                 string toolQuery = @"
             SELECT *
@@ -15280,34 +15290,29 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 if (dsTool.Tables.Count == 0)
                     throw new Exception("ToolItemDetail table was not returned.");
 
+                if (!dsTool.Tables[0].Columns.Contains("IsAvalable"))
+                    throw new Exception(
+                        "IsAvalable column does not exist in ToolItemDetail.");
+
                 if (dsTool.Tables[0].Rows.Count != toolIds.Count)
-                    throw new Exception("One or more ToolItemDetail records were not found.");
+                    throw new Exception(
+                        "One or more ToolItemDetail records were not found.");
 
                 foreach (DataRow toolRow in dsTool.Tables[0].Rows)
                 {
-                    toolRow["IsAvalable"] = 0;
+                    toolRow["IsAvailable"] = 0;
                 }
 
-                // ------------------------------------------
-                // 3. Save both datasets in ONE call
-                // ------------------------------------------
+                // Save availability update separately.
+                info.SaveDataSets(dsTool);
 
-                clsStaticInfo info = new clsStaticInfo();
-
-                info.SaveDataSets(new DataSet[]
-                {
-            dsMaster,
-            dsTool
-                });
-
-                return lastId;
+                return "Tool issued successfully.";
             }
             catch (Exception)
             {
                 throw;
             }
         }
-
 
 
 
@@ -15492,7 +15497,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 {
                     toolRow.BeginEdit();
 
-                    toolRow["IsAvalable"] = 1;
+                    toolRow["IsAvailable"] = 1;
 
                     toolRow.EndEdit();
                 }
