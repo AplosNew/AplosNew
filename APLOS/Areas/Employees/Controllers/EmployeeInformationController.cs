@@ -25,7 +25,6 @@ using Library.Model.Enums;
 using System.Linq;
 using Library.Service.HumanResources.Profile;
 using System.Globalization;
-using System.Linq;
 
 namespace Aplos.Areas.Employees.Controllers
 {

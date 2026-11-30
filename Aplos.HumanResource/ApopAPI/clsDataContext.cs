@@ -15469,9 +15469,8 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
                 // Validate all requested tools exist
                 var foundToolIds = toolTable.AsEnumerable()
-                    .Select(row =>
-                        row["Id"]?.ToString()?.Trim() ?? "")
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                .Select(row => row["Id"]?.ToString()?.Trim() ?? "")
+                 .ToList();
 
                 var missingTools = toolIds
                     .Where(id => !foundToolIds.Contains(id))
