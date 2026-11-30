@@ -20,6 +20,7 @@ function EmployeeDailyIssueController(cboService, commonMessage, $scope, $rootSc
     $scope.searchByDIList = [{ value: 'Id', name: "Id" }, { value: 'Category', name: "Category" }, { value: 'IssueType', name: "Issue" }, { value: 'CriticalityLevel', name: "CriticalityLevel" }, { value: 'ResponsiblePerson', name: "ResponsiblePerson" }, { value: 'Remarks', name: "Remarks" }];
 
     $scope.CriticalityLevelList = [{ Value: 'Critical', Text: "Critical" }, { Value: 'Normal', Text: "Normal" }];
+    $scope.ImportanceList = [{ Value: 'Avidodable', Text: "Avidodable" }, { Value: 'Unavidodable', Text: "Unavidodable" }];
 
     $scope.getData = function () {
         $http({
@@ -43,7 +44,8 @@ function EmployeeDailyIssueController(cboService, commonMessage, $scope, $rootSc
         IssueType: null,
         HandleTime: null,
         Remarks: null,
-        ShiftId:null
+        ShiftId: null,
+        Importance:null
     };
 
     $scope.DailyIssueNew = Object.assign({}, $scope.DailyIssue);

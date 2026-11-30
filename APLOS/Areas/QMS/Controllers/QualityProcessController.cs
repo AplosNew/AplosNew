@@ -76,7 +76,7 @@ namespace Aplos.Areas.QMS.Controllers
         {
             return View();
         }
-
+        [Authorize]
         public ActionResult DefectMaster()
         {
             return View();
@@ -85,10 +85,12 @@ namespace Aplos.Areas.QMS.Controllers
         {
             return View();
         }
+        [Authorize]
         public ActionResult DefectPoint()
         {
             return View();
         }
+        [Authorize]
         public ActionResult AQLMaster()
         {
             return View();

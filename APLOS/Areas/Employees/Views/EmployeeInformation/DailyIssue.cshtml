@@ -74,6 +74,17 @@
                             </div>
                         </div>
                     </div>
+                    <div class="form-group" show-errors>
+                        <label class="col-sm-4 control-label">Importance<sup>*</sup></label>
+                        <div class="col-sm-8 show-message">
+                            <div class="select-style">
+                                <select class="form-control" ng-model="DailyIssueNew.Importance" name="Item"
+                                        ng-options="item.Value as item.Text for item in ImportanceList" required tabindex="10">
+                                    <option value="">--Select--</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
                     <div class="form-group">
                         <label class="col-sm-4 control-label">Remarks</label>
                         <div class="col-sm-8">
