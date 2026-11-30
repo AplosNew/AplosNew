@@ -2462,7 +2462,7 @@ Where IP.ImageMasterId='"+ masterId + "'";
 
         #region DefectPoint
 
-        [HttpPost]
+        [HttpPost, Authorize]
         public ActionResult GetDefectPointList(string column, string value)
         {
             string strkey = "1=1";
@@ -2563,7 +2563,7 @@ Where IP.ImageMasterId='"+ masterId + "'";
 
         #region AQLMaster
 
-        [HttpPost]
+        [HttpPost, Authorize]
         public ActionResult GetAQLMasterList(string column, string value)
         {
             string strkey = "1=1";

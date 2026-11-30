@@ -156,13 +156,14 @@ UNION
                                 tm.TaskType,tm.Active,TT.predecessor,TT.IsTaskMilestone,TT.IsFirstTask,TT.IsLastTask,TT.IsMandatory,aon.TaskAppliedOnEnum,
                             ei.SystemId AS resourceId,ei.employeename as resourceName,ei.EmpPicPath,isnull(TM.RepeatTask,0) AS RepeatTask,
                             FORMAT( convert(date,startDate),'dd-MMM-yyyy') AS startDate,convert(date,tt.enddate) AS EndDate,0 AS Progress,
-                              tt.Duration,tt.TaskTemplateMasterId
+                              tt.Duration,tt.TaskTemplateMasterId,tt.AlertSendToEmployeeId,eia.EmployeeCode AlertSendToEmployeeCode,eia.EmployeeName AlertSendToEmployeeName
                           FROM TaskTemplate AS tt
                         LEFT OUTER JOIN  taskmaster TM ON tt.TaskMasterId=tm.Id
                         LEFT OUTER JOIN hkp.TaskAppliedOn AS AON ON aon.Id=tt.TaskAppliedOnId
                         LEFT OUTER JOIN hkp.TaskCategory AS tc ON tm.TaskCategoryId=tc.Id
                         LEFT OUTER JOIN hkp.Process AS p ON p.Id=tm.ProcessId
                         left outer join employeeinformation ei on ei.systemid=tt.EmployeeId
+                        left outer join employeeinformation eia on eia.systemid=tt.AlertSendToEmployeeId
                         LEFT OUTER JOIN org.Department AS d ON d.Id=tm.DepartmentId WHERE tt.TaskTemplateMasterId='" + TemplateId + "'  ORDER BY convert(int,isnull(tt.Id,999999999))";
 
 
@@ -927,9 +928,10 @@ UNION
         [HttpGet, Authorize]
         public JsonResult GetSingleTaskTemplate(string Id)
         {
-            string _Task = "SELECT  TT.*,EI.EmployeeCode,EI.EmployeeName,tao.TaskAppliedOnEnum AS TaskDependentOn FROM TaskTemplate TT  " +
+            string _Task = "SELECT  TT.*,EI.EmployeeCode,EI.EmployeeName,tao.TaskAppliedOnEnum AS TaskDependentOn,tt.AlertSendToEmployeeId,eia.EmployeeCode AlertSendToEmployeeCode,eia.EmployeeName AlertSendToEmployeeName FROM TaskTemplate TT  " +
                 " LEFT OUTER JOIN hkp.TaskAppliedOn AS tao ON tao.Id=tt.TaskAppliedOnId " +
-                " left outer join employeeInformation EI on ei.SystemID=TT.EmployeeId where TT.id='" + Id + "'";
+                " left outer join employeeInformation EI on ei.SystemID=TT.EmployeeId " +
+                "left outer join employeeinformation eia on eia.systemid=tt.AlertSendToEmployeeId where TT.id='" + Id + "'";
             string _SubTasks = "SELECT  * FROM TaskTemplateSubTasks where TaskTemplateId='" + Id + "'";
             string _DependencyList = "SELECT  * FROM TaskTemplateDependency where TaskTemplateId='" + Id + "'";
 
