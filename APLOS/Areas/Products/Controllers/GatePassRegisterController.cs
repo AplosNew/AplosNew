@@ -8,6 +8,10 @@ using System.Web.Mvc;
 using Syncfusion.ExcelToPdfConverter;
 using Syncfusion.Pdf;
 using Library.MaterialManagement.InventoryManagements;
+using Library.Data.Sql;
+using System.Collections.Generic;
+using Aplos.Properties;
+using Library.Security.Core;
 
 namespace Aplos.Areas.Products.Controllers
 {
@@ -15,12 +19,13 @@ namespace Aplos.Areas.Products.Controllers
 	{
 		#region Constructor
 		GatePassService gps = new GatePassService();
+        private readonly ISqlRepository _sqlRepository;
 
-
-		public GatePassRegisterController(
-			)
+        public GatePassRegisterController(ISqlRepository R
+            )
 		{
-		}
+            _sqlRepository = R;
+        }
 
 		#endregion Constructor
 
@@ -30,12 +35,16 @@ namespace Aplos.Areas.Products.Controllers
 		{
 			return View();
 		}
+        public ActionResult GatePassReasonMaster()
+        {
+            return View();
+        }
 
-		
-		#endregion Aplos
+
+        #endregion Aplos
 
 
-		[HttpGet, Authorize]
+        [HttpGet, Authorize]
 		public ActionResult getGatePassRegister()
         {
 			return Json(gps.getGatePassRegister(), JsonRequestBehavior.AllowGet);
@@ -504,7 +513,161 @@ namespace Aplos.Areas.Products.Controllers
             return workbook;
         }
 
-        
+        #region Gate Pass Reason Master
+         
+        [Authorize, HttpGet]
+        public JsonResult GetCbo()
+        {
+            return Json(_sqlRepository.GetDataCollection("SELECT Id as Value,StandardName AS Text FROM [HKP].[GatePassReasonMaster]"), JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost, Authorize]
+        public ActionResult GetDataList(string column, string value)
+        {
+            string strkey = "1=1";
+            // column comes from the browser, so only known column names are allowed into the SQL text
+            string[] allowedColumns = new string[] { "Id", "Sequence", "Code", "ShortName", "StandardName", "UserName", "Category", "SubCategory", "ResponsiblePersonId" };
+            if (string.IsNullOrEmpty(column) == false && string.IsNullOrEmpty(value) == false && Array.IndexOf(allowedColumns, column) >= 0)
+                strkey = column + " like '%" + SqlEsc(value) + "%'";
+
+            string sql = @"select top 100 * from (SELECT TT.* FROM [HKP].[GatePassReasonMaster] TT) AS TEMP WHERE " + strkey + " order by sequence";
+
+            return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpGet, Authorize]
+        public JsonResult GetAutoSequence()
+        {
+            return Json(GetSequence(), JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost, Authorize]
+        public JsonResult Create(Dictionary<string, object> data)
+        {
+            try
+            {
+                string smg = "";
+                DataSet dsMaster;
+                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
+
+                con.OpenDataSetThroughAdapter("select * from [HKP].[GatePassReasonMaster] where Code='" + SqlEsc(data["Code"]) + "' AND  Id<>'" + SqlEsc(data["Id"]) + "'", out dsMaster, false, "1");
+                if (dsMaster.Tables[0].Rows.Count > 0)
+                    throw new Exception("Same Code already exists!!!");
+
+                con.OpenDataSetThroughAdapter("select * from [HKP].[GatePassReasonMaster] where Id='" + SqlEsc(data["Id"]) + "'", out dsMaster, false, "1");
+
+                string _Id = "";
+
+                #region data update
+                if (dsMaster.Tables[0].Rows.Count == 0)
+                {
+                    bplib.clsGenID genid = new bplib.clsGenID();
+                    genid.GenID("GatePassReasonMaster", out _Id);
+
+                    data["Id"] = _Id;
+                    AddNewRow(dsMaster.Tables[0], data);
+                    smg = AplosMessage.Insert;
+                }
+                else
+                {
+                    _Id = data["Id"].ToString();
+                    EditRow(dsMaster.Tables[0].Rows[0], data);
+                    smg = AplosMessage.Updated;
+                }
+                #endregion data update
+
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(dsMaster);
+
+                return Json(new { Error = false, Data = data, Sequence = GetSequence(), Message = smg });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+        [HttpPost, Authorize]
+        public ActionResult Delete(string id)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(id))
+                    throw new Exception("Select entry first");
+
+                ConnectionManager.clsConnection con = new ConnectionManager.clsConnection();
+                con.BeginTransaction();
+                con.executeQuery("delete from [HKP].[GatePassReasonMaster] where Id='" + SqlEsc(id) + "'");
+                con.CommitTransaction();
+
+                return Json(new { Error = false, Message = AplosMessage.Deleted, Sequence = GetSequence() }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        private double GetSequence()
+        {
+            DataTable dt = _sqlRepository.GetDataTable(@"SELECT  isnull(Max(Sequence),0) AS Sequence FROM [HKP].[GatePassReasonMaster]");
+            if (dt.Rows.Count > 0)
+                return clsStaticInfo.dbl(dt.Rows[0]["Sequence"].ToString()) + 1;
+
+            return 1;
+        }
+
+        private static string SqlEsc(object value)
+        {
+            return Convert.ToString(value).Replace("'", "''");
+        }
+
+        private void AddNewRow(DataTable dt, Dictionary<string, object> sourceData)
+        {
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+            DataRow dr = dt.NewRow();
+
+            foreach (var item in sourceData.Keys)
+            {
+                try
+                {
+                    dr[item] = sourceData[item];
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            dr["AddedBy"] = identity.Name;
+            dr["AddedDate"] = System.DateTime.Now.ToString();
+            dr["AddedFromIP"] = identity.IPAddress;
+            dt.Rows.Add(dr);
+        }
+
+        private void EditRow(DataRow dr, Dictionary<string, object> sourceData)
+        {
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+            dr.BeginEdit();
+
+            foreach (var item in sourceData.Keys)
+            {
+                try
+                {
+                    dr[item] = sourceData[item];
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            dr["UpdatedBy"] = identity.Name;
+            dr["UpdatedDate"] = System.DateTime.Now.ToString();
+            dr["UpdatedFromIP"] = identity.IPAddress;
+
+            dr.EndEdit();
+        }
+
+        #endregion
     }
 
 }
