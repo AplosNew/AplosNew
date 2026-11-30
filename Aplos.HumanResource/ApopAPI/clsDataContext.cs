@@ -15196,6 +15196,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
 
 
+
         public string SaveToolIssueControl(IEnumerable<ToolIssueControl> DataToSave)
         {
             try
@@ -15209,79 +15210,97 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 if (items.Count == 0)
                     return "";
 
-                DataSet dsMaster;
-
-                string TableName = "[dbo].[ToolIssueControl]";
+                string tableName = "[dbo].[ToolIssueControl]";
+                string lastId = "";
 
                 ConnectionManager.DAL.ConManager con =
                     new ConnectionManager.DAL.ConManager("1");
 
+                // ------------------------------------------
+                // 1. Prepare ToolIssueControl dataset
+                // ------------------------------------------
+
+                DataSet dsMaster;
+
                 con.OpenDataSetThroughAdapter(
-                    "select * from " + TableName + " where 1=2",
+                    "SELECT * FROM " + tableName + " WHERE 1=2",
                     out dsMaster,
                     false,
                     "1");
 
-                string _Id = "";
-
                 foreach (ToolIssueControl item in items)
                 {
-                    DataRow dr = dsMaster.Tables[0].NewRow();
+                    if (string.IsNullOrWhiteSpace(item.ToolItemDetailId))
+                        throw new Exception("ToolItemDetailId is required.");
 
                     clsGenID genid = new clsGenID();
-                    genid.GenID(TableName, out _Id);
+                    genid.GenID(tableName, out lastId);
 
-                    dr["Id"] = _Id;
-                    dr["ToolItemDetailId"] = item.ToolItemDetailId ?? "";
-                    dr["IssueDateTime"] = System.DateTime.Now.ToString();
+                    DataRow dr = dsMaster.Tables[0].NewRow();
+
+                    dr["Id"] = lastId;
+                    dr["ToolItemDetailId"] = item.ToolItemDetailId;
+                    dr["IssueDateTime"] = DateTime.Now;
                     dr["ByIssueId"] = item.ByIssueId ?? "";
                     dr["ToIssueId"] = item.ToIssueId ?? "";
                     dr["Addedby"] = item.AddedBy ?? "";
                     dr["Remarks"] = item.Remarks ?? "";
-                    dr["AddedDate"] = System.DateTime.Now.ToString();
+                    dr["AddedDate"] = DateTime.Now;
                     dr["AddedFromIP"] = ":01";
 
                     dsMaster.Tables[0].Rows.Add(dr);
                 }
 
-                // 1. Save ToolIssueControl records
-                clsStaticInfo _info = new clsStaticInfo();
-                _info.SaveDataSets(dsMaster);
+                // ------------------------------------------
+                // 2. Prepare ToolItemDetail update dataset
+                // ------------------------------------------
 
-                // 2. Update ToolItemDetail IsAvalable = 0
-                foreach (ToolIssueControl item in items)
+                DataSet dsTool;
+
+                var toolIds = items
+                    .Select(x => x.ToolItemDetailId.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                // Escape values before constructing IN clause
+                string toolIdList = string.Join(",",
+                    toolIds.Select(id => "N'" + id.Replace("'", "''") + "'"));
+
+                string toolQuery = @"
+            SELECT *
+            FROM dbo.ToolItemDetail
+            WHERE Id IN (" + toolIdList + ")";
+
+                con.OpenDataSetThroughAdapter(
+                    toolQuery,
+                    out dsTool,
+                    false,
+                    "1");
+
+                if (dsTool.Tables.Count == 0)
+                    throw new Exception("ToolItemDetail table was not returned.");
+
+                if (dsTool.Tables[0].Rows.Count != toolIds.Count)
+                    throw new Exception("One or more ToolItemDetail records were not found.");
+
+                foreach (DataRow toolRow in dsTool.Tables[0].Rows)
                 {
-                    if (string.IsNullOrWhiteSpace(item.ToolItemDetailId))
-                        continue;
-
-                    DataSet dsTool;
-
-                    string toolId = item.ToolItemDetailId.Replace("'", "''");
-
-                    string toolQuery = @"
-                SELECT *
-                FROM dbo.ToolItemDetail
-                WHERE Id = N'" + toolId + @"'";
-
-                    con.OpenDataSetThroughAdapter(
-                        toolQuery,
-                        out dsTool,
-                        false,
-                        "1");
-
-                    if (dsTool.Tables.Count > 0 &&
-                        dsTool.Tables[0].Rows.Count > 0)
-                    {
-                        DataRow toolRow = dsTool.Tables[0].Rows[0];
-
-                        toolRow["IsAvalable"] = 0;
-
-                        clsStaticInfo toolInfo = new clsStaticInfo();
-                        toolInfo.SaveDataSets(dsTool);
-                    }
+                    toolRow["IsAvalable"] = 0;
                 }
 
-                return _Id;
+                // ------------------------------------------
+                // 3. Save both datasets in ONE call
+                // ------------------------------------------
+
+                clsStaticInfo info = new clsStaticInfo();
+
+                info.SaveDataSets(new DataSet[]
+                {
+            dsMaster,
+            dsTool
+                });
+
+                return lastId;
             }
             catch (Exception)
             {
@@ -15292,84 +15311,134 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
 
 
+
+
         public string PostUpdateToolIssueControl(IEnumerable<ToolIssueControl> DataToSave)
         {
             try
             {
-                DataSet dsMaster;
-                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
-                if (DataToSave.Count() == 0)
-                    return "";
+                if (DataToSave == null)
+                    throw new ArgumentNullException(nameof(DataToSave));
+
                 List<ToolIssueControl> items = DataToSave.ToList();
 
-                var itemss = DataToSave.ToList();
+                if (items.Count == 0)
+                    return "";
 
-                con.OpenDataSetThroughAdapter("select * from [dbo].[ToolIssueControl] where UpdatedBy is null and ToolItemDetailId='" + itemss[0].ToolItemDetailId + "'", out dsMaster, false, "1");
+                ConnectionManager.DAL.ConManager con =
+                    new ConnectionManager.DAL.ConManager("1");
 
-                foreach (ToolIssueControl item in DataToSave)
+                // Get distinct Tool IDs
+                var toolIds = items
+                    .Where(x => !string.IsNullOrWhiteSpace(x.ToolItemDetailId))
+                    .Select(x => x.ToolItemDetailId.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                if (toolIds.Count == 0)
+                    throw new Exception("No valid ToolItemDetailId found.");
+
+                // ------------------------------------------
+                // 1. Prepare ToolIssueControl dataset
+                // ------------------------------------------
+
+                string toolIdList = string.Join(",",
+                    toolIds.Select(id => "N'" + id.Replace("'", "''") + "'"));
+
+                DataSet dsMaster;
+
+                string masterQuery = @"
+            SELECT *
+            FROM dbo.ToolIssueControl
+            WHERE UpdatedBy IS NULL
+            AND ToolItemDetailId IN (" + toolIdList + ")";
+
+                con.OpenDataSetThroughAdapter(
+                    masterQuery,
+                    out dsMaster,
+                    false,
+                    "1");
+
+                if (dsMaster.Tables.Count == 0 ||
+                    dsMaster.Tables[0].Rows.Count == 0)
                 {
-                    if (dsMaster.Tables[0].Rows.Count > 0)
-                    {
-                        DataRow dr = dsMaster.Tables[0].DefaultView[0].Row;
-
-                        // DataRow dr = dsMaster.Tables[0].DefaultView[0].Row;
-                        dr.BeginEdit();
-
-                        dr["UpdatedBy"] = item.UpdatedBy;
-                        dr["UpdatedDate"] = System.DateTime.Now.ToString();
-
-
-                        dr.EndEdit();
-
-                    }
+                    throw new Exception(
+                        "No pending Tool Issue records found for the selected tools.");
                 }
 
-
-                clsStaticInfo _info = new clsStaticInfo();
-                _info.SaveDataSets(dsMaster);
-
-                foreach (ToolIssueControl item in items)
+                // Update all matching pending issue records
+                foreach (DataRow dr in dsMaster.Tables[0].Rows)
                 {
-                    if (string.IsNullOrWhiteSpace(item.ToolItemDetailId))
+                    var matchingItem = items.FirstOrDefault(x =>
+                        string.Equals(
+                            x.ToolItemDetailId?.Trim(),
+                            dr["ToolItemDetailId"]?.ToString()?.Trim(),
+                            StringComparison.OrdinalIgnoreCase));
+
+                    if (matchingItem == null)
                         continue;
 
-                    DataSet dsTool;
+                    dr.BeginEdit();
 
-                    string toolId = item.ToolItemDetailId.Replace("'", "''");
+                    dr["UpdatedBy"] = matchingItem.UpdatedBy ?? "";
+                    dr["UpdatedDate"] = DateTime.Now;
 
-                    string toolQuery = @"
-                SELECT *
-                FROM dbo.ToolItemDetail
-                WHERE Id = N'" + toolId + @"'";
-
-                    con.OpenDataSetThroughAdapter(
-                        toolQuery,
-                        out dsTool,
-                        false,
-                        "1");
-
-                    if (dsTool.Tables.Count > 0 &&
-                        dsTool.Tables[0].Rows.Count > 0)
-                    {
-                        DataRow toolRow = dsTool.Tables[0].Rows[0];
-
-                        toolRow["IsAvalable"] = 1;
-
-                        clsStaticInfo toolInfo = new clsStaticInfo();
-                        toolInfo.SaveDataSets(dsTool);
-                    }
+                    dr.EndEdit();
                 }
 
-                string MasterId = dsMaster.Tables[0].Rows[0]["Id"].ToString();
+                // Keep first updated master ID for response
+                string masterId = dsMaster.Tables[0].Rows[0]["Id"].ToString();
 
-                return MasterId;
+                // ------------------------------------------
+                // 2. Prepare ToolItemDetail dataset
+                // ------------------------------------------
 
+                DataSet dsTool;
+
+                string toolQuery = @"
+            SELECT *
+            FROM dbo.ToolItemDetail
+            WHERE Id IN (" + toolIdList + ")";
+
+                con.OpenDataSetThroughAdapter(
+                    toolQuery,
+                    out dsTool,
+                    false,
+                    "1");
+
+                if (dsTool.Tables.Count == 0)
+                    throw new Exception("ToolItemDetail table was not returned.");
+
+                if (dsTool.Tables[0].Rows.Count != toolIds.Count)
+                    throw new Exception(
+                        "One or more ToolItemDetail records were not found.");
+
+                // Make tools available again
+                foreach (DataRow toolRow in dsTool.Tables[0].Rows)
+                {
+                    toolRow["IsAvalable"] = 1;
+                }
+
+                // ------------------------------------------
+                // 3. Save both datasets in ONE call
+                // ------------------------------------------
+
+                clsStaticInfo info = new clsStaticInfo();
+
+                info.SaveDataSets(new DataSet[]
+                {
+            dsMaster,
+            dsTool
+                });
+
+                return masterId;
             }
             catch (Exception ex)
             {
                 return ex.ToString();
             }
         }
+
 
 
 
