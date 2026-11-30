@@ -15421,6 +15421,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
                     dr["UpdatedBy"] = item.UpdatedBy ?? "";
                     dr["UpdatedDate"] = updateDate;
+                    dr["ReturnDateTime"] = updateDate;
 
                     dr.EndEdit();
 
