@@ -484,6 +484,22 @@
                             </div>
 
                         </div>
+                        <div class="col-xs-12">
+                            <div class="form-group">
+                                <label class="col-xs-12 col-sm-4 col-md-4 control-label">Alert Send To<sup>*</sup></label>
+                                <div class="col-xs-12 col-sm-2 col-md-2" style="padding-right:0px;">
+                                    <input class="form-control" type="text" ng-disabled="true" ng-model="SingleTaskTemplate.AlertSendToEmployeeCode" />
+                                </div>
+                                <div class="col-xs-12 col-sm-5 col-md-5" style="padding-left:0px;padding-right:0px;">
+                                    <input class="form-control" name="Owner" type="text" ng-disabled="true" ng-model="SingleTaskTemplate.AlertSendToEmployeeName" required />
+                                </div>
+                                <div class="col-xs-12 col-sm-1 col-md-1" style="padding-left:0px;padding-right:0px;">
+                                    <ul class="common-btn list-inline text-right" style="padding: 0px;">
+                                        <li><button ng-click="OpenEmployeeSearchBox('AlertSendTo');" class="btn" style="height:30px;width:30px; padding:0px;"><i class="glyphicon glyphicon-search small"></i></button></li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <p class="text-right">

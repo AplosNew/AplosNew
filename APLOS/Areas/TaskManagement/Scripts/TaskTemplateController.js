@@ -827,6 +827,11 @@ function TaskTemplateController(cboService, commonMessage, $scope, $rootScope, b
                     $scope.SingleTaskTemplate.EmployeeCode = response.data[0].EmployeeCode;
                     $scope.SingleTaskTemplate.EmployeeName = response.data[0].EmployeeName;
 
+                } else {
+                    $scope.SingleTaskTemplate.AlertSendToEmployeeId = response.data[0].SystemId;
+                    $scope.SingleTaskTemplate.AlertSendToEmployeeCode = response.data[0].EmployeeCode;
+                    $scope.SingleTaskTemplate.AlertSendToEmployeeName = response.data[0].EmployeeName;
+
                 }
 
             });

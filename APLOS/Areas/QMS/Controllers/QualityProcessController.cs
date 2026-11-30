@@ -76,7 +76,7 @@ namespace Aplos.Areas.QMS.Controllers
         {
             return View();
         }
-
+        [Authorize]
         public ActionResult DefectMaster()
         {
             return View();
@@ -85,10 +85,12 @@ namespace Aplos.Areas.QMS.Controllers
         {
             return View();
         }
+        [Authorize]
         public ActionResult DefectPoint()
         {
             return View();
         }
+        [Authorize]
         public ActionResult AQLMaster()
         {
             return View();
@@ -2460,7 +2462,7 @@ Where IP.ImageMasterId='"+ masterId + "'";
 
         #region DefectPoint
 
-        [HttpPost]
+        [HttpPost, Authorize]
         public ActionResult GetDefectPointList(string column, string value)
         {
             string strkey = "1=1";
@@ -2561,7 +2563,7 @@ Where IP.ImageMasterId='"+ masterId + "'";
 
         #region AQLMaster
 
-        [HttpPost]
+        [HttpPost, Authorize]
         public ActionResult GetAQLMasterList(string column, string value)
         {
             string strkey = "1=1";
