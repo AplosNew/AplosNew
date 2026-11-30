@@ -2231,6 +2231,7 @@ GROUP BY k.Enum;";
                     dr["ResponsiblePersonCategory"] = src.Rows[i]["ResponsiblePersonCategory"].ToString();
                     dr["predecessor"] = src.Rows[i]["predecessor"].ToString(); // rebuilt below
                     dr["EmployeeId"] = bplib.clsWebLib.RetValidLen(src.Rows[i]["EmployeeId"].ToString());
+                    dr["AlertSendToEmployeeId"] = bplib.clsWebLib.RetValidLen(src.Rows[i]["AlertSendToEmployeeId"].ToString());
 
                     dr["LagDays"] = clsStaticInfo.dbl(src.Rows[i]["LagDays"].ToString());
                     dr["Duration"] = clsStaticInfo.dbl(src.Rows[i]["Duration"].ToString());
