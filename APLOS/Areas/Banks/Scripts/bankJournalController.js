@@ -87,10 +87,11 @@ function bankJournalController(bankService, accountService, cboService, commonMe
         ActivityCode: null,
         ActivityName: null,
         FinancingTypeId: null,
-        BankJournalType: "BankToBank",
+        BankJournalType: "GL",
         BankJournalId: null,
         IsReverse: false,
-        CompanyCurrencyRate: 1
+        CompanyCurrencyRate: 1,
+        AdditionalInfo: null
     };
 
     $scope.advanceDetailList = [];
@@ -226,7 +227,7 @@ function bankJournalController(bankService, accountService, cboService, commonMe
         }
         else {
             $scope.invalidDocDate = false;
-            $scope.GetCurrencyExchangeRateList();
+            //$scope.GetCurrencyExchangeRateList();
         }
         return manualValidation("div_DocDate", $scope.invalidDocDate, msg);
     };
@@ -266,7 +267,8 @@ function bankJournalController(bankService, accountService, cboService, commonMe
         }
         else {
             $scope.invalidPostingDate = false;
-            $scope.GetCurrencyExchangeRateList();
+            $scope.currencyExchangeRate = null;
+            //$scope.GetCurrencyExchangeRateList();
         }
         return manualValidation("div_PostingDate", $scope.invalidPostingDate, msg);
     };
@@ -299,9 +301,50 @@ function bankJournalController(bankService, accountService, cboService, commonMe
         return manualValidation("div_entity", $scope.invalidEntity, "Entity is required.");
     };
 
-    $scope.removeRow = function (index) {
-        $scope.advanceDetailList.splice(index, 1);
+    //$scope.removeRow = function (index) {
+    //    $scope.advanceDetailList.splice(index, 1);
+    //};
+
+    $scope.removeDetaillRow = function (Id, voucherId, voucherDetailId, index) {
+        if (Id === null) {
+            //$(this).remove();
+            $scope.voucherDetailList.splice(index, 1);
+            return false;
+        }
+        else {
+            $scope.message = 'Are you sure want to permanently delete this?';
+            angular.element(document.querySelector('#removePopUp')).modal('show');
+            $scope.vdId = voucherDetailId;
+            $scope.voucherId = voucherId;
+            $scope.cashJournalDetailId = Id;
+            $scope.mateIndex = index;
+        }
     };
+
+    $scope.detailDelete = function () {
+        try {
+            $http({
+                method: 'POST',
+                url: 'Banks/CashJournal/DeleteCashJournalDetail?Id=' + $scope.vdId + '&voucherId=' + $scope.voucherId + '&cashJournalDetailId=' + $scope.cashJournalDetailId,
+            }).then(function successCallback(response) {
+                if (response.data.Error === true)
+                    ShowResult(response.data.Message, 'failure');
+                else {
+                    ShowResult(response.data.Message, 'success');
+                    $scope.vdId = null;
+                    $scope.voucherId = null;
+                    $scope.cashJournalDetailId = null;
+                    $scope.voucherDetailList.splice($scope.mateIndex, 1);
+                    $scope.getData();
+                }
+            }), function errorCallBack(response) {
+                ShowResult(response.data.Message, 'failure');
+            };
+        } catch (e) {
+            ShowResult(e, 'success');
+        }
+    };
+
 
     $scope.setBankOb = function (id) {
         var bank;
@@ -321,26 +364,29 @@ function bankJournalController(bankService, accountService, cboService, commonMe
         $scope.actionIsDisable = false;
         $scope.voucher.DocRefNo = null;
         $scope.voucher.PaymentSource = "Bank";
-        $scope.voucher.BankJournalType = "BankToBank";
+        $scope.voucher.BankJournalType = "GL";
         $scope.voucher.IsReverse = false;
         $scope.voucher.Amount = null;
         $scope.voucher.VoucherId = null;
+        $scope.voucher.Id = null;
         $scope.voucher.Narration = null;
+        $scope.voucher.AdditionalInfo = null;
         $scope.voucher.VoucherDate = $filter("date")(Date.now(), "dd-MMM-yyyy");
-        $scope.voucher.CurrencyId = null;
+        //$scope.voucher.CurrencyId = null;
         $scope.voucher.OtherCashMasterId = null;
-        $scope.voucher.CompanyCurrencyRate = 1;
-        $scope.getCboVoucherTypeBankJournalList();
+        //$scope.voucher.CompanyCurrencyRate = 1;
+        //$scope.getCboVoucherTypeBankJournalList();
         $scope.advanceDetailList = [];
         $scope.advanceChargesList = [];
         $scope.voucherDetailList = [];
     };
-
+    $scope.voucherNOIsManually = false;
     $scope.getCboVoucherTypeBankJournalList = function () {
         accountService.getCboVoucherTypeBankJournalList(function (result) {
             $scope.voucherTypeList = result;
             if ($scope.voucherTypeList.length === 1) {
                 $scope.voucher.VoucherTypeId = $scope.voucherTypeList[0].Value;
+                $scope.voucherNOIsManually = $scope.voucherTypeList[0].IsManually;
                 $scope.voucher.PostingDate = $filter("dateFiltering")($scope.voucherTypeList[0].LastPostingDate);
                 $scope.voucher.DocDate = $scope.voucher.PostingDate;
                 $scope.GetCurrencyExchangeRateList();
@@ -358,6 +404,14 @@ function bankJournalController(bankService, accountService, cboService, commonMe
         $scope.voucher.DocDate = $scope.voucher.PostingDate;
     };
     $scope.validation = function () {
+        if ($scope.voucherNOIsManually == true && $scope.voucher.VoucherNo == null) {
+            ShowResult("Please Input Voucher No!", "failure");
+            return true;
+        }
+        if ($scope.Action === "Update" && $scope.voucher.VoucherNo == null) {
+            ShowResult("Please Input Voucher No!", "failure");
+            return true;
+        }
         if ($scope.approvedByList.length > 0 && $scope.voucher.ApprovedById == null) {
             ShowResult("Please select Approved By!", "failure");
             return true;
@@ -367,6 +421,9 @@ function bankJournalController(bankService, accountService, cboService, commonMe
 
     $scope.actionIsDisable = false;
     $scope.save = function () {
+        if (!baseService.isUndefinedOrNull($scope.voucher.CompanyCurrencyRate) && $scope.voucher.CurrencyId == $scope.companyCurrencyId) {
+            $scope.voucher.CompanyCurrencyRate = 1;
+        }
         $scope.$broadcast("show-errors-check-validity");
         $scope.checkDocDateValidation();
         $scope.checkPostingDateValidation();
@@ -659,8 +716,8 @@ function bankJournalController(bankService, accountService, cboService, commonMe
         limit: 10,
         offset: 0,
         order: "asc",
-        sort: "GLGeneralInfoName",
-        searchBy: "GLGeneralInfoName",
+        sort: "ActivityName",
+        searchBy: "ActivityName",
         pageSize: 10,
         total_count: 0,
         search: null,

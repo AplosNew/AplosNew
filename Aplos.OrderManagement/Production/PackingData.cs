@@ -267,7 +267,8 @@ namespace Library.OrderManagement.Production
                             left join hkp.Party p on p.Id = mo.PartyId
                             left join dbo.ProductLibrary pl on pl.Id = moi.ProductLibraryId
                             where mo.OrderStatusId not in ( 'Closed' , 'Cancelled' , 'Hold') and so.OrderStatusId not in ( 'Closed' , 'Cancelled' , 'Hold')
-				            and pl.Code !='null'";
+				            --and pl.Code !='null'
+";
                 return _sqlRepository.GetDataCollection(str);
             }
             catch (Exception e)
@@ -697,7 +698,7 @@ inner Join (select QMP.QMID IssueId,QMP.Id ParameterId,1 as PlanSet,PR.UserName 
 				) as sos on sos.Id = so.Id
                 where 
 				mo.OrderStatusId not in ( 'Closed' , 'Cancelled' , 'Hold') and so.OrderStatusId not in ( 'Closed' , 'Cancelled' , 'Hold')
-				 and pl.Code !='null'
+				 --and pl.Code !='null'
 				 group by so.Id,sos.Despatch,so.DeliveryDate,pl.Code,po.id,uom.UserName,os.UserName,
 				 moi.MasterOrderId,pc.UserName, psc.UserName,moi.Id,mma.StandardName,
                 pl.Remarks,ma.Code,ma.UserName,ma.Id,PM.UserName, prod.UserName,PM.Id,
@@ -1005,7 +1006,7 @@ order by pk.Date  DESC";
                 objCon.ExecuteNonQueryWrapper(strproductionSummary, true, "1");
                 objCon.ExecuteNonQueryWrapper(stritemScanChild, true, "1");
                 objCon.ExecuteNonQueryWrapper(strpolotreference, true, "1");
-                
+
                 objCon.CommitTransaction();
             }
             catch (Exception ex)
@@ -1683,7 +1684,7 @@ WHERE R.PurposeId IN (" + purposeId + ") AND ISM.WorkDate between '" + fromDate 
                         clsStaticInfo _info = new clsStaticInfo();
                         _info.SaveDataSets(dsProductionSummary, dsItemScanChild);
                     }
-                    
+
 
 
                 }
@@ -1748,6 +1749,265 @@ WHERE R.PurposeId IN (" + purposeId + ") AND ISM.WorkDate between '" + fromDate 
 
             dr.EndEdit();
         }
+
+        #region DefineLot
+
+
+        public IEnumerable<object> GetSUBPOData()
+        {
+            try
+            {
+                string str = @" ;WITH Keys AS (                                    -- one row per PO + color/size (removes PacketRegistration duplicates)
+    SELECT DISTINCT D.ProductionOrderId, PR.SKU1Id, PR.SKU2Id
+    FROM dbo.PacketRegistration PR
+    JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId = PR.SalesOrderId
+),
+POs AS (
+    SELECT DISTINCT ProductionOrderId FROM Keys
+),
+Info AS (                                          -- Customer / SONo built once per PO, not once per row
+    SELECT P.ProductionOrderId,
+        SONo = STUFF((SELECT DISTINCT ',' + sox.Id
+                      FROM TRN.SalesOrder sox
+                      JOIN TRN.ProductionOrderDetail podx ON podx.SalesOrderId = sox.Id
+                      WHERE podx.ProductionOrderId = P.ProductionOrderId
+                      FOR XML PATH(''), TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
+        Customer = STUFF((SELECT DISTINCT ',' + XP.UserName
+                          FROM TRN.SalesOrder XSO
+                          JOIN TRN.ProductionOrderDetail Xpod ON Xpod.SalesOrderId = XSO.Id
+                          LEFT JOIN TRN.MasterOrderItem XMOI ON XMOI.Id = XSO.MasterOrderItemId
+                          LEFT JOIN TRN.MasterOrder XMO ON XMO.Id = XMOI.MasterOrderId
+                          LEFT JOIN HKP.Party XP ON XP.Id = XMO.PartyId
+                          WHERE Xpod.ProductionOrderId = P.ProductionOrderId
+                          FOR XML PATH(''), TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+    FROM POs P
+),
+Ord AS (                                           -- order qty per PO + SKU shape
+    SELECT D.ProductionOrderId, FC.CharacteristicsValueId SKU1Id, SC.CharacteristicsValueId SKU2Id, SUM(SC.Qty) OrderQty
+    FROM TRN.SecondCharacteristics SC
+    JOIN TRN.FirstCharacteristics FC ON FC.Id = SC.FirstCharacteristicsId
+    JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId = SC.SalesOrderId
+    JOIN POs ON POs.ProductionOrderId = D.ProductionOrderId
+    GROUP BY D.ProductionOrderId, FC.CharacteristicsValueId, SC.CharacteristicsValueId
+    UNION ALL                                      -- SKU1 only
+    SELECT D.ProductionOrderId, FC.CharacteristicsValueId, NULL, SUM(FC.Qty)
+    FROM TRN.FirstCharacteristics FC
+    JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId = FC.SalesOrderId
+    JOIN POs ON POs.ProductionOrderId = D.ProductionOrderId
+    GROUP BY D.ProductionOrderId, FC.CharacteristicsValueId
+    UNION ALL                                      -- SKU2 only
+    SELECT D.ProductionOrderId, NULL, SC.CharacteristicsValueId, SUM(SC.Qty)
+    FROM TRN.SecondCharacteristics SC
+    JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId = SC.SalesOrderId
+    JOIN POs ON POs.ProductionOrderId = D.ProductionOrderId
+    GROUP BY D.ProductionOrderId, SC.CharacteristicsValueId
+),
+Lots AS (
+    SELECT L.ProductionOrderId, L.SubProductionOrderId, SUM(L.LotQty) LotQty
+    FROM dbo.DefineLot L
+    JOIN POs ON POs.ProductionOrderId = L.ProductionOrderId
+    GROUP BY L.ProductionOrderId, L.SubProductionOrderId
+),
+Base AS (
+    SELECT K.SKU1Id, K.SKU2Id,
+           ST.ProductionOrderID, SubProductionOrderID = ST.ID,
+           O.OrderQty,
+           ST.PlanPercentage,
+           LotQty = ISNULL(L.LotQty, 0),
+           I.Customer, I.SONo
+    FROM Keys K
+    OUTER APPLY (                                  -- one best scheduling row instead of 3 joins
+        SELECT TOP (1) T.ProductionOrderID, T.ID, T.SKU1Id, T.SKU2Id, T.PlanPercentage
+        FROM dbo.ProductionOrderSchedulingParametersType2 T
+        WHERE T.ProductionOrderID = K.ProductionOrderId
+          AND ( (T.SKU1Id = K.SKU1Id AND T.SKU2Id = K.SKU2Id)
+             OR (T.SKU1Id = K.SKU1Id AND T.SKU2Id IS NULL)
+             OR (T.SKU1Id IS NULL    AND T.SKU2Id = K.SKU2Id) )
+        ORDER BY CASE WHEN T.SKU1Id IS NOT NULL AND T.SKU2Id IS NOT NULL THEN 0 ELSE 1 END
+    ) ST
+    LEFT JOIN Lots L ON L.ProductionOrderId = ST.ProductionOrderID AND L.SubProductionOrderId = ST.ID
+    -- order qty is matched on the SHAPE of the scheduling row (color-only, size-only or both)
+    LEFT JOIN Ord O ON O.ProductionOrderId = ST.ProductionOrderID
+                   AND (O.SKU1Id = ST.SKU1Id OR (O.SKU1Id IS NULL AND ST.SKU1Id IS NULL))
+                   AND (O.SKU2Id = ST.SKU2Id OR (O.SKU2Id IS NULL AND ST.SKU2Id IS NULL))
+    LEFT JOIN Info I ON I.ProductionOrderId = K.ProductionOrderId
+    WHERE ST.ID IS NOT NULL                        -- remove to also see packets with no scheduling row
+)
+SELECT Flag = CAST(0 AS BIT),
+       B.ProductionOrderID, B.SubProductionOrderID,
+       B.SKU1Id, B.SKU2Id,
+       SKUColor = FCV.UserName, SKUSize = SCV.UserName,
+       B.LotQty, P.PlanQty, B.OrderQty,
+       BalanceQty   = P.PlanQty - B.LotQty,
+       AvailableQty = P.PlanQty - B.LotQty,
+       B.Customer, B.SONo
+FROM Base B
+CROSS APPLY (SELECT PlanQty = B.OrderQty * (ISNULL(B.PlanPercentage, 0) + 100) / 100) P
+LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id = B.SKU1Id
+LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = B.SKU2Id
+ORDER BY B.ProductionOrderID, B.SubProductionOrderID";
+
+
+                return _sqlRepository.GetDataCollection(str);
+            }
+            catch (Exception e)
+            {
+                throw e;
+            }
+        }
+
+        public IEnumerable<object> GetScanData(string MaterialMovementMasterId, string SONo, string SKU1Id, string SKU2Id, string fromDate, string toDate)
+        {
+            // Returns null for null/empty/"null"; throws only for non-numeric text
+            long? ParseNullableId(string value, string name)
+            {
+                if (string.IsNullOrWhiteSpace(value) ||
+                    value.Trim().Equals("null", StringComparison.OrdinalIgnoreCase))
+                    return null;
+
+                if (!long.TryParse(value, out long id))
+                    throw new ArgumentException($"Invalid {name}: {value}");
+
+                return id;
+            }
+
+            // Builds either "expr = 5" or "expr IS NULL"
+            string NullSafeEquals(string expr, long? id) =>
+                id.HasValue ? $"{expr} = {id.Value}" : $"{expr} IS NULL";
+
+            if (!long.TryParse(SONo, out long salesOrderId))
+                throw new ArgumentException("Invalid Sales Order: " + SONo);
+
+            long? colorId = ParseNullableId(SKU1Id, "Color (SKU1Id)");
+            long? sizeId = ParseNullableId(SKU2Id, "Size (SKU2Id)");
+
+            string movementId = (MaterialMovementMasterId ?? "").Replace("'", "''");
+
+            var str = $@"
+SELECT C.*, CG.NoOfPcs, Flag = CAST(0 AS BIT),
+    SKUColor = COALESCE(FCV_PR.UserName, FCV_PC.UserName),
+    SKUSize  = COALESCE(SCV_PR.UserName, SCV_PC.UserName)
+FROM dbo.ItemScanChild C
+INNER JOIN dbo.ItemScan S ON S.Id  = C.MasterId
+INNER JOIN dbo.CartonGeneration CG ON CG.Id = C.RefNo
+
+LEFT JOIN dbo.PacketRegistration PR
+       ON PR.Id = CG.PacketRegistrationId
+      AND PR.SalesOrderId = {salesOrderId}
+LEFT JOIN HKP.CharacteristicsValue FCV_PR ON FCV_PR.Id = PR.SKU1Id
+LEFT JOIN HKP.CharacteristicsValue SCV_PR ON SCV_PR.Id = PR.SKU2Id
+
+LEFT JOIN dbo.PackingComboSKUDetail PCSKU
+       ON PCSKU.PackingComboReferenceId = CG.PackingComboReferenceId
+      AND PCSKU.SalesOrderId = {salesOrderId}
+LEFT JOIN HKP.CharacteristicsValue FCV_PC ON FCV_PC.Id = PCSKU.SKU1Id
+LEFT JOIN HKP.CharacteristicsValue SCV_PC ON SCV_PC.Id = PCSKU.SKU2Id
+
+WHERE S.LocMasterId = '{movementId}'
+  AND C.LotNo IS NULL
+  AND ({NullSafeEquals("COALESCE(PR.SKU1Id, PCSKU.SKU1Id)", colorId)}
+  OR {NullSafeEquals("COALESCE(PR.SKU2Id, PCSKU.SKU2Id)", sizeId)}) AND S.WorkDate between '"+ fromDate + @"' AND '" + toDate + @"'";
+
+            return _sqlRepository.GetDataCollection(str);
+        }
+
+        public IEnumerable<object> GetDefineLot()
+        {
+            try
+            {
+                var str = @"Select DL.*,P.UserName Process,PR.UserName Purpose,[Location]=MM.FromLocation+'-'+MM.ToLocation,MM.Id MaterialMovementMasterId 
+,SalesOrder=STUFF((select distinct ','+sox.Id from trn.SalesOrder AS sox   
+								        INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							            where podx.ProductionOrderId=DL.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+,Customer= REPLACE(REPLACE(
+										              STUFF((select distinct ','+XP.UserName from 
+		                                                    trn.SalesOrder XSO 
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
+		                                                    left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
+		                                                    left outer join [HKP].[Party] Xp on XP.Id=XMO.PartyId
+			                                                    where dL.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+										                        ,'&amp;','&'), 'amp;', '')
+from dbo.DefineLot DL
+LEFT JOIN HKP.Process P ON P.Id=DL.ProcessId
+LEFT JOIN [HKP].[MaterialMovementPurpose] PR ON PR.Id=DL.PurposeId
+LEFT JOIN [MST].[MaterialMovementMaster] MM ON MM.PurposeId=PR.Id";
+                return _sqlRepository.GetDataCollection(str);
+            }
+            catch (Exception e)
+            {
+                throw e;
+            }
+        }
+
+        public IEnumerable<object> GetScanFromToDate()
+        {
+            try
+            {
+                string sql = @"Select Format(MIN(WorkDate),'dd-MMM-yyyy')FromDate,Format(MAX(WorkDate),'dd-MMM-yyyy')ToDate from dbo.ItemScan 
+Where Id IN(Select distinct MasterId from dbo.ItemScanChild Where LotNo IS NULL)";
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+
+                throw ex;
+            }
+        }
+
+        public void CreateLot(Dictionary<string, object> data, List<Dictionary<string, object>> list)
+        {
+            try
+            {
+
+                var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+                DataSet dsMaster;
+                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
+                con.OpenDataSetThroughAdapter("select * from dbo.DefineLot where Id='" + data["Id"] + "'", out dsMaster, false, "1");
+                string scids = string.Join(",", list.Select(x => $"'{x["Id"]}'"));
+                string _Id = "";
+
+                #region data update
+                if (dsMaster.Tables[0].Rows.Count == 0)
+                {
+                    bplib.clsGenID genid = new bplib.clsGenID();
+                    genid.GenID("DefineLot", out _Id);
+
+                    data["Id"] = _Id;
+                    AddNewRow(dsMaster.Tables[0], data);
+                }
+                else
+                {
+                    _Id = data["Id"].ToString();
+                    EditRow(dsMaster.Tables[0].Rows[0], data);
+                }
+                #endregion data update
+
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(dsMaster);
+
+                var sqls = @"Update dbo.ItemScanChild Set LotNo = '" + data["LotNumber"] + "' , UpdatedBy = '" + identity.Name + "' where Id IN (" + scids + ")";
+
+                ConnectionManager.DAL.ConManager objCone = null;
+                objCone = new ConnectionManager.DAL.ConManager("1");
+                objCone.OpenConnection("1");
+                objCone.BeginTransaction();
+
+                objCone.ExecuteNonQueryWrapper(sqls, true, "1");
+                objCone.CommitTransaction();
+
+
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        #endregion
+
+
+
     }
 
 }

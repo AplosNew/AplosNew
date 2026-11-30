@@ -14,14 +14,17 @@ namespace Library.Service.OrderManagements
 
         IEnumerable<object> GetProductionRecipeMaterialList(string productionOrderId);
         IEnumerable<object> GetProductionOrderType2MaterialList(string productionOrderId);
+        IEnumerable<object> GetPacketRegistrationDetailList(string masterId);
+        IEnumerable<object> GetCartonDetailList(string masterId);
         IEnumerable<object> GetProductionOrderProcessSetList(string productionOrderId);
         IEnumerable<object> GetProductionOrderType2ProcessSetList(string productionOrderId);
         IEnumerable<object> GetProductionOrderEntityList(string productionOrderId);
 
         IEnumerable<object> GetWorkCenterList(string[] entityIds,string processid);
-
+        IEnumerable<object> GetType2WorkCenterList(string[] entityIds, string processid, string wcgId);
         IEnumerable<object> GetProductionOrderWorkCenterList(string productionOrderId);
-        IEnumerable<object> GetProductionOrderType2WorkCenterList(string productionOrderId);
+        IEnumerable<object> GetProductionOrderType2WorkCenterList(int productionOrderId);
+        IEnumerable<object> GetRunningOrderType2WorkCenterList(int productionOrderId);
         IEnumerable<object> GetWorkCenterListByEntity(string entityId);
 
         IEnumerable<object> GetWorkCenterListByEntityandFirstProcess(string entityId, string processId, string productionOrderId);

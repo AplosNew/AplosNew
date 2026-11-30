@@ -29,7 +29,7 @@ namespace Aplos.Controllers.ApopAPIHR
 {
     public class DetentionAPIController : ApiController
     {
-        
+
         clsDataContext clsData = new clsDataContext();
 
 
@@ -122,7 +122,7 @@ namespace Aplos.Controllers.ApopAPIHR
             return DepartmentList;
         }
         // myappdefault
-        public List<MyAppDefaultlist> GetMyAppDefault(string IconName  )
+        public List<MyAppDefaultlist> GetMyAppDefault(string IconName)
         {
             clsDataContext clsData = new clsDataContext();
             clsData.GetMyAppDefault(out List<MyAppDefaultlist> myappdefaultlist, IconName);
@@ -166,7 +166,7 @@ namespace Aplos.Controllers.ApopAPIHR
         }
 
         #region MyAppDefault
-        public List<DefaultMyAppIconList> getmyappicon(string userid ,string Iconid )
+        public List<DefaultMyAppIconList> getmyappicon(string userid, string Iconid)
         {
             clsDataContext clsData = new clsDataContext();
             clsData.getmyappicon(out List<DefaultMyAppIconList> myappiconlis, userid, Iconid);
@@ -501,6 +501,13 @@ namespace Aplos.Controllers.ApopAPIHR
             return activelists;
         }
 
+        public List<Default2> GetEmployeeByPlant(string plantid)
+        {
+            clsDataContext clsData = new clsDataContext();
+            clsData.GetEmployeeByPlant(out List<Default2> activelists, plantid);
+            return activelists;
+        }
+
         public List<Default3> GetEmployeeSystem()
         {
             clsDataContext clsData = new clsDataContext();
@@ -610,16 +617,16 @@ namespace Aplos.Controllers.ApopAPIHR
             return activelists;
         }
 
-        public List<ProductionEntryDetail> GetProductionOrderDetail(string ProcessId, string entityId, string productionDate, string shiftId , string Workcenter )
+        public List<ProductionEntryDetail> GetProductionOrderDetail(string ProcessId, string entityId, string productionDate, string shiftId, string Workcenter)
         {
             clsDataContext clsData = new clsDataContext();
-            clsData.GetProductionOrderDetail(out List<ProductionEntryDetail> activelists, ProcessId, entityId, productionDate, shiftId, Workcenter );
+            clsData.GetProductionOrderDetail(out List<ProductionEntryDetail> activelists, ProcessId, entityId, productionDate, shiftId, Workcenter);
             return activelists;
         }
-        public List<PODetailsArtilce> GetPOBaseArticle(string ProcessId, string entityId, string POId, string Workcenter , string BookingLevel)
+        public List<PODetailsArtilce> GetPOBaseArticle(string ProcessId, string entityId, string POId, string Workcenter, string BookingLevel)
         {
             clsDataContext clsData = new clsDataContext();
-            clsData.GetPOBaseArticle(out List<PODetailsArtilce> activelists, ProcessId, entityId, POId, Workcenter , BookingLevel);
+            clsData.GetPOBaseArticle(out List<PODetailsArtilce> activelists, ProcessId, entityId, POId, Workcenter, BookingLevel);
             return activelists;
         }
 
@@ -667,7 +674,7 @@ namespace Aplos.Controllers.ApopAPIHR
         public List<Default2> GetUserGroup(string EmpsysId)
         {
             clsDataContext clsData = new clsDataContext();
-            clsData.GetUserGroup(out List<Default2> activelists , EmpsysId);
+            clsData.GetUserGroup(out List<Default2> activelists, EmpsysId);
             return activelists;
         }
 
@@ -708,13 +715,13 @@ namespace Aplos.Controllers.ApopAPIHR
         public List<AttendanceReport> GetAttdnreport(string date, string shiftid, string groupid, string inmis, string locations, string entityid, string tbs, string longabsent, string Budgetcodeid)
         {
             clsDataContext clsData = new clsDataContext();
-            clsData.GetAttdnreport(out List<AttendanceReport> activelists, date, shiftid, groupid, inmis, locations, entityid , tbs, longabsent, Budgetcodeid);
+            clsData.GetAttdnreport(out List<AttendanceReport> activelists, date, shiftid, groupid, inmis, locations, entityid, tbs, longabsent, Budgetcodeid);
             return activelists;
         }
         #endregion Attedance
 
 
-      
+
 
 
         #region Seven Days Attendance 
@@ -764,7 +771,7 @@ namespace Aplos.Controllers.ApopAPIHR
             return activelists;
         }
 
-     
+
 
         public string PostUpdateBudgetCodeChange([FromBody] IEnumerable<TempBudgetCode> DataToSave, string EmpsysId, string WorkDate)
         {
@@ -835,7 +842,7 @@ namespace Aplos.Controllers.ApopAPIHR
             }
         }
 
-        public string PostDailyAccountClosing([FromBody] IEnumerable<AccountBalence> DataToSave )
+        public string PostDailyAccountClosing([FromBody] IEnumerable<AccountBalence> DataToSave)
         {
             try
             {
@@ -879,7 +886,7 @@ namespace Aplos.Controllers.ApopAPIHR
         public List<Default2> GetVehicleLocation(string ID)
         {
             clsDataContext clsData = new clsDataContext();
-            clsData.GetVehicleLocation(out List<Default2> activelists , ID);
+            clsData.GetVehicleLocation(out List<Default2> activelists, ID);
             return activelists;
         }
 
@@ -923,7 +930,7 @@ namespace Aplos.Controllers.ApopAPIHR
         public List<Vehiclecreationdetails> GetVehicleCreationDetail(string MasterId)
         {
             clsDataContext clsData = new clsDataContext();
-            clsData.GetVehicleCreationDetail(out List<Vehiclecreationdetails> activelists , MasterId);
+            clsData.GetVehicleCreationDetail(out List<Vehiclecreationdetails> activelists, MasterId);
             return activelists;
         }
 
@@ -1190,7 +1197,7 @@ namespace Aplos.Controllers.ApopAPIHR
         public List<Default2> GetProductionBookingLevel(string ProcessId, string EntityId)
         {
             clsDataContext clsData = new clsDataContext();
-            clsData.GetProductionBookingLevel(out List<Default2> activelists, ProcessId , EntityId);
+            clsData.GetProductionBookingLevel(out List<Default2> activelists, ProcessId, EntityId);
             return activelists;
         }
         public List<ArticleItem> GetArticleItems(string ProductionOrderId)
@@ -1274,10 +1281,10 @@ namespace Aplos.Controllers.ApopAPIHR
             return activelists;
         }
 
-        public List<Default2> GetBankAccount(string bankId , string categoryId, string subcategoryId)
+        public List<Default2> GetBankAccount(string bankId, string categoryId, string subcategoryId)
         {
             clsDataContext clsData = new clsDataContext();
-            clsData.GetBankAccount(out List<Default2> activelists, bankId, categoryId , subcategoryId);
+            clsData.GetBankAccount(out List<Default2> activelists, bankId, categoryId, subcategoryId);
             return activelists;
         }
 
@@ -1346,10 +1353,10 @@ namespace Aplos.Controllers.ApopAPIHR
         }
         #endregion Gate pass 
         #region Leave Approve
-        public List<Default2> GetLeaveApprovestatus(string Fmdate , string Todate)
+        public List<Default2> GetLeaveApprovestatus(string Fmdate, string Todate)
         {
             clsDataContext clsData = new clsDataContext();
-            clsData.GetLeaveApprovestatus(out List<Default2> activelists , Fmdate , Todate);
+            clsData.GetLeaveApprovestatus(out List<Default2> activelists, Fmdate, Todate);
             return activelists;
         }
         #endregion Leave Approve
@@ -1361,7 +1368,7 @@ namespace Aplos.Controllers.ApopAPIHR
             clsData.GetInvoiceResponsibleperson(out List<Default2> activelists);
             return activelists;
         }
-        public List<Default2> GetInvoiceCustomen( string Respr, string Type)
+        public List<Default2> GetInvoiceCustomen(string Respr, string Type)
         {
             clsDataContext clsData = new clsDataContext();
             clsData.GetInvoiceCustomen(out List<Default2> activelists, Respr, Type);
@@ -1374,10 +1381,10 @@ namespace Aplos.Controllers.ApopAPIHR
             clsData.GetInvoiceNumber(out List<Default2> activelists, Respr, Type, Customer);
             return activelists;
         }
-        public List<InvoiceDataGetset> GetInvoiceData(string ResPer, string Type , string Customer, string InvoiceNo)
+        public List<InvoiceDataGetset> GetInvoiceData(string ResPer, string Type, string Customer, string InvoiceNo)
         {
             clsDataContext clsData = new clsDataContext();
-            clsData.GetInvoiceData(out List<InvoiceDataGetset> activelists , ResPer, Type, Customer, InvoiceNo);
+            clsData.GetInvoiceData(out List<InvoiceDataGetset> activelists, ResPer, Type, Customer, InvoiceNo);
             return activelists;
         }
 
@@ -1438,7 +1445,7 @@ namespace Aplos.Controllers.ApopAPIHR
         public List<INvoiceWiseAccount> GetPaymentstatusInvoiceWise(string PartyId, string RespId, string CustomerType)
         {
             clsDataContext clsData = new clsDataContext();
-            clsData.GetPaymentstatusInvoiceWise(out List<INvoiceWiseAccount> activelists, PartyId , RespId , CustomerType);
+            clsData.GetPaymentstatusInvoiceWise(out List<INvoiceWiseAccount> activelists, PartyId, RespId, CustomerType);
             return activelists;
         }
         #endregion PaymentStatus
@@ -1466,7 +1473,7 @@ namespace Aplos.Controllers.ApopAPIHR
         {
             try
             {
-                string Id = clsData.PostQualityActionUpdate(DataToSave , PId , Status);
+                string Id = clsData.PostQualityActionUpdate(DataToSave, PId, Status);
                 return Id;
             }
             catch (Exception ex)
@@ -1475,7 +1482,7 @@ namespace Aplos.Controllers.ApopAPIHR
             }
         }
 
-        public List<QualityActionUpdate> GetQualityActionUpdate(string ParameterId , string SNO)
+        public List<QualityActionUpdate> GetQualityActionUpdate(string ParameterId, string SNO)
         {
             clsDataContext clsData = new clsDataContext();
             clsData.GetQualityActionUpdate(out List<QualityActionUpdate> activelists, ParameterId, SNO);
@@ -1500,11 +1507,11 @@ namespace Aplos.Controllers.ApopAPIHR
             clsData.GetQualityConfirmActionUpdate(out List<QualityActionUpdate> activelists, ParameterId);
             return activelists;
         }
-        public string PostQualityConfirmationUpdate([FromBody] IEnumerable<QualityActionUpdate> DataToSave, string PId, string Status , string ConfirmationRemarks , string ConfirmBy)
+        public string PostQualityConfirmationUpdate([FromBody] IEnumerable<QualityActionUpdate> DataToSave, string PId, string Status, string ConfirmationRemarks, string ConfirmBy)
         {
             try
             {
-                string Id = clsData.PostQualityConfirmationUpdate(DataToSave, PId, Status , ConfirmationRemarks , ConfirmBy);
+                string Id = clsData.PostQualityConfirmationUpdate(DataToSave, PId, Status, ConfirmationRemarks, ConfirmBy);
                 return Id;
             }
             catch (Exception ex)
@@ -1556,7 +1563,7 @@ namespace Aplos.Controllers.ApopAPIHR
         public List<Default2> GetDateFilter(string Time)
         {
             clsDataContext clsData = new clsDataContext();
-            clsData.GetDateFilter(out List<Default2> activelists , Time);
+            clsData.GetDateFilter(out List<Default2> activelists, Time);
             return activelists;
         }
 
@@ -1684,13 +1691,20 @@ namespace Aplos.Controllers.ApopAPIHR
         public List<Default2> GetActiveEmployee(string EmpSysId)
         {
             clsDataContext clsData = new clsDataContext();
-            clsData.GetActiveEmployee(out List<Default2> activelists , EmpSysId);
+            clsData.GetActiveEmployee(out List<Default2> activelists, EmpSysId);
             return activelists;
         }
         public List<Default2> GetTransportEmployee(string EmpSysId)
         {
             clsDataContext clsData = new clsDataContext();
             clsData.GetTransportEmployee(out List<Default2> activelists, EmpSysId);
+            return activelists;
+        }
+
+        public List<Default2> GetEmployeeByEntity(string EntityId)
+        {
+            clsDataContext clsData = new clsDataContext();
+            clsData.GetEmployeeByEntity(out List<Default2> activelists, EntityId);
             return activelists;
         }
         #endregion Daily Inverification
@@ -1761,7 +1775,7 @@ namespace Aplos.Controllers.ApopAPIHR
             return activelists;
         }
 
-        public List<NewBudgetCodeChange> GetNewBudget(string SystemId, string ShiftId , string LineId)
+        public List<NewBudgetCodeChange> GetNewBudget(string SystemId, string ShiftId, string LineId)
         {
             clsDataContext clsData = new clsDataContext();
             clsData.GetNewBudget(out List<NewBudgetCodeChange> activelists, SystemId, ShiftId, LineId);
@@ -2054,7 +2068,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select IT.Id Value , IT.UserName Name from [dbo].[InspectionType] IT 
+                return Json(_sqlRepository.GetDataTable(@"Select Distinct IT.Id Value , IT.UserName Name from [dbo].[InspectionType] IT 
 left join [dbo].[InspectionEmployeeApplicable]  ITE on ITE.InspectionTypeID = IT.Id
 left join sec.[user] SU on SU.EmployeeId = ITE.EmployeeId
 where SU.UserId = '" + Userid + "'"));
@@ -2071,7 +2085,7 @@ where SU.UserId = '" + Userid + "'"));
 
         }
 
-        public IHttpActionResult GetWorkcenter(string EntityId , string ProcessId)
+        public IHttpActionResult GetWorkcenter(string EntityId, string ProcessId)
         {
             /* clsDataContext clsData = new clsDataContext();
              clsData.GetTNAReport(out List<TNAGetSet> activelists);
@@ -2079,7 +2093,7 @@ where SU.UserId = '" + Userid + "'"));
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select Id Value , UserName Name from scs.WorkCenterMaster where ProcessId = '" + ProcessId + "' and EntityId = '" + EntityId + "' order by Code asc"));
+                return Json(_sqlRepository.GetDataTable(@"Select Id Value , UserName Name from scs.WorkCenterMaster where ProcessId = '" + ProcessId + "' and EntityId = '" + EntityId + "'  and Active = 1 order by Code asc"));
 
             }
             catch (Exception ex)
@@ -2194,7 +2208,7 @@ where PO.ProductionStatusId = '20252'  and PO.PlantId = '" + Plantid + "'"));
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select Distinct FC.Id SKU1Id , SC.Id SKU2Id , FC.SalesOrderId SO , Chv.UserName Color , Chvs.UserName Size , FC.Qty TotalQty , SC.Qty CSWiseQty , SC.ValueFreeText Dia   
+                return Json(_sqlRepository.GetDataTable(@"Select Distinct FC.Id SKU1Id , SC.Id SKU2Id , FC.SalesOrderId SO , Chv.UserName Color , Chvs.UserName Size , FC.Qty TotalQty ,CEILING(( SC.Qty + ISNULL(SC.Qty*(Isnull(mo.ExtraOrderPercentage,0)/100),0) )) CSWiseQty , SC.ValueFreeText Dia   
 ,FeedingQty = isnull( (Select Sum(ITGC.Qty) FeedingQty from [TRN].[InspectionTranChild]  ITC
 				left join [dbo].[InspectionTranGrandChild] ITGC on ITGC.InspectionTranChildId = ITC.Id
 				where ITC.SalesOrderId = FC.SalesOrderId and ITC.SKU1Id = FC.Id and ITC.SKU2Id = SC.Id and ITC.InspectionTypeEnteryLevelId = '8'
@@ -2209,7 +2223,10 @@ left join [HKP].[CharacteristicsValue]  Chvs on Chvs.Id = Sc.CharacteristicsValu
 left join [TRN].[InspectionTranChild]  TRC on TRC.SalesOrderId = FC.SalesOrderId
 left join InspectionTypeEnteryLevel ITE on ITE.Id = TRC.InspectionTypeEnteryLevelId 
 left join [dbo].[InspectionTranGrandChild] ITG on ITG.InspectionTranChildId	 = TRC.Id
-where FC.SalesOrderId = '" + SO + "'"));
+left join trn.SalesOrder so on so.id = fc.SalesOrderId 
+left join trn.MasterOrderItem moi on moi.id = so.MasterOrderItemId
+left join trn.MasterOrder mo on mo.id = moi.MasterOrderId
+where FC.SalesOrderId = '" + SO + "'   order by Color ,size "));
 
             }
             catch (Exception ex)
@@ -2271,7 +2288,7 @@ where US.UserId = '" + Userid + "'"));
 
         }
 
-        public IHttpActionResult GetInspectionTypeDetail()
+        public IHttpActionResult GetInspectionTypeDetail(string InspectionTypeId, string EntityId)
         {
             /* clsDataContext clsData = new clsDataContext();
              clsData.GetTNAReport(out List<TNAGetSet> activelists);
@@ -2279,15 +2296,18 @@ where US.UserId = '" + Userid + "'"));
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select  IT.Id InspectionTypeId ,IT.UserName InspectionType , ITE.Id InspectionTypeEnteryLevelId, ITE.InspectionTypeId ITEITID , ITE.Grade Grade , ITE.UserName ITEUsername
-,ITE.LineItem , ITE.ProductCode , ITE.ProductionOrder , ITE.SalesOrder , ITE.SKU1 , ITE.SKU2 , ITE.SKU3 , ITE.MaxQty , ITE.Picture , ITE.Operation , ITE.Defect 
-,ITP.ProcessId , IE.EntityId , IEA.EmployeeId , IUA.BudgetId
+                return Json(_sqlRepository.GetDataTable(@"Select Distinct  IT.Id InspectionTypeId ,IT.UserName InspectionType , ITE.Id InspectionTypeEnteryLevelId, ITE.InspectionTypeId ITEITID , ITE.Grade Grade , ITE.UserName ITEUsername
+,ITE.LineItem , ITE.ProductCode , ITE.ProductionOrder , ITE.SalesOrder , ITE.SKU1 , ITE.SKU2 , ITE.SKU3 , 
+Case when IE.EntityId = '5' and  IT.Id = '21' then 1 else  ITE.MaxQty  end  MaxQty , ITE.Picture , ITE.Operation , ITE.Defect 
+,ITP.ProcessId , IE.EntityId , '' EmployeeId , IUA.BudgetId,pc.UserName ProcessName
 from InspectionType IT
 left join InspectionTypeEnteryLevel ITE on ITE.InspectionTypeId = IT.Id
 left join InspectionTypeProcess ITP  on ITP.InspectionTypeId = IT.Id
 left join InspectionEntity IE on IE.InspectionTypeId = IT.Id
 left join InspectionEmployeeApplicable IEA on IEA.InspectionTypeId = IT.Id
-left join InspectionUserApplicable IUA on IUA.InspectionTypeId = IT.Id"));
+left join InspectionUserApplicable IUA on IUA.InspectionTypeId = IT.Id
+left join hkp.process pc on pc.id = ITP.ProcessId
+where IE.Entityid = '" + EntityId + "'"));
 
             }
             catch (Exception ex)
@@ -2301,7 +2321,7 @@ left join InspectionUserApplicable IUA on IUA.InspectionTypeId = IT.Id"));
 
         }
 
-        public IHttpActionResult GetALLQTYBYSO(string SO , string SKU1 ,string SKU2 , string InspectionTypeId)
+        public IHttpActionResult GetALLQTYBYSO(string SO, string SKU1, string SKU2, string InspectionTypeId)
         {
             /* clsDataContext clsData = new clsDataContext();
              clsData.GetTNAReport(out List<TNAGetSet> activelists);
@@ -2309,7 +2329,7 @@ left join InspectionUserApplicable IUA on IUA.InspectionTypeId = IT.Id"));
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Declare  @SO varchar(100) = '" + SO + "' , @SKU1 varchar(100) = '" + SKU1 + "',@SKU2  varchar(100) = '" + SKU2 +" ' , @InspectionTypeId varchar(100) = '" + InspectionTypeId + @"';
+                return Json(_sqlRepository.GetDataTable(@"Declare  @SO varchar(100) = '" + SO + "' , @SKU1 varchar(100) = '" + SKU1 + "',@SKU2  varchar(100) = '" + SKU2 + "' , @InspectionTypeId varchar(100) = '" + InspectionTypeId + @"';
 
 SELECT
     TRN.SalesOrderId,
@@ -2347,7 +2367,7 @@ SELECT
         WHERE CONVERT(date, ITG2.AddedDate) = CONVERT(date, GETDATE())
           AND TRN2.SalesOrderId = TRN.SalesOrderId
           AND TRN2.SKU1Id = TRN.SKU1Id
-          AND TRN2.SKU2Id = TRN.SKU2Id
+          AND TRN2.SKU2Id = TRN.SKU2Id  and ITEL2.InspectionTypeId =  '1'
     ) AS RecheckQty,
 
     (
@@ -2365,7 +2385,7 @@ SELECT
         WHERE CONVERT(date, ITG2.AddedDate) = CONVERT(date, GETDATE())
           AND TRN2.SalesOrderId = TRN.SalesOrderId
           AND TRN2.SKU1Id = TRN.SKU1Id
-          AND TRN2.SKU2Id = TRN.SKU2Id
+          AND TRN2.SKU2Id = TRN.SKU2Id  and ITEL2.InspectionTypeId =  ITY.Id
     ) AS RejectedQty
 
 FROM dbo.InspectionTypeEnteryLevel ITEL
@@ -2378,7 +2398,17 @@ LEFT JOIN TRN.Inspection IT
 LEFT JOIN dbo.InspectionType ITY
     ON ITY.Id = IT.InspectionTypeId
 
-WHERE CONVERT(date, ITG.AddedDate) = CONVERT(date, GETDATE())
+WHERE     CASE
+        WHEN @InspectionTypeId = '24'
+             AND CONVERT(DATE, ITG.AddedDate) <= CONVERT(DATE, GETDATE())
+            THEN 1
+
+        WHEN @InspectionTypeId <> '24'
+             AND CONVERT(DATE, ITG.AddedDate) = CONVERT(DATE, GETDATE())
+            THEN 1
+
+        ELSE 0
+    END = 1
   AND TRN.SalesOrderId = @SO
   AND TRN.SKU1Id = @SKU1
   AND TRN.SKU2Id = @SKU2
@@ -2402,7 +2432,7 @@ GROUP BY
 
         }
 
-        public IHttpActionResult GetALLQTYBYSOUSER(string SO, string SKU1, string SKU2, string InspectionTypeId , string userid)
+        public IHttpActionResult GetALLQTYBYSOUSER(string SO, string SKU1, string SKU2, string InspectionTypeId, string userid)
         {
             /* clsDataContext clsData = new clsDataContext();
              clsData.GetTNAReport(out List<TNAGetSet> activelists);
@@ -2410,7 +2440,8 @@ GROUP BY
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"SELECT TRN.SalesOrderId, TRN.SKU1Id, TRN.SKU2Id,ITY.Id InspectionTypeId,
+                return Json(_sqlRepository.GetDataTable(@"Declare  @SO varchar(100) = '" + SO + "', @SKU1 varchar(100) = '" + SKU1 + "', @SKU2  varchar(100) = '" + SKU2 + "', @InspectionTypeId varchar(100) = '" + InspectionTypeId + @"';
+                SELECT TRN.SalesOrderId, TRN.SKU1Id, TRN.SKU2Id,ITY.Id InspectionTypeId,
        Convert(numeric(18),SUM(ISNULL(ITG.Qty,0))) AS TotalQty,
    Convert(Numeric(18),SUM(CASE WHEN ITEL.UserName='PASS' THEN ISNULL(ITG.Qty,0)  when ITEL.UserName='ALTER' THEN ISNULL(ITG.PassQty,0) else 0 END )) AS PassedQty,
    convert(numeric(18),sum(Case when ITEL.UserName='ALTER' THEN ISNULL(ITG.RecheckQty,0) else 0 END )) RecheckQty,
@@ -2422,7 +2453,17 @@ left join [TRN].[Inspection] IT on IT.Id = trn.InspectionId
 left join [dbo].[InspectionType] ITY on ITY.Id = IT.InspectionTypeId
 left join TRN.FirstCharacteristics FC on FC.Id = TRN.SKU1Id and FC.SalesOrderId = TRN.SalesOrderId
 left join TRN.SecondCharacteristics SC on SC.Id = TRN.SKU2Id AND sc.SalesOrderId = TRN.SalesOrderId
-where Convert(Date,ITG.AddedDate) = CONVERT(Date,Getdate())  and TRN.SalesOrderId = '" + SO + "' and TRN.SKU1Id = '" + SKU1 + "' and TRN.SKU2Id = '" + SKU2 + "' and ITY.Id = '" + InspectionTypeId + "' and ITG.AddedBy = '" + userid + "' GROUP BY TRN.SalesOrderId, TRN.SKU1Id, TRN.SKU2Id , ITY.Id;"));
+where     CASE
+        WHEN @InspectionTypeId = '24'
+             AND CONVERT(DATE, ITG.AddedDate) <= CONVERT(DATE, GETDATE())
+            THEN 1
+
+        WHEN @InspectionTypeId <> '24'
+             AND CONVERT(DATE, ITG.AddedDate) = CONVERT(DATE, GETDATE())
+            THEN 1
+
+        ELSE 0
+    END = 1  and TRN.SalesOrderId = '" + SO + "' and TRN.SKU1Id = '" + SKU1 + "' and TRN.SKU2Id = '" + SKU2 + "' and ITY.Id = '" + InspectionTypeId + "' and ITG.AddedBy = '" + userid + "' GROUP BY TRN.SalesOrderId, TRN.SKU1Id, TRN.SKU2Id , ITY.Id;"));
 
             }
             catch (Exception ex)
@@ -2436,7 +2477,7 @@ where Convert(Date,ITG.AddedDate) = CONVERT(Date,Getdate())  and TRN.SalesOrderI
 
         }
 
-        public IHttpActionResult GetPOWiseImage(string productionorderid)
+        public IHttpActionResult GetPOWiseImage(string productionorderid, string ProcessId)
         {
             /* clsDataContext clsData = new clsDataContext();
              clsData.GetTNAReport(out List<TNAGetSet> activelists);
@@ -2450,7 +2491,8 @@ from [dbo].[ProductArea] PA
 left join [MST].[ImageMaster] IM on IM.Id = PA.ImageMasterId
 left join [MST].[ImageProduct] IMP on IMP.ImageMasterId = IM.Id
 left join TRN.ProductionBulletinTemplate PB on PB.ProductMasterId = IMP.ProductMasterId
-where PB.ProductionOrderId = '" + productionorderid + "'"));
+left join hkp.ImageMasterProcess impe on impe.Imagemasterid = IM.Id
+where PB.ProductionOrderId = '" + productionorderid + "'  and  impe.ProcessId = '" + ProcessId + "'"));
 
             }
             catch (Exception ex)
@@ -2490,7 +2532,7 @@ where PB.ProductionOrderid = '" + POID + "' and PBT.AreaCode = '" + AreaCode + "
 
         }
 
-        public IHttpActionResult GetDefactMaster()
+        public IHttpActionResult GetDefactMaster(string ProcessId)
         {
             /* clsDataContext clsData = new clsDataContext();
              clsData.GetTNAReport(out List<TNAGetSet> activelists);
@@ -2498,7 +2540,10 @@ where PB.ProductionOrderid = '" + POID + "' and PBT.AreaCode = '" + AreaCode + "
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select Id, SrNo,DefectCategory,DefectCode,Remarks,DefectNames,DefectsLocalName , ProcessId , QualityProcessId,TypesofDefects , Zone from [HKP].[DefectMaster]"));
+                return Json(_sqlRepository.GetDataTable(@"Select Distinct DM.Id, SrNo,DefectCategory,DefectCode,Remarks,DefectNames,DefectsLocalName , DM.ProcessId , QualityProcessId,TypesofDefects , Zone 
+from [HKP].[DefectMaster] DM 
+left join defectmasterprocess dmp on dmp.DefectMasterId = dm.Id
+where dmp.ProcessId = '" + ProcessId + "'"));
 
             }
             catch (Exception ex)
@@ -2614,7 +2659,7 @@ FROM
         ITGC.Id,
         ITGC.QRCODE,
         ITGC.ISResolve,
-        ITGC.Qty,
+        ITGC.RecheckQty,
         SO.LineItemReference,
         ITY.UserName AS InspectionType,
         ITGC.DefectId, ITGC.AreaCode,
@@ -2657,7 +2702,7 @@ OUTER APPLY
         }
 
 
-        public IHttpActionResult GetValidateData(string SO, string SKU1, string SKU2 ,string  WorkCenterMasterId , string InspectionType)
+        public IHttpActionResult GetValidateData(string SO, string SKU1, string SKU2, string WorkCenterMasterId, string InspectionType)
         {
             /* clsDataContext clsData = new clsDataContext();
              clsData.GetTNAReport(out List<TNAGetSet> activelists);
@@ -2668,7 +2713,7 @@ OUTER APPLY
                 return Json(_sqlRepository.GetDataTable(@"DECLARE @SalesOrderId VARCHAR(50)='" + SO + @"';
 DECLARE @SKU1Id VARCHAR(50)='" + SKU1 + @"';
 DECLARE @SKU2Id VARCHAR(50)='" + SKU2 + @"';
-DECLARE @WorkCenterMasterId VARCHAR(50)='" + WorkCenterMasterId  + @"';
+DECLARE @WorkCenterMasterId VARCHAR(50)='" + WorkCenterMasterId + @"';
 DECLARE @InspectionType VARCHAR(50)='" + InspectionType + @"';   -- EOL / Finished / Final Output
 
 DECLARE @Today DATE = CAST(GETDATE() AS DATE);
@@ -2676,77 +2721,181 @@ DECLARE @Today DATE = CAST(GETDATE() AS DATE);
 WITH Qty AS
 (
     SELECT
-        ITY.Id AS InspectionType,
+        IT.InspectionTypeId AS InspectionType,
         CAST(ITGC.AddedDate AS DATE) AS TranDate,
-        SUM(ISNULL((Case when IEL.UserName = 'PASS' then  ITGC.Qty when IEL.UserName = 'ALTER' then ITGC.PassQty else 0 end),0)) AS Qty
+
+        SUM(
+            ISNULL(ITGC.Qty, 0)
+            + ISNULL(ITGC.PassQty, 0)
+            + ISNULL(ITGC.RecheckQty, 0)
+            + ISNULL(ITGC.RejectQty, 0)
+        ) AS Qty
+
     FROM TRN.InspectionTranChild ITC
+
     INNER JOIN dbo.InspectionTranGrandChild ITGC
         ON ITGC.InspectionTranChildId = ITC.Id
+
     INNER JOIN TRN.Inspection IT
         ON IT.Id = ITC.InspectionId
-    INNER JOIN dbo.InspectionType ITY
-        ON ITY.Id = IT.InspectionTypeId
-		inner join InspectionTypeEnteryLevel IEL on IEL.Id = ITC.InspectionTypeEnteryLevelId
+
     WHERE ITC.SalesOrderId = @SalesOrderId
       AND ITC.SKU1Id = @SKU1Id
-      AND ITC.SKU2Id = @SKU2Id and IT.WorkCenterMasterId = @WorkCenterMasterId
+      AND ITC.SKU2Id = @SKU2Id
+      AND IT.WorkCenterMasterId = @WorkCenterMasterId
+
     GROUP BY
-        ITY.Id,
+        IT.InspectionTypeId,
         CAST(ITGC.AddedDate AS DATE)
 ),
+
 Summary AS
 (
     SELECT
-        SUM(CASE WHEN InspectionType='24' AND TranDate<@Today THEN Qty ELSE 0 END) AS PrevLF,
-        SUM(CASE WHEN InspectionType='1'          AND TranDate<@Today THEN Qty ELSE 0 END) AS PrevEOL,
-        SUM(CASE WHEN InspectionType='21'     AND TranDate<@Today THEN Qty ELSE 0 END) AS PrevFinished,
-       -- SUM(CASE WHEN InspectionType='22' AND TranDate<@Today THEN Qty ELSE 0 END) AS PrevFinal,
 
-        SUM(CASE WHEN InspectionType='24' AND TranDate=@Today THEN Qty ELSE 0 END) AS TodayLF,
-        SUM(CASE WHEN InspectionType='1'          AND TranDate=@Today THEN Qty ELSE 0 END) AS TodayEOL,
-        SUM(CASE WHEN InspectionType='21'     AND TranDate=@Today THEN Qty ELSE 0 END) AS TodayFinished
-       -- ,SUM(CASE WHEN InspectionType='22' AND TranDate=@Today THEN Qty ELSE 0 END) AS TodayFinal
+        -- Previous LF
+        SUM(
+            CASE 
+                WHEN InspectionType = 24
+                 AND TranDate < @Today
+                THEN Qty
+                ELSE 0
+            END
+        ) AS PrevLF,
+
+        -- Previous EOL
+        SUM(
+            CASE 
+                WHEN InspectionType = 1
+                 AND TranDate < @Today
+                THEN Qty
+                ELSE 0
+            END
+        ) AS PrevEOL,
+
+        -- Previous Finished
+        SUM(
+            CASE 
+                WHEN InspectionType = 21
+                 AND TranDate < @Today
+                THEN Qty
+                ELSE 0
+            END
+        ) AS PrevFinished,
+
+
+        -- Today's LF
+        SUM(
+            CASE 
+                WHEN InspectionType = 24
+                 AND TranDate = @Today
+                THEN Qty
+                ELSE 0
+            END
+        ) AS TodayLF,
+
+        -- Today's EOL
+        SUM(
+            CASE 
+                WHEN InspectionType = 1
+                 AND TranDate = @Today
+                THEN Qty
+                ELSE 0
+            END
+        ) AS TodayEOL,
+
+        -- Today's Finished
+        SUM(
+            CASE 
+                WHEN InspectionType = 21
+                 AND TranDate = @Today
+                THEN Qty
+                ELSE 0
+            END
+        ) AS TodayFinished
+
     FROM Qty
 )
 
-
 SELECT
+
+    -- =========================================
+    -- Allowed Qty
+    -- =========================================
     AllowedQty =
-    CASE
-        WHEN @InspectionType='1'
-            THEN ISNULL(TodayLF,0) + (ISNULL(PrevLF,0) - ISNULL(PrevEOL,0))
+        CASE
 
-        WHEN @InspectionType='21'
-            THEN ISNULL(TodayEOL,0) + (ISNULL(PrevEOL,0) - ISNULL(PrevFinished,0))
+            -- EOL
+            WHEN @InspectionType = '1'
+            THEN
+                ISNULL(TodayLF, 0)
+                +
+                (
+                    ISNULL(PrevLF, 0)
+                    -
+                    ISNULL(PrevEOL, 0)
+                )
 
-       -- WHEN @InspectionType='22'
-         --   THEN ISNULL(TodayFinished,0) + (ISNULL(PrevFinished,0) - ISNULL(PrevFinal,0))
-    END,
+            -- Finished
+            WHEN @InspectionType = '21'
+            THEN
+                ISNULL(TodayEOL, 0)
+                +
+                (
+                    ISNULL(PrevEOL, 0)
+                    -
+                    ISNULL(PrevFinished, 0)
+                )
 
+            ELSE 0
+
+        END,
+
+
+    -- =========================================
+    -- Already Entered Today
+    -- =========================================
     AlreadyEnteredToday =
-    CASE
-        WHEN @InspectionType='1'
-            THEN ISNULL(TodayEOL,0)
+        CASE
 
-        WHEN @InspectionType='21'
-            THEN ISNULL(TodayFinished,0)
+            -- EOL
+            WHEN @InspectionType = '1'
+            THEN ISNULL(TodayEOL, 0)
 
-       -- WHEN @InspectionType='22'
-       --     THEN ISNULL(TodayFinal,0)
-    END,
+            -- Finished
+            WHEN @InspectionType = '21'
+            THEN ISNULL(TodayFinished, 0)
 
+            ELSE 0
+
+        END,
+
+
+    -- =========================================
+    -- Previous WIP
+    -- =========================================
     PreviousWIP =
-    CASE
-        WHEN @InspectionType='1'
-            THEN ISNULL(PrevLF,0) - ISNULL(PrevEOL,0)
+        CASE
 
-        WHEN @InspectionType='21'
-            THEN ISNULL(PrevEOL,0) - ISNULL(PrevFinished,0)
+            -- EOL
+            WHEN @InspectionType = '1'
+            THEN
+                ISNULL(PrevLF, 0)
+                -
+                ISNULL(PrevEOL, 0)
 
-       -- WHEN @InspectionType='22'
-        --    THEN ISNULL(PrevFinished,0) - ISNULL(PrevFinal,0)
-    END 
-	from Summary"));
+            -- Finished
+            WHEN @InspectionType = '21'
+            THEN
+                ISNULL(PrevEOL, 0)
+                -
+                ISNULL(PrevFinished, 0)
+
+            ELSE 0
+
+        END
+
+FROM Summary;"));
 
             }
             catch (Exception ex)
@@ -2764,7 +2913,7 @@ SELECT
 
         [HttpPost]
 
-        public async  Task<IHttpActionResult> PostUploadPhoto()
+        public async Task<IHttpActionResult> PostUploadPhoto()
         {
             try
             {
@@ -2823,6 +2972,8 @@ SELECT
                 return Json(_sqlRepository.GetDataTable(@"Select 'First 50PCS Review' Value , 'First 50 PCS Review' Name
 Union All
 Select 'Pre-Final' Value , 'Pre-Final' Name
+Union All
+Select 'InLine' Value , 'InLine' Name
 Union all
 Select 'AQL-LotAudit' Value , 'AQL-LotAudit' Name"));
 
@@ -2838,7 +2989,7 @@ Select 'AQL-LotAudit' Value , 'AQL-LotAudit' Name"));
 
         }
 
-       
+
 
         public IHttpActionResult GetAQLMaster()
         {
@@ -2849,6 +3000,40 @@ Select 'AQL-LotAudit' Value , 'AQL-LotAudit' Name"));
             try
             {
                 return Json(_sqlRepository.GetDataTable(@"Select Id , FromLotSize , ToLotSize,SampleSize , AQLLevel,Accept,Reject from [HKP].[AQLMaster]"));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+        public IHttpActionResult GetQRHistory(string EntityId)
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select QRCODE , wcm.UserName LineNum ,So.Id SOId , SO.LineItemReference Salesorder , Ch.UserName Color , chv.UserName Size , ity.UserName Section 
+,itgc.Qty AlterQty , itgc.RecheckQty 
+from InspectionTranGrandChild itgc 
+left join TRN.InspectionTranChild itc on itc.id = itgc.InspectionTranChildId
+left join trn.Inspection it on it.id = itc.InspectionId 
+left join TRN.FirstCharacteristics FC  on fc.Id = itc.SKU1Id and fc.SalesOrderId = itc.SalesOrderId
+left join TRN.SecondCharacteristics SC on SC.id = itc.SKU2Id and sc.SalesOrderId = itc.SalesOrderId
+left join [HKP].[Characteristics] Ch on Ch.Id = FC.CharacteristicsId 
+left join [HKP].[CharacteristicsValue]  Chv on Chv.Id = SC.CharacteristicsValueId
+left join scs.WorkCenterMaster wcm on wcm.id = it.WorkCenterMasterId 
+left join trn.SalesOrder so on so.id = itc.SalesOrderId 
+left join InspectionType ity on ity.id = it.InspectionTypeId  
+where QRCODE is not null and ISResolve = 0 and it.EntityId = '" + EntityId + "'"));
 
             }
             catch (Exception ex)
@@ -2939,7 +3124,7 @@ order by ATC.AddedDate desc"));
 ATS.Id ReportNumber, Format(ATS.DateTime,'yyyy-mm-dd') ReportDate , ATS.LotSize , ATS.SampleSize , ATS.AcceptPoint, RejectPoint = (ATS.AcceptPoint + 1)
 ,ATS.AQLLevelValue , ATS.AQLLevel , SD.ShiftType , EI.EmployeeName  , wcm.UserName [Line] 
 ,SO.Id Salesorder , SO.LineItemReference LineItem , PO.Id PO 
- ,Chv.UserName Color,SizeData.Size AS Size
+ ,Chv.UserName Color, case when ATS.LotNumber is not null then  Concat(SizeData.Size , '  , LOTNO: ',ATS.LotNumber) else SizeData.Size  end  AS Size
  ,PB.BulletinName [Description] , pt.UserName Customer  
  ,SUM(ISNULL(DefectCount.OperationDefect,0)) AS OperationDefect
 ,SUM(ISNULL(DefectCount.OtherDefect,0)) AS OtherDefect
@@ -3022,7 +3207,7 @@ where ATS.Id = '" + AQLId + @"'
 group by ATS.Id , Format(ATS.DateTime,'yyyy-mm-dd')  , ATS.LotSize , ATS.SampleSize , ATS.AcceptPoint 
 ,ATS.AQLLevelValue , ATS.AQLLevel , SD.ShiftType , EI.EmployeeName  , wcm.UserName
 ,SO.Id  , SO.LineItemReference  , PO.Id ,Chv.UserName,PB.BulletinName, pt.UserName ,
-SizeData.Size,FC.Qty"));
+SizeData.Size,FC.Qty,ATS.LotNumber"));
 
             }
             catch (Exception ex)
@@ -3266,7 +3451,7 @@ where   emp.Employeecode = '" + Empcode + "' and PT.Id = '" + PlantId + "'"));
 
         }
 
-     
+
 
         [HttpPost]
         public string SaveEmployeeFeedback([FromBody] IEnumerable<EmployeeFeedBackModel> DataToSave)
@@ -3313,6 +3498,32 @@ where   emp.Employeecode = '" + Empcode + "' and PT.Id = '" + PlantId + "'"));
             {
 
                 return Json(_sqlRepository.GetDataTable(@"Select Id Value , UserName Name  from org.Line where Active = 1  order by Id desc"));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
+        public IHttpActionResult GetSuperviouserWC(string Empcode, string plantid)
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+
+                return Json(_sqlRepository.GetDataTable(@"Select UserName Value , UserName Name from scs.WorkCenterMaster where ResponsiblePersonId = '" + Empcode + "' and PlantId = '" + plantid + @"' and Active = 1
+union all
+Select UserName Value, UserName Name from scs.WorkCenterMaster where PlantId = '" + plantid + "'  and Active = 1"));
 
             }
             catch (Exception ex)
@@ -3376,7 +3587,7 @@ where apd.Daystatus = 'A' and x.UserName = '" + category + "' and  mb.lineid = '
                 return Json(_sqlRepository.GetDataTable(@"select Ei.Systemid ,Ei.EmployeeCode,APd.WorkDate,Apd.DayStatus, APd.InTime,APd.OutTime,APd.OTHr from AttdnProcessData as APd
 Left join EmployeeInformation as EI on EI.SystemID=APD.EmpSystemId
 left join org.plant PT on PT.Id = EI.PlantId
-where  EI.EmployeeCode='" + Empcode + "' and format(APd.WorkDate,'MMMM') = '" + month + "' and PT.Id = '" + PlantId + "'  and APd.PlantID = '20252' AND APd.WorkDate < CAST(GETDATE() AS DATE) order by APd.WorkDate desc"));
+where  EI.EmployeeCode='" + Empcode + "' and format(APd.WorkDate,'MMMM') = '" + month + "' and APd.PlantID = '" + PlantId + "'  AND APd.WorkDate < CAST(GETDATE() AS DATE)  AND YEAR(APd.WorkDate) = YEAR(GETDATE()) order by APd.WorkDate desc"));
             }
             catch (Exception ex)
             {
@@ -3419,6 +3630,221 @@ where  EI.EmployeeCode='" + Empcode + "' and format(APd.WorkDate,'MMMM') = '" + 
 
 
 
+
+
+
+
         #endregion Attendance tracker
+
+        #region 
+
+        public IHttpActionResult GetEmployeeIssue(string ShiftId)
+        {
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select Id Value  , IssueType Name, ResponsiblePersonId Responsiblepersonid  from EmployeeDailyIssue where ShiftId =  '" + ShiftId + "'"));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
+
+        public IHttpActionResult GetIssueEmployee(string PlantId)
+        {
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select EMP.SystemId [Value] , Emp.EmployeeName [Name] from [dbo].[DailyIssueResponsiblePerson] DIP
+left join EmployeeInformation EMP on EMP.SystemId = DIP.EmpSystemId
+where EMp.EmployeeStatus = 'Active' and EMp.PlantId = '" + PlantId + "'"));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+        public IHttpActionResult GetIssues()
+        {
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select EI.Id , EMP.EmployeeCode Code , EMp.EmployeeName [Name],EDI.IssueType , EI.ResponsiblePersonId , EI.[Status], EI.Remarks 
+from EmployeeIssues EI 
+Left join EmployeeInformation EMP on EMP.Systemid = Ei.EmployeeId
+left join [dbo].[EmployeeDailyIssue] EDI on EDI.Id = EI.IssueId 
+Where EI.[Status] <> 'Closed' "));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
+
+
+
+
+        [HttpPost]
+        public string SaveEmployeeIssueData([FromBody] IEnumerable<EmployeeIssue> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.SaveEmployeeIssueData(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+
+        [HttpPost]
+        public string UpdateEmployeeIssueData([FromBody] EmployeeIssue DataToUpdate)
+        {
+            try
+            {
+                string Id = clsData.UpdateEmployeeIssueData(DataToUpdate);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+
+
+
+        #region Machine System
+        public IHttpActionResult GetMachineCategory()
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select Id Value , UserName Name from [HKP].[MachineCategory] where Active = 1"));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
+
+        public IHttpActionResult GetMachineIssue(string MachineCategoryId)
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select Id Value , IssueType Name from [dbo].[MachineandEquipmentHelpDesk] where  MachineCategoryId = '" + MachineCategoryId + "'"));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
+
+        public IHttpActionResult GetToolMaster()
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select TTD.Id Value , CONCAT(TTD.Id , ' - ' ,TM.UserName ) Name  from [dbo].[ToolItemDetail] TTD
+                                                            left join [dbo].[ToolMaster] TM on TM.Id = TTD.ToolMasterId
+                                                            where TTD.IsAvailable = 1
+                                                            order by Convert(numeric(18),TTD.Id) Asc"));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
+        [HttpPost]
+        public string SaveToolIssueControl([FromBody] IEnumerable<ToolIssueControl> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.SaveToolIssueControl(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+
+        [HttpPost]
+        public string PostUpdateToolIssueControl([FromBody] IEnumerable<ToolIssueControl> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.PostUpdateToolIssueControl(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+
+        #endregion Machine System
+
+
+        #endregion
     }
 }

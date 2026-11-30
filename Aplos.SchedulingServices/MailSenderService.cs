@@ -11,6 +11,7 @@ using Library.Model.Organizations;
 using Library.Model.Setups;
 using Library.Service.Addresses;
 using Library.Service.Attendances;
+using Library.Service.Enums;
 using Library.Service.Helpers;
 using Library.Service.HumanResources;
 using Library.Service.OrderManagements;
@@ -6751,6 +6752,38 @@ namespace Library.SchedulingServices.Setups
             }
         }
 
+        public void CreateProdTNAData(string addedBy, string ip, string appVersion)
+        {
+            try
+            {
+
+                Library.Service.TaskScheduler.TaskScheduler schedule = new Library.Service.TaskScheduler.TaskScheduler(_sqlRepository);
+                schedule.UpdateTaskStatus();
+                //Production Order Related Tasks
+
+                string sql = @"select * from [TRN].[ProductionOrder] where ProductionStatusId IN(Select Id from HKP.ProductionStatus Where UserName IN('Active','Running'))";
+                DataTable dtPO = _sqlRepository.GetDataTable(sql);
+                for (int i = 0; i < dtPO.Rows.Count; i++)
+                {
+                    string sosql = @"SELECT distinct TaskTemplateMasterId FROM trn.MasterOrder AS mo 
+                                INNER JOIN trn.MasterOrderItem AS moi ON moi.MasterOrderId=mo.Id
+                                INNER JOIN trn.SalesOrder AS so ON so.MasterOrderItemId=moi.Id
+                                WHERE so.id IN(select SalesOrderId from [TRN].[ProductionOrderDetail] where ProductionOrderId='"+ dtPO.Rows[i]["Id"].ToString() + "')";
+                    DataTable dtSO = _sqlRepository.GetDataTable(sosql);
+                    string TaskTemplateMasterId = dtSO.Rows[0]["TaskTemplateMasterId"].ToString();
+
+                    DataTable dt = schedule.GetDataSourceProdOrderNew(dtPO.Rows[i]["Id"].ToString(), dtPO.Rows[i]["EntityId"].ToString(), TaskAppliedOnEnum.ProductionOrder);
+                    if (dt.Rows.Count > 0)
+                        schedule.MakeTNAMaster(dt, dtPO.Rows[i]["Id"].ToString(), TaskAppliedOnEnum.ProductionOrder);
+                }
+                
+
+            }
+            catch (Exception ex)
+            {
+
+            }
+        }
 
 
 
@@ -16563,6 +16596,123 @@ Group By A.POId,A.LotNo,A.EntityId,A.WorkDate,A.ShiftId,A.Grade,A.ProcessId,A.Pl
             }
         }
 
+        public void GetInspectionData(out DataTable dtOrder)
+        {
+            try
+            {
+                string fromDate = Convert.ToDateTime(DateTime.Now).ToString("dd-MMM-yyyy");
+                var str = @"select SUM(G.Qty+PassQty)Quantity,C.ProductionOrderId,C.SalesOrderId,I.EntityId,I.DateTime ProductionDate,I.WorkCenterMasterId
+,I.ShiftId,G.Grade,I.ProcessId
+from [dbo].[InspectionTranGrandChild] G
+LEFT JOIN [TRN].[InspectionTranChild] C ON C.Id=G.InspectionTranChildId
+LEFT JOIN [TRN].[Inspection] I ON I.Id=C.InspectionId
+LEFT JOIN [dbo].[InspectionTypeEnteryLevel] L ON L.Id=C.InspectionTypeEnteryLevelId
+WHERE I.DateTime between '" + fromDate + @"' and '" + fromDate + @"' AND L.IsProduction=1
+Group By C.ProductionOrderId,C.SalesOrderId,I.EntityId,I.DateTime,I.ShiftId,G.Grade,I.ProcessId,I.WorkCenterMasterId
+";
+                dtOrder = _sqlRepository.GetDataTable(str);
+            }
+            catch (Exception e)
+            {
+                throw e;
+            }
+        }
+        public void SaveInspectionToBooking(string addedBy, string ip, string appVersion)
+        {
+            try
+            {
+                string ProductionSummaryId = null;
+                DataTable data = null;
+                DataSet dsProductionSummary = null;
+                GetInspectionData(out data);
+                #region ProductionSummary
+                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
+
+                if (data.Rows.Count > 0)
+                {
+                    for (int i = 0; i < data.Rows.Count; i++)
+                    {
+                        string pssql = @"SELECT * FROM TRN.ProductionSummary WHERE ProductionDate between '" + Convert.ToDateTime(data.Rows[i]["ProductionDate"]).ToString("dd-MMM-yyyy") + @"' AND '" + Convert.ToDateTime(data.Rows[i]["ProductionDate"]).ToString("dd-MMM-yyyy") + @"' AND ProductionOrderId='" + data.Rows[i]["ProductionOrderId"].ToString() + @"' AND EntityId='" + data.Rows[i]["EntityId"].ToString() + @"' AND ProcessId='" + data.Rows[i]["ProcessId"].ToString() + @"''";
+                        con.OpenDataSetThroughAdapter(pssql, out dsProductionSummary, false, "1");
+
+                        dsProductionSummary.Tables[0].DefaultView.RowFilter = "ProductionDate='" + data.Rows[i]["ProductionDate"].ToString() + "' AND ProductionOrderId = '" + data.Rows[i]["ProductionOrderId"] + "' AND EntityId = '" + data.Rows[i]["EntityId"].ToString() + "' AND ProcessId = '" + data.Rows[i]["ProcessId"].ToString() + "'";
+
+                        if (dsProductionSummary.Tables[0].DefaultView.Count > 0)
+                        {
+                            //edit
+                            DataRow dr = dsProductionSummary.Tables[0].DefaultView[0].Row;
+
+                            dr.BeginEdit();
+                            dr["Quantity"] = data.Rows[i]["Quantity"].ToString();
+                            dr["InspectionQty"] = data.Rows[i]["Quantity"].ToString();
+                            dr["UpdatedBy"] = "schedule";
+                            dr["UpdatedDate"] = DateTime.Now.ToString();
+                            dr["UpdatedFromIP"] = "";
+
+                            dr.EndEdit();
+                        }
+                        else
+                        {
+                            bplib.clsGenID objGenID = new bplib.clsGenID();
+                            objGenID.GenerateIDYearly(DateTime.Now.ToShortDateString().ToString(), "ProductionSummary", out string sID);
+
+                            DataRow drProductionSummary = dsProductionSummary.Tables[0].NewRow();
+
+                            drProductionSummary["Id"] = "PS" + sID;
+                            ProductionSummaryId = "PS" + sID;
+                            drProductionSummary["PlantId"] = data.Rows[i]["PlantId"].ToString();
+                            drProductionSummary["EntityId"] = data.Rows[i]["EntityId"].ToString();
+                            drProductionSummary["ProcessId"] = data.Rows[i]["ProcessId"].ToString();
+                            drProductionSummary["ProductionDate"] = data.Rows[i]["ProductionDate"].ToString();
+                            drProductionSummary["Quantity"] = data.Rows[i]["Quantity"].ToString();
+                            drProductionSummary["InspectionQty"] = data.Rows[i]["Quantity"].ToString();
+                            drProductionSummary["ProductionOrderId"] = Convert.IsDBNull(data.Rows[i]["ProductionOrderId"])
+                                                                      ? DBNull.Value
+                                                                      : data.Rows[i]["ProductionOrderId"];
+                            drProductionSummary["ProductionShiftId"] = data.Rows[i]["ShiftId"].ToString();
+                            drProductionSummary["ProductionGrade"] = data.Rows[i]["Grade"].ToString();
+                            drProductionSummary["SalesOrderId"] = data.Rows[i]["SalesOrderId"].ToString();
+                            drProductionSummary["WorkCenterMasterId"] = data.Rows[i]["WorkCenterMasterId"].ToString();
+                            drProductionSummary["SourceType"] = "Inspection";
+
+                            drProductionSummary["AddedBy"] = "schedule";
+                            drProductionSummary["AddedDate"] = DateTime.Now;
+                            drProductionSummary["AddedFromIP"] = "";
+
+                            dsProductionSummary.Tables[0].Rows.Add(drProductionSummary);
+
+                        }
+                        clsStaticInfo _info = new clsStaticInfo();
+                        _info.SaveDataSets(dsProductionSummary);
+
+                        string updateSql = @"
+UPDATE G
+SET G.ProductionSummaryId = '" + ProductionSummaryId + @"'
+FROM dbo.InspectionTranGrandChild G
+INNER JOIN TRN.InspectionTranChild C ON C.Id = G.InspectionTranChildId
+INNER JOIN TRN.Inspection I ON I.Id = C.InspectionId
+LEFT JOIN dbo.InspectionTypeEnteryLevel L ON L.Id = C.InspectionTypeEnteryLevelId
+WHERE
+    C.SalesOrderId = '" + data.Rows[i]["SalesOrderId"] + @"'
+    AND I.ShiftId = '" + data.Rows[i]["ShiftId"] + @"'
+    AND I.WorkCenterMasterId = '" + data.Rows[i]["WorkCenterMasterId"] + @"'
+    AND G.Grade = '" + data.Rows[i]["Grade"] + @"'
+    AND CAST(I.DateTime AS DATE) = '" + Convert.ToDateTime(data.Rows[i]["ProductionDate"]).ToString("yyyy-MM-dd") + @"'
+    AND G.ProductionSummaryId IS NULL
+    AND ISNULL(L.IsProduction,0)=1";
+                        con.ExecuteNonQueryWrapper(updateSql);
+
+                    }
+                }
+
+                #endregion
+            }
+            catch (Exception ex)
+            {
+                throw (ex);
+            }
+        }
+
         #endregion
 
         public void LVProcess(string addedBy, string ip, string appVersion)
@@ -16619,7 +16769,7 @@ Group By A.POId,A.LotNo,A.EntityId,A.WorkDate,A.ShiftId,A.Grade,A.ProcessId,A.Pl
             }
             catch (Exception ex)
             {
-             //   Console.WriteLine("");
+                //   Console.WriteLine("");
                 throw ex;
             }
         }
@@ -17640,7 +17790,7 @@ WHERE ENC.Id IS NULL;
             DataTable dtCarryForward = null;
             DataSet dsEsicEnum = null;
             dsSaveSummary = null;
-            string empId=null;
+            string empId = null;
 
             try
             {
@@ -17648,7 +17798,7 @@ WHERE ENC.Id IS NULL;
                 bplib.clsGenID genid = new bplib.clsGenID();
                 var _count = 0;
 
-               
+
                 string CalendarYearId;
                 string lvtId;
                 decimal currentYearAllocation = 0;
@@ -17701,14 +17851,14 @@ WHERE ENC.Id IS NULL;
                         //Console.Write("\r GetESICEnum" + new string(' ', 30));
                         GetESICEnum(DateTime.Now.ToString("dd-MMM-yyyy"), plantId, out dsEsicEnum);
 
-                       // Console.Write("\r LoadEmpLeaveSummaryData" + new string(' ', 30));
+                        // Console.Write("\r LoadEmpLeaveSummaryData" + new string(' ', 30));
                         LoadEmpLeaveSummaryData(CompanyGroupId, plantId, calendarYear, out dsSaveSummary, out Dictionary<string, DataRow> dicSaveSummary);
                         DataRow drSaveSummary = null;
                         //for HR porj ends
                         //Console.Write("\r GetLeaveMasterId" + new string(' ', 30));
                         var leaveMasterIds = GetLeaveMasterId(dtLeaveInfo);
 
-                       // Console.Write("\r LeavePolicyDetail" + new string(' ', 30));
+                        // Console.Write("\r LeavePolicyDetail" + new string(' ', 30));
                         dtLeavePolicyDetail = LeavePolicyDetail(leaveMasterIds);
 
                         //Console.Write("\r LeaveAllocationInfo" + new string(' ', 30));
@@ -17752,7 +17902,7 @@ WHERE ENC.Id IS NULL;
                             #region variables
                             decimal _CalculatedWorkingDays = 0;
                             empId = dtLeaveInfo.Rows[i]["EmployeeId"].ToString();
-                            if (empId == "25254953")
+                            if (empId == "25255145")
                             {
 
                             }
@@ -18233,7 +18383,15 @@ WHERE ENC.Id IS NULL;
                                 {
                                     drSaveSummary = dicSaveSummary[EmployeeLeaveKey];
                                     drSaveSummary.BeginEdit();
+                                    if (string.IsNullOrEmpty(LeaveFromDate))
+                                    {
+                                        DateTime firstDate = new DateTime(DateTime.Now.Year, 1, 1);
+                                        DateTime lastDate = new DateTime(DateTime.Now.Year, 12, 31);
 
+                                        LeaveFromDate = firstDate.ToString("dd-MMM-yyyy");
+                                        LeaveToDate = lastDate.ToString("dd-MMM-yyyy");
+
+                                    }
                                     drSaveSummary["FromDate"] = LeaveFromDate;
                                     drSaveSummary["ToDate"] = LeaveToDate;
 

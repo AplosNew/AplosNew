@@ -460,7 +460,6 @@ angular.module("apanelApp", ["ngRoute", "ngCookies", "angularUtils.directives.di
     .controller('FinalSettlementDeductionHeadController', FinalSettlementDeductionHeadController)
     .controller('ScanItemController', ScanItemController)
     .controller("MovementItemsController", MovementItemsController)
-    .controller("MovementMaterialMasterController", MovementMaterialMasterController)
     .controller("NoticePeriodSettingController", NoticePeriodSettingController)
     .controller("LeaveYearDefinationController", LeaveYearDefinationController)
     .controller("AnnualLeaveProcessController", AnnualLeaveProcessController)
@@ -536,6 +535,8 @@ angular.module("apanelApp", ["ngRoute", "ngCookies", "angularUtils.directives.di
     .controller("CasteController", CasteController)
     .controller("voucherTypeAdditionalInfoController", voucherTypeAdditionalInfoController)
     .controller("IncentiveTypeController", IncentiveTypeController)
+    .controller("workCenterGroupController", workCenterGroupController)
+    .controller("dashboardBaseController", dashboardBaseController)
 
     
 

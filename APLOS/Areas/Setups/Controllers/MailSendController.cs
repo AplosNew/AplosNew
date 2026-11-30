@@ -213,6 +213,15 @@ namespace Aplos.Areas.Setups.Controllers
             _mailSenderService.RunTNAScheduler("TS", "TS", "10215");
             return Json(new { Message = AplosMessage.Success });
         }//SendLateAttendancePosting 
+
+        [HttpPost, Authorize]
+        public JsonResult CreateProdTNAData()
+        {
+            //_mailSenderService.SendTNAReportMail("TS", "TS", "10215");
+            _mailSenderService.CreateProdTNAData("TS", "TS", "10215");
+            return Json(new { Message = AplosMessage.Success });
+        }//SendLateAttendancePosting 
+
         [HttpPost, Authorize]
         public JsonResult SendLastFewDaysPayableCreatedMail()
         {
@@ -232,6 +241,13 @@ namespace Aplos.Areas.Setups.Controllers
             _mailSenderService.SendControlChart("TS", "TS", "10215");
             return Json(new { Message = AplosMessage.Success });
         }//SaveScandataToBookingforPacking 
+
+        [HttpPost, Authorize]
+        public JsonResult SaveInspectionToBooking()
+        {
+            _mailSenderService.SaveInspectionToBooking("TS", "TS", "10215");
+            return Json(new { Message = AplosMessage.Success });
+        }//SaveInspectionToBooking 
 
         [HttpPost, Authorize]
         public JsonResult LVProcess()

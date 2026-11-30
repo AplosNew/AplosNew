@@ -990,6 +990,7 @@ DECLARE @sql nvarchar(max), @col nvarchar(max)
             if (productionLevel != "ProductionOrder")
             {
                 string CmdText = @"SELECT DISTINCT mo.MasterOrderNo
+                                    ,Concat(So.LineItemReference,'  ' , so.Id) LineItem
 	                                ,so.Id SalesOrderId
 	                                ,SO.CustomerPOId
 	                                ,CPO.PONumber
@@ -1013,16 +1014,16 @@ DECLARE @sql nvarchar(max), @col nvarchar(max)
                                 FROM TRN.ProductionOrderDetail POD
                                LEFT JOIN (
 	                                SELECT SUM((isnull(qty, 0) * (1 + (isnull(moi.ExtraOrderPercentage, 0) / 100))) * (100 / (100 - isnull(moi.OrderWastagePercentage, 0)))) AS PlannedQty
-		                                ,s.Id,s.MasterOrderItemId,s.CustomerPOId,s.Description
+		                                ,s.Id,s.MasterOrderItemId,s.CustomerPOId,s.Description,s.LineItemReference
 	                                FROM trn.SalesOrder AS s
 	                                INNER JOIN trn.MasterOrderItem AS moi ON moi.Id = s.MasterOrderItemId
-	                                GROUP BY S.Id,s.MasterOrderItemId,s.CustomerPOId,s.Description
+	                                GROUP BY S.Id,s.MasterOrderItemId,s.CustomerPOId,s.Description,s.LineItemReference
 	                                ) so ON POD.SalesOrderId = SO.Id
                                 LEFT JOIN TRN.[MasterOrderItem] moi ON moi.id = so.MasterOrderItemId
                                 LEFT JOIN TRN.MasterOrder mo ON mo.id = moi.MasterOrderId
                                 LEFT JOIN (SELECT SUM(PS.Quantity) TotalProductionQty,PS.SalesOrderId,PS.ProcessId
-	                                FROM [TRN].[ProductionSummary] PS WHERE PS.ProcessId = '" + processId + @"' GROUP BY PS.SalesOrderId,PS.ProcessId
-	                                ) AS PRS ON PRS.SalesOrderId = SO.Id AND PRS.ProcessId = '" + processId + @"'
+	                                FROM [TRN].[ProductionSummary] PS  GROUP BY PS.SalesOrderId,PS.ProcessId
+	                                ) AS PRS ON PRS.SalesOrderId = SO.Id
                                 LEFT JOIN HKP.Party b ON b.id = mo.PartyId
                                 LEFT JOIN SCS.UnitOfMeasurement u ON u.id = mo.TotalQtyUOMId
                                 LEFT JOIN MST.MaterialMaster mm ON mm.id = moi.MaterialMasterId
@@ -1040,16 +1041,18 @@ DECLARE @sql nvarchar(max), @col nvarchar(max)
                                 LEFT JOIN [TRN].[ProductionOrderProcessSet] POSP ON POSP.ProductionOrderId = POD.ProductionOrderId
                                 LEFT JOIN [SCS].[WorkCenterMasterProductPriority] WC ON WC.ProductMasterId = PM.Id AND WC.WorkCenterMasterId = '" + workCenterMasterId + @"'
                                 LEFT JOIN [TRN].[CustomerPO] CPO ON CPO.Id = SO.CustomerPOId
-                                WHERE PO.EntityId = '" + entityid + @"'	AND PS.UserName = 'Running'	AND POSP.ProcessId = '" + processId + "'";
+                                WHERE PS.UserName = 'Running'";
 
                 return _sqlRepository.GetDataCollection(CmdText);
             }
             else
             {
-                string CmdText = @"SELECT PO.Id ProductionOrderId,PS.UserName ProductionStatus, PO.RequiredTimeUnit, Qty,FORMAT(LSD,'dd-MMM-yyyy') LSD 
-								   ,FORMAT(CommitmentDate,'dd-MMM-yyyy') CommitmentDate, PD.Product, PD.ProductCategory,PD.Buyer,PD.Customer 
+                string CmdText = @"SELECT PO.Id ProductionOrderId,Case when POSB.Id is not null then POSB.Id  else Po.Id end  SubPo
+,PS.UserName ProductionStatus, PO.RequiredTimeUnit, PO.Qty,FORMAT(PO.LSD,'dd-MMM-yyyy') LSD 
+								   ,FORMAT(Po.CommitmentDate,'dd-MMM-yyyy') CommitmentDate, PD.Product, PD.ProductCategory,PD.Buyer,PD.Customer 
                                    ,PD.BuyerOrder,PD.OwnOrder,PD.BuyerItem,PD.OwnItem,PD.Description,PD.PONumber
 								   FROM TRN.ProductionOrder PO 
+								   left join [dbo].[ProductionOrderSchedulingParametersType2] POSB on POSB.Productionorderid = PO.Id
 								   LEFT JOIN [HKP].[ProductionStatus] PS ON PS.Id=PO.ProductionStatusId
 								   LEFT JOIN 
 								   (select distinct POD.ProductionOrderId,PM.UserName AS Product,pc.UserName AS ProductCategory
@@ -1209,6 +1212,44 @@ LEFT JOIN (select Sum(FP.Quantity) as FirstProductionQty, FP.ProductionOrderId f
             catch (Exception ex)
             {
                 throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetTotalSPOQty(string POId, string SPOId, string processId)
+        {
+            try
+            {
+                string sql = @"SELECT PlannedQty=PQ.Qty,POQ.POQty,PQ.Qty * (PPS.Qty / 100)-ISNULL(CEILING(PRS.TotalProductionQty), 0) as RemainingQty
+,ISNULL(CEILING(PRS.TotalProductionQty), 0)TotalProductionQty,isnull(PQ.Qty,POQ.POQty) as TotalActualPlannedQty,PPS.Qty TotalProcessPlanPercentage
+,ProcessPlanQty = PQ.Qty * (PPS.Qty / 100)
+,isnull(PQ.Qty, POQ.POQty)/ POQ.POQty * PQ.Qty * PPS.Qty / 100 - ISNULL(CEILING(PRS.TotalProductionQty), 0) as CurPOBalProd
+,isnull(PPP.TotalProductionQty,0)  as POPreviousProdQty,isnull(FPP.FirstProductionQty,0) POFirstProcessProductionQty,PPS.Sequence POProcessSequence,ISNULL(PPS.IsProductionVerification,0) ProductionVerification
+                             FROM ProductionOrderSchedulingParametersType2 PQ
+                            LEFT JOIN  trn.ProductionOrder AS PO  ON PQ.ProductionOrderID = PO.Id
+                             LEFT JOIN TRN.ProductionOrderProcessSet PPS ON PPS.ProductionOrderID = PO.Id AND PPS.ProcessId = '" + processId+@"'
+LEFT JOIN (select SUM(PP.Quantity)TotalProductionQty, PP.ProductionOrderId from [TRN].[ProductionSummary] PP where PP.ProcessId = 
+(select ProcessId from TRN.ProductionOrderProcessSet B where B.ProductionOrderId=PP.ProductionOrderId  and B.Sequence =
+(select top 1 Sequence=Sequence - 1  from TRN.ProductionOrderProcessSet A where A.ProductionOrderId=PP.ProductionOrderId and A.ProcessId='"+processId+@"')) GROUP BY PP.ProductionOrderId
+ ) AS PPP ON PPP.ProductionOrderId = PO.Id
+LEFT JOIN (select Sum(FP.Quantity) as FirstProductionQty, FP.ProductionOrderId from [TRN].[ProductionSummary] FP where FP.ProcessId = 
+(select ProcessId from TRN.ProductionOrderProcessSet B where B.ProductionOrderId=FP.ProductionOrderId  and B.Sequence = 
+(select (Sequence-1) from TRN.ProductionOrderProcessSet A where A.ProductionOrderId=FP.ProductionOrderId AND ProcessId='"+processId+ @"')) GROUP BY FP.ProductionOrderId 
+ ) AS FPP ON FPP.ProductionOrderId = PO.Id                            
+                            LEFT JOIN
+                            (SELECT SUM(SO.Qty) POQty, PD.ProductionOrderId FROM TRN.SalesOrder SO
+                            left join TRN.ProductionOrderDetail PD ON PD.SalesOrderId= SO.Id
+                            where SO.OrderStatusId<>'Cancelled' GROUP BY PD.ProductionOrderId
+                            ) AS POQ ON POQ.ProductionOrderId = PO.Id
+                            LEFT JOIN
+                            (SELECT SUM(PS.Quantity) TotalProductionQty, PS.ProductionOrderId, PS.SubProductionOrderId
+                            FROM [TRN].[ProductionSummary] PS WHERE PS.ProcessId = '" + processId+ @"'  AND PS.SubProductionOrderId=" + SPOId + @" AND PS.ProductionOrderId = '" + POId + @"' GROUP BY PS.ProductionOrderId, PS.SubProductionOrderId
+                            ) AS PRS ON PRS.ProductionOrderId = PO.Id 
+                            WHERE PO.Id = '" + POId + @"' AND PQ.ID="+ SPOId + "";
+                return _sqlRepository.GetDataCollection(sql, null);
+            }
+            catch (Exception ex)
+            {
+                throw;
             }
         }
 
@@ -2233,7 +2274,9 @@ LEFT JOIN (select Sum(FP.Quantity) as FirstProductionQty, FP.ProductionOrderId f
             try
             {
                 //  var _sql = @"SELECT Id as Value,UserName AS Text FROM HKP.Process where CompanyGroupId='"+ CompanyGroupId + "' ";
-                var _sql = @"SELECT DISTINCT P.Id AS [Value], P.UserName AS [Text],EP.ProductionBookingLevel FROM HKP.EntityProcessTag AS EP
+                var _sql = @"SELECT DISTINCT P.Id AS [Value], P.UserName AS [Text], 
+case when EP.ProductionBookingLevel = 'SubProductionOrder' then 'ProductionOrder' else EP.ProductionBookingLevel end ProductionBookingLevel 
+FROM HKP.EntityProcessTag AS EP
                             JOIN HKP.Process AS P ON EP.ProcessId=P.Id WHERE EP.EntityId='" + entityId + "'";
 
                 return _sqlRepository.GetDataCollection(_sql, null);
@@ -2453,6 +2496,17 @@ LEFT JOIN (select Sum(FP.Quantity) as FirstProductionQty, FP.ProductionOrderId f
                         dr["ToWorkCenterMasterId"] = item.ToWorkCenterMasterId;
                         dr["FromSFGInventoryId"] = item.FromSFGInventoryId;
                         dr["ToSFGInventoryId"] = item.ToSFGInventoryId;
+                        string orderId = item.SubProductionOrderId?.ToString();
+
+                        if (!string.IsNullOrEmpty(orderId) && orderId.All(char.IsDigit))
+                        {
+                            dr["SubProductionOrderId"] = item.SubProductionOrderId;
+                        }
+                        else
+                        {
+                            dr["SubProductionOrderId"] = DBNull.Value;
+                        }
+                        
                         dr["AddedBy"] = item.AddedBy;
                         dr["AddedDate"] = System.DateTime.Now.ToString();
                         dr["AddedFromIP"] = item.AddedFromIP;
@@ -2491,6 +2545,16 @@ LEFT JOIN (select Sum(FP.Quantity) as FirstProductionQty, FP.ProductionOrderId f
                         dr["ToWorkCenterMasterId"] = item.ToWorkCenterMasterId;
                         dr["FromSFGInventoryId"] = item.FromSFGInventoryId;
                         dr["ToSFGInventoryId"] = item.ToSFGInventoryId;
+                        string orderId = item.SubProductionOrderId?.ToString();
+
+                        if (!string.IsNullOrEmpty(orderId) && orderId.All(char.IsDigit))
+                        {
+                            dr["SubProductionOrderId"] = item.SubProductionOrderId;
+                        }
+                        else
+                        {
+                            dr["SubProductionOrderId"] = DBNull.Value;
+                        }
                         dr["UpdatedBy"] = item.UpdatedBy;
                         dr["UpdatedDate"] = System.DateTime.Now.ToString();
                         dr["UpdatedFromIP"] = item.UpdatedFromIP;

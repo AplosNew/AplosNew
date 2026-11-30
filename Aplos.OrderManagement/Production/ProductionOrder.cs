@@ -136,117 +136,6 @@ from trn.ProductionOrderDetail AS pod JOIN  trn.SalesOrder SO ON pod.SalesOrderI
 
         }
 
-        public string ProductionOrderType2List()
-        {
-            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
-            return @"SELECT 
-case when PO.PlantId='" + identity.PlantId + @"' AND PO.PlantId=EN.PlantId then 'OWN' else 
-case when PO.PlantId='" + identity.PlantId + @"' and EN.PlantId<>PO.PlantId then 'OUT' ELSE
-case when PO.PlantId<>'" + identity.PlantId + @"' AND EN.PlantId='" + identity.PlantId + @"' THEN 'IN' ELSE '' END END END AS Owner,
-PO.*,UsedInPB=CAST(CASE WHEN m.productionorderid IS NOT NULL THEN 1 ELSE 0 END AS BIT),isnull(po.Remarks,'') AS ProductionRemarks,isnull(s.UserName,'') AS ProductionStatus, isnull(EN.UserName,'') AS EntityName, 
-FORMAT(PO.AddedDate,'dd-MMM-yyyy') CreationDate,
-                                        isnull(PS.UserName,'') AS ProductionStatusName,SO.*
-                                FROM [TRN].[ProductionOrderType2] AS PO
-                            JOIN [ORG].[Entity] AS EN ON PO.EntityId = EN.Id
-                            LEFT JOIN [HKP].[ProductionStatus] AS PS ON PO.EntityId = PS.Id
-LEFT JOIN TRN.ProductionSummary M ON m.productionorderid=PO.Id
-                                AND m.Id=(SELECT TOP 1 ID FROM TRN.ProductionSummary EII WHERE EII.productionorderid=PO.Id ORDER BY EII.AddedDate DESC )
-                            LEFT OUTER  JOIN (select
-                                                    pod.ProductionOrderId, sum(so.Qty) AS SOQuantity, Format(Min(so.DeliveryDate),'dd-MMM-yyyy') DeliveryDate,
-                                                    MasterOrderId=STUFF((select distinct ','+XMOI.MasterOrderId from 
-								                            trn.MasterOrderItem XMOI 	 
-								                            INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
-								                            INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
-							                            where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
-											 
-					                                BuyerRefNo =STUFF((select distinct ','+XMOI.BuyerReferenceNo from 
-																			trn.MasterOrder XMOI 	 
-								                                INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id	 
-								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
-							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
-
-                                                    OwnRefNo =STUFF((select distinct ','+XMOI.OwnReferenceNo from 
-																			trn.MasterOrder XMOI 	 
-								                                INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id	 
-								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
-							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
-
-													StyleNo=STUFF((select distinct ','+XMOI.BuyerReferenceNo from 
-																			trn.MasterOrderItem XMOI 	  
-								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
-							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
-	                                                
-                                                    OwnStyleNo=STUFF((select distinct ','+XMOI.OwnReferenceNo from 
-																			trn.MasterOrderItem XMOI 	  
-								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
-							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
-
-                                                    SONo=STUFF((select distinct ','+sox.Id from 
-								                                trn.MasterOrderItem XMOI 	 
-								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
-							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
-
-                                                    SODesc=STUFF((select distinct ','+sox.[Description] from 
-								                                trn.MasterOrderItem XMOI 	 
-								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
-							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
-
-                                                    buyer=STUFF((select distinct ','+XB.UserName from 
-	                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
-		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
-		                                                    left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
-		                                                    left outer join [HKP].Buyer XB on XB.Id=XMO.BuyerId
-			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
-
-
-                                                    Customer=STUFF((select distinct ','+XP.UserName from 
-		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
-		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
-		                                                    left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
-		                                                    left outer join [HKP].[Party] Xp on XP.Id=XMO.PartyId
-			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
-													,Material=STUFF((select distinct ', '+mm.UserName from 
-		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
-		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
-		                                                    left outer join mst.MaterialMaster mm on mm.id=XMOI.MaterialMasterId
-			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
-                                                     ,Article=STUFF((select distinct ', '+mm.StandardName from 
-		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
-		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
-		                                                    left outer join mst.MaterialMasterarticle mm on mm.id=XMOI.ArticleId
-			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
-													,Product=STUFF((select distinct ', '+Pm.UserName from 
-		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
-		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
-		                                                    left outer join mst.MaterialMaster mm on mm.id=XMOI.MaterialMasterId
-															left outer join trn.ProductDefinition AS pd ON pd.MaterialMasterId=mm.Id
-                                                    left outer join [MST].[ProductMaster] PM on pm.id=pd.ProductMasterId
-			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
-													,ProductCategory=STUFF((select distinct ', '+pc.UserName from 
-		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
-		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
-		                                                    left outer join mst.MaterialMaster mm on mm.id=XMOI.MaterialMasterId
-															left outer join trn.ProductDefinition AS pd ON pd.MaterialMasterId=mm.Id
-                                                    left outer join [MST].[ProductMaster] PM on pm.id=pd.ProductMasterId
-                                                    left outer join [HKP].[ProductCategory] PC on pc.Id=pm.ProductCategoryId
-			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
-from trn.ProductionOrderType2Detail AS pod JOIN  trn.SalesOrder SO ON pod.SalesOrderId=so.Id group by pod.ProductionOrderId
-) AS SO ON so.ProductionOrderId=po.Id
-                            LEFT OUTER JOIN hkp.ProductionStatus AS S ON s.Id=po.ProductionStatusId";
-
-        }
 
         public string SalesOrderListForCostingBOQ(string CustomerId)
         {
@@ -1012,40 +901,40 @@ Where P.Id IS NOT NULL";
 
                 var sql = @"select * from (SELECT distinct so.SONos,so.Customer,so.Article,so.ArticleId,so.StyleNo, so.OwnStyleNo, so.Product,
                             PO.Id POId,s.UserName AS POStatus,SO.SOQuantity SOQty,ISNULL(PO.Qty,0) AS POQuantity, So.LineItemId,SO.SOStatus
-                            FROM [TRN].[ProductionOrderType2] AS PO  JOIN TRN.ProductionOrderType2ProcessSet POP ON POP.ProductionOrderId=PO.Id                          
+                            FROM [TRN].[ProductionOrder] AS PO  JOIN TRN.ProductionOrderProcessSet POP ON POP.ProductionOrderId=PO.Id                          
                             LEFT OUTER  JOIN (select pod.ProductionOrderId, sum(so.Qty) AS SOQuantity,
                                                     LineItemId=STUFF((select distinct ','+XMOI.Id from 
 								                            trn.MasterOrderItem XMOI 	 
 								                            INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
-								                            INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                            INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                            where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
 
 													StyleNo=STUFF((select distinct ','+XMOI.BuyerReferenceNo from 
 																trn.MasterOrderItem XMOI 	  
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
 	                                                
                                                     OwnStyleNo=STUFF((select distinct ','+XMOI.OwnReferenceNo from 
 																			trn.MasterOrderItem XMOI 	  
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
 
                                                     SONos=STUFF((select distinct ','+sox.Id from 
 								                                trn.MasterOrderItem XMOI 	 
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
 													SOStatus=STUFF((select distinct ','+OS.UserName from 
 								                                 HKP.OrderStatus OS 
 								                                INNER JOIN trn.SalesOrder AS sox on OS.Id=SOX.OrderStatusId
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
                                                    
                                                     Customer=STUFF((select distinct ','+XP.UserName from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
 		                                                    left outer join [HKP].[Party] Xp on XP.Id=XMO.PartyId
@@ -1053,26 +942,26 @@ Where P.Id IS NOT NULL";
 													
                                                      ,Article=STUFF((select distinct ', '+mm.StandardName from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join mst.MaterialMasterarticle mm on mm.id=XMOI.ArticleId
 			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
                                                     ,ArticleId=STUFF((select distinct ', '+mm.Id from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join mst.MaterialMasterarticle mm on mm.id=XMOI.ArticleId
 			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
 													,Product=STUFF((select distinct ', '+Pm.UserName from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join mst.MaterialMaster mm on mm.id=XMOI.MaterialMasterId
 															left outer join trn.ProductDefinition AS pd ON pd.MaterialMasterId=mm.Id
                                                     left outer join [MST].[ProductMaster] PM on pm.id=pd.ProductMasterId
 			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
 													
-                            from trn.ProductionOrderType2Detail AS pod JOIN  trn.SalesOrder SO ON pod.SalesOrderId=so.Id group by pod.ProductionOrderId
+                            from trn.ProductionOrderDetail AS pod JOIN  trn.SalesOrder SO ON pod.SalesOrderId=so.Id group by pod.ProductionOrderId
                             ) AS SO ON so.ProductionOrderId=po.Id
                             LEFT OUTER JOIN hkp.ProductionStatus AS S ON s.Id=po.ProductionStatusId
                             WHERE PO.Id='" + poId + @"'
@@ -1086,7 +975,7 @@ Where P.Id IS NOT NULL";
         }
 
 
-        public IEnumerable<object> GetSKUData(string poId, bool SKU1, bool SKU2, bool Both)
+        public IEnumerable<object> _GetSKUData(string poId, bool SKU1, bool SKU2, bool Both)
         {
             try
             {
@@ -1095,7 +984,7 @@ Where P.Id IS NOT NULL";
                 {
                     sql = @"Select ''Id,D.ProductionOrderId,FC.CharacteristicsValueId SKU1Id,CV.UserName Color,SUM(Qty)Qty From [TRN].[FirstCharacteristics] FC 
 LEFT JOIN HKP.CharacteristicsValue CV ON CV.Id=FC.CharacteristicsValueId
-left join TRN.ProductionOrderType2Detail D ON D.SalesOrderId=FC.SalesOrderId
+left join TRN.ProductionOrderDetail D ON D.SalesOrderId=FC.SalesOrderId
 Where D.ProductionOrderId='" + poId + @"'
 Group By  D.ProductionOrderId,FC.CharacteristicsValueId,CV.UserName";
 
@@ -1104,7 +993,7 @@ Group By  D.ProductionOrderId,FC.CharacteristicsValueId,CV.UserName";
                 {
                     sql = @"Select ''Id,D.ProductionOrderId,SC.CharacteristicsValueId SKU2Id,SCV.UserName Size,SUM(Qty)Qty From TRN.[SecondCharacteristics] SC
 LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id=SC.CharacteristicsValueId
-left join TRN.ProductionOrderType2Detail D ON D.SalesOrderId=SC.SalesOrderId
+left join TRN.ProductionOrderDetail D ON D.SalesOrderId=SC.SalesOrderId
 Where D.ProductionOrderId='" + poId + @"'
 Group By  D.ProductionOrderId,SC.CharacteristicsValueId,SCV.UserName";
                 }
@@ -1115,7 +1004,7 @@ From TRN.[SecondCharacteristics] SC
 LEFT JOIN [TRN].[FirstCharacteristics] FC ON FC.Id=SC.FirstCharacteristicsId
 LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id=FC.CharacteristicsValueId
 LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id=SC.CharacteristicsValueId
-left join TRN.ProductionOrderType2Detail D ON D.SalesOrderId=SC.SalesOrderId
+left join TRN.ProductionOrderDetail D ON D.SalesOrderId=SC.SalesOrderId
 Where D.ProductionOrderId='" + poId + @"'
 Group By  D.ProductionOrderId,FC.CharacteristicsValueId,SC.CharacteristicsValueId,FCV.UserName ,SCV.UserName";
                 }
@@ -1127,6 +1016,969 @@ Group By  D.ProductionOrderId,FC.CharacteristicsValueId,SC.CharacteristicsValueI
             }
         }
 
+        public IEnumerable<object> GetSKUData(string poId, bool SKU1, bool SKU2, bool Both)
+        {
+            try
+            {
+                string sql = "";
+                if (SKU1 && !SKU2 && !Both)
+                {
+                    sql = @"Select ''ID,D.ProductionOrderId,FC.CharacteristicsValueId SKU1Id,CV.UserName SKUColor,SUM(Qty)Qty From [TRN].[FirstCharacteristics] FC 
+LEFT JOIN HKP.CharacteristicsValue CV ON CV.Id=FC.CharacteristicsValueId
+left join TRN.ProductionOrderDetail D ON D.SalesOrderId=FC.SalesOrderId
+Where D.ProductionOrderId='" + poId + @"'
+Group By  D.ProductionOrderId,FC.CharacteristicsValueId,CV.UserName";
+
+                }
+                else if (SKU2 && !SKU1 && !Both)
+                {
+                    sql = @"Select ''ID,D.ProductionOrderId,SC.CharacteristicsValueId SKU2Id,SCV.UserName SKUSize,SUM(Qty)Qty From TRN.[SecondCharacteristics] SC
+LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id=SC.CharacteristicsValueId
+left join TRN.ProductionOrderDetail D ON D.SalesOrderId=SC.SalesOrderId
+Where D.ProductionOrderId='" + poId + @"'
+Group By  D.ProductionOrderId,SC.CharacteristicsValueId,SCV.UserName";
+                }
+                else
+                {
+                    sql = @"Select ''ID,D.ProductionOrderId,FC.CharacteristicsValueId SKU1Id,SC.CharacteristicsValueId SKU2Id,FCV.UserName SKUColor,SCV.UserName SKUSize,SUM(SC.Qty)Qty 
+From TRN.[SecondCharacteristics] SC
+LEFT JOIN [TRN].[FirstCharacteristics] FC ON FC.Id=SC.FirstCharacteristicsId
+LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id=FC.CharacteristicsValueId
+LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id=SC.CharacteristicsValueId
+left join TRN.ProductionOrderDetail D ON D.SalesOrderId=SC.SalesOrderId
+Where D.ProductionOrderId='" + poId + @"'
+Group By  D.ProductionOrderId,FC.CharacteristicsValueId,SC.CharacteristicsValueId,FCV.UserName ,SCV.UserName";
+                }
+
+
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex) { throw ex; }
+        }
+
+
+        public IEnumerable<object> GetSavedSKUData(string poId)
+        {
+            try
+            {
+                // 1. Check if data already saved for this Production Order
+                string checkSql = @"SELECT * FROM dbo.ProductionOrderSchedulingParametersType2 WHERE ProductionOrderId = '" + poId + @"'";
+                DataTable savedCount = _sqlRepository.GetDataTable(checkSql); // adjust to your repo's scalar method
+
+
+
+                string sql = "";
+                if (savedCount.Rows.Count > 0)
+                {
+
+                    if (Convert.ToBoolean(savedCount.Rows[0]["SKU1"].ToString()) && !Convert.ToBoolean(savedCount.Rows[0]["SKU2"].ToString()) && !Convert.ToBoolean(savedCount.Rows[0]["Both"].ToString()))
+                    {
+                        sql = @"SELECT D.ID,D.ProductionOrderID,D.NoOfWorkStation,D.Efficiency,D.SPT,D.PlanWorkingHoursPerDay,D.FirstDayOutPut,D.PlanTargetPerHour,D.IncrementValue,D.IncrementType,D.DayToReachTheTarget
+,FORMAT(D.LSD,'dd-MMM-yyyy')LSD,FORMAT(D.CommitmentDate,'dd-MMM-yyyy')CommitmentDate,D.ProductionPriority,D.TargetPerHour,D.TargetPerDay,D.MinimumLineDays,D.RequiredLineDays
+,D.RequiredNoOfLines,D.AllocatedLines,D.Color,S.Qty,D.Qty PlanQty,FORMAT(D.MainRawMaterialInhouseDate,'dd-MMM-yyyy')MainRawMaterialInhouseDate,D.LSDLagDays
+,FORMAT(D.OtherRawMaterialInhouseDate,'dd-MMM-yyyy')OtherRawMaterialInhouseDate,D.WCPreferenceType,D.PlanningStatus,D.RunningOrderBlockSize,D.ConsiderHourFromWorkCenter,D.ConsiderWorkStationsFromWorkCenter,D.WorkCenterGroupId
+,D.AddedBy,D.AddedDate,D.AddedFromIP,D.UpdatedBy,D.UpdatedDate,D.UpdatedFromIP,D.AdjustableQty,D.SKU1,D.SKU2,D.Both,D.SKU1Id,D.SKU2Id,CV.UserName SKUColor, WG.UserName WorkCenterGroup,D.MaximumAllowedWorkCenter,D.PlanPercentage,D.ProductionStatusId,D.ComboRefNo
+,SONo=STUFF((select distinct ','+sox.Id from trn.SalesOrder AS sox   
+								        INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							            where podx.ProductionOrderId=D.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                     FROM dbo.ProductionOrderSchedulingParametersType2  D
+                     LEFT JOIN HKP.CharacteristicsValue CV ON CV.Id = D.SKU1Id
+                     LEFT JOIN HKP.WorkCenterGroup WG ON WG.Id=D.WorkCenterGroupId
+
+                     LEFT JOIN (Select SUM(SC.Qty) Qty,SC.CharacteristicsValueId SKU1Id,D.ProductionOrderId From [TRN].[FirstCharacteristics] SC
+LEFT JOIN TRN.SalesOrder S ON S.Id=SC.SalesOrderId
+LEFT JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId=S.Id
+Where D.ProductionOrderId='" + poId + @"' Group By SC.CharacteristicsValueId,D.ProductionOrderId) S ON S.ProductionOrderId=D.ProductionOrderID AND S.SKU1Id=D.SKU1Id
+                     WHERE D.ProductionOrderId = '" + poId + @"'";
+                    }
+                    else if (Convert.ToBoolean(savedCount.Rows[0]["SKU2"].ToString()) && !Convert.ToBoolean(savedCount.Rows[0]["SKU1"].ToString()) && !Convert.ToBoolean(savedCount.Rows[0]["Both"].ToString()))
+                    {
+                        sql = @"Select D.ID,D.ProductionOrderID,D.NoOfWorkStation,D.Efficiency,D.SPT,D.PlanWorkingHoursPerDay,D.FirstDayOutPut,D.PlanTargetPerHour,D.IncrementValue,D.IncrementType,D.DayToReachTheTarget
+,FORMAT(D.LSD,'dd-MMM-yyyy')LSD,FORMAT(D.CommitmentDate,'dd-MMM-yyyy')CommitmentDate,D.ProductionPriority,D.TargetPerHour,D.TargetPerDay,D.MinimumLineDays,D.RequiredLineDays
+,D.RequiredNoOfLines,D.AllocatedLines,D.Color,S.Qty,D.Qty PlanQty,FORMAT(D.MainRawMaterialInhouseDate,'dd-MMM-yyyy')MainRawMaterialInhouseDate,D.LSDLagDays
+,FORMAT(D.OtherRawMaterialInhouseDate,'dd-MMM-yyyy')OtherRawMaterialInhouseDate,D.WCPreferenceType,D.PlanningStatus,D.RunningOrderBlockSize,D.ConsiderHourFromWorkCenter,D.ConsiderWorkStationsFromWorkCenter,D.WorkCenterGroupId
+,D.AddedBy,D.AddedDate,D.AddedFromIP,D.UpdatedBy,D.UpdatedDate,D.UpdatedFromIP,D.AdjustableQty,D.SKU1,D.SKU2,D.Both,D.SKU1Id,D.SKU2Id, CV.UserName SKUSize, WG.UserName WorkCenterGroup,D.MaximumAllowedWorkCenter,D.PlanPercentage,D.ProductionStatusId,D.ComboRefNo
+,SONo=STUFF((select distinct ','+sox.Id from trn.SalesOrder AS sox   
+								        INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							            where podx.ProductionOrderId=D.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+FROM dbo.ProductionOrderSchedulingParametersType2  D
+LEFT JOIN HKP.CharacteristicsValue CV ON CV.Id = D.SKU2Id
+
+LEFT JOIN (Select SUM(SC.Qty) Qty,SC.CharacteristicsValueId SKU2Id,D.ProductionOrderId From TRN.[SecondCharacteristics] SC
+LEFT JOIN TRN.SalesOrder S ON S.Id=SC.SalesOrderId
+LEFT JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId=S.Id
+Where D.ProductionOrderId='" + poId + @"' Group By SC.CharacteristicsValueId,D.ProductionOrderId) S ON S.ProductionOrderId=D.ProductionOrderID AND S.SKU2Id=D.SKU2Id
+LEFT JOIN HKP.WorkCenterGroup WG ON WG.Id=D.WorkCenterGroupId
+WHERE D.ProductionOrderId = '" + poId + @"'";
+                    }
+                    else
+                    {
+                        sql = @"SELECT D.ID,D.ProductionOrderID,D.NoOfWorkStation,D.Efficiency,D.SPT,D.PlanWorkingHoursPerDay,D.FirstDayOutPut,D.PlanTargetPerHour,D.IncrementValue,D.IncrementType,D.DayToReachTheTarget
+,FORMAT(D.LSD,'dd-MMM-yyyy')LSD,FORMAT(D.CommitmentDate,'dd-MMM-yyyy')CommitmentDate,D.ProductionPriority,D.TargetPerHour,D.TargetPerDay,D.MinimumLineDays,D.RequiredLineDays
+,D.RequiredNoOfLines,D.AllocatedLines,D.Color,S.Qty,D.Qty PlanQty,FORMAT(D.MainRawMaterialInhouseDate,'dd-MMM-yyyy')MainRawMaterialInhouseDate,D.LSDLagDays
+,FORMAT(D.OtherRawMaterialInhouseDate,'dd-MMM-yyyy')OtherRawMaterialInhouseDate,D.WCPreferenceType,D.PlanningStatus,D.RunningOrderBlockSize,D.ConsiderHourFromWorkCenter,D.ConsiderWorkStationsFromWorkCenter,D.WorkCenterGroupId
+,D.AddedBy,D.AddedDate,D.AddedFromIP,D.UpdatedBy,D.UpdatedDate,D.UpdatedFromIP,D.AdjustableQty,D.SKU1,D.SKU2,D.Both,D.SKU1Id,D.SKU2Id, WG.UserName WorkCenterGroup,FCV.UserName SKUColor, SCV.UserName SKUSize,D.MaximumAllowedWorkCenter,D.PlanPercentage,D.ProductionStatusId,D.ComboRefNo
+  ,SONo=STUFF((select distinct ','+sox.Id from trn.SalesOrder AS sox   
+								        INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							            where podx.ProductionOrderId=D.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')                   
+FROM dbo.ProductionOrderSchedulingParametersType2  D
+LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id = D.SKU1Id
+LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = D.SKU2Id
+LEFT JOIN HKP.WorkCenterGroup WG ON WG.Id=D.WorkCenterGroupId
+LEFT JOIN (Select SUM(SC.Qty) Qty,FC.CharacteristicsValueId SKU1Id,SC.CharacteristicsValueId SKU2Id,D.ProductionOrderId From TRN.[SecondCharacteristics] SC 
+LEFT JOIN [TRN].[FirstCharacteristics] FC ON FC.Id=SC.FirstCharacteristicsId
+LEFT JOIN TRN.SalesOrder S ON S.Id=SC.SalesOrderId
+LEFT JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId=S.Id
+Where D.ProductionOrderId='" + poId + @"' Group By FC.CharacteristicsValueId,SC.CharacteristicsValueId,D.ProductionOrderId) S ON S.ProductionOrderId=D.ProductionOrderID
+AND S.SKU1Id=D.SKU1Id AND S.SKU2Id=D.SKU2Id
+                     WHERE D.ProductionOrderId = '" + poId + @"'";
+                    }
+                }
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex) { throw ex; }
+        }
+
+
+        public IEnumerable<object> GetWorkCenterGroup()
+        {
+            try
+            {
+                string sql = @"select WG.* from hkp.WorkCenterGroup WG";
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetSalesOrderFilterData()
+        {
+            try
+            {
+                string sql = @"select Po.Id POId,SO.Id SOId,P.Id PartyId, P.UserName Customer from TRN.ProductionOrder PO
+LEFT JOIN TRN.ProductionOrderDetail PD ON PD.ProductionOrderId=PO.Id
+LEFT JOIN TRN.SalesOrder SO ON SO.Id=PD.SalesOrderId
+LEFT JOIN TRN.MasterOrderItem I ON I.Id=SO.MasterOrderItemId
+LEFT JOIN TRN.MasterOrder M ON M.Id=I.MasterOrderId
+LEFT JOIN HKP.Party P ON P.Id=M.PartyId
+Where SO.OrderStatusId NOT IN('Closed,Cancelled')";
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetComboData(string packetRegistrationTypeId)
+        {
+            try
+            {
+                //                string sql = @";WITH BaseData AS
+                //(
+                //    SELECT PR.Id,SC.SalesOrderId,FC.CharacteristicsValueId AS SKU1Id,SC.CharacteristicsValueId AS SKU2Id,
+                //        FCV.UserName AS SKUColor,SCV.UserName AS SKUSize,
+                //        CEILING((SUM(SC.Qty) * CM.PlanPercentage / 100.0) + SUM(SC.Qty)) AS NoOfUnit,
+                //        SUM(SC.Qty) AS Qty,
+                //        UnitPerPack = ISNULL(PR.UnitPerPack,PT.NoOfUnitPerPack),
+                //        PR.BarCode,PR.QRCode,PR.RFID,PR.Remark,
+                //        PR.ComboRefNo,
+                //        NoOfPack = CEILING(ISNULL(PR.NoOfPack,((SUM(SC.Qty) * CM.PlanPercentage / 100.0)+ SUM(SC.Qty))/ ISNULL(PR.UnitPerPack,PT.NoOfUnitPerPack))),
+                //        LineItemReference = COALESCE(PR.LineItemReference,CM.LineItemReference,MOI.BuyerReferenceNo)
+                //    FROM TRN.SecondCharacteristics SC
+                //    LEFT JOIN TRN.FirstCharacteristics FC ON FC.Id = SC.FirstCharacteristicsId
+                //    LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id = FC.CharacteristicsValueId
+                //    LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = SC.CharacteristicsValueId
+                //    LEFT JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId = SC.SalesOrderId
+                //    LEFT JOIN dbo.PacketRegistration PR ON PR.SalesOrderId = SC.SalesOrderId 
+                //        AND FC.CharacteristicsValueId = PR.SKU1Id AND SC.CharacteristicsValueId = PR.SKU2Id
+                //        AND PR.PacketRegistrationTypeId =  '" + packetRegistrationTypeId + @"'
+                //    LEFT JOIN dbo.PacketRegistrationType PT ON PT.Id =  '" + packetRegistrationTypeId + @"'
+                //    LEFT JOIN dbo.PacketRegistrationMaster CM ON CM.Id = PT.PacketRegistrationMasterId
+                //    LEFT JOIN TRN.MasterOrderItem MOI ON MOI.Id = (SELECT MasterOrderItemId FROM TRN.SalesOrder WHERE Id " + soId + @")
+                //    WHERE SC.SalesOrderId " + soId + @"
+                //    GROUP BY PR.Id,SC.SalesOrderId,FC.CharacteristicsValueId,SC.CharacteristicsValueId,FCV.UserName,SCV.UserName,
+                //        PR.UnitPerPack,PT.NoOfUnitPerPack,PR.BarCode,PR.QRCode,PR.RFID,PR.Remark,CM.PlanPercentage,
+                //        PR.NoOfPack,PR.LineItemReference,CM.LineItemReference,MOI.BuyerReferenceNo,PR.ComboRefNo
+                //    HAVING SUM(SC.Qty) <> 0
+                //)
+                //SELECT 
+                //    ComboRefNo AS [ComboNo],
+                //    STRING_AGG(SKUColor + '/' + SKUSize + '-' + CAST(NoOfPack AS VARCHAR(20)), ' , ') 
+                //        WITHIN GROUP (ORDER BY SKUColor) AS [Combo]
+                //FROM BaseData
+                //WHERE ComboRefNo IS NOT NULL
+                //GROUP BY ComboRefNo
+                //ORDER BY ComboRefNo;";
+
+                string sql = @"SELECT P.*,S.UserName Process,NoOfSKU=(select Count(Id) from PackingComboSKUDetail Where PackingComboReferenceId=P.Id),P.IsQRPrinted 
+FROM PackingComboReference P 
+LEFT JOIN HKP.Process S ON S.Id=P.ProcessId
+Where PacketRegistrationTypeId= '" + packetRegistrationTypeId + @"'";
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+
+        public IEnumerable<object> GetComboPackingSKUData(string soId, string packetRegistrationTypeId)
+        {
+            try
+            {
+
+                string sql = @"SELECT '' Id,PT.Id PacketRegistrationTypeId,SC.SalesOrderId,FC.CharacteristicsValueId AS SKU1Id,SC.CharacteristicsValueId AS SKU2Id,FCV.UserName AS SKUColor,SCV.UserName AS SKUSize,
+    CEILING((SUM(SC.Qty) * CM.PlanPercentage / 100.0) + SUM(SC.Qty)) AS PlanQty,SUM(SC.Qty) AS OrderQty
+    ,ISNULL(PCR.ComboQty,0) ComboQty
+    ,BalanceToAllot = (CEILING((SUM(SC.Qty) * CM.PlanPercentage / 100.0) + SUM(SC.Qty))) - ISNULL(PCR.ComboQty,0)
+    , '' UnitPerPack,'' NoOfPack,'' PlanPack,'' BarCode,'' QRCode,'' RFID,'' Remark,'' ComboRefNo
+FROM TRN.SecondCharacteristics SC
+LEFT JOIN TRN.FirstCharacteristics FC ON FC.Id = SC.FirstCharacteristicsId
+LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id = FC.CharacteristicsValueId
+LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = SC.CharacteristicsValueId
+LEFT JOIN dbo.PacketRegistrationType PT ON PT.Id = '" + packetRegistrationTypeId + @"'
+LEFT JOIN dbo.PacketRegistrationMaster CM ON CM.Id = PT.PacketRegistrationMasterId
+LEFT JOIN (SELECT SUM(PD.ComboQty)ComboQty, PCR.PacketRegistrationTypeId,PD.SalesOrderId,PD.SKU1Id,PD.SKU2Id FROM PackingComboReference PCR
+LEFT JOIN [dbo].[PackingComboSKUDetail] PD ON PD.PackingComboReferenceId=PCR.Id  
+GROUP BY PCR.PacketRegistrationTypeId,PD.SalesOrderId,PD.SKU1Id,PD.SKU2Id) PCR ON PCR.PacketRegistrationTypeId = PT.Id AND FC.CharacteristicsValueId = PCR.SKU1Id AND SC.CharacteristicsValueId = PCR.SKU2Id
+WHERE SC.SalesOrderId " + soId + @"
+GROUP BY SC.SalesOrderId,FC.CharacteristicsValueId,SC.CharacteristicsValueId,FCV.UserName,SCV.UserName,CM.PlanPercentage,PCR.ComboQty,PT.Id
+HAVING SUM(SC.Qty) <> 0
+Order By SCV.UserName";
+
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex) { throw ex; }
+        }
+
+        public IEnumerable<object> GetPackingResigtationSKUData(string soId, string packetRegistrationTypeId)
+        {
+            try
+            {
+
+                string sql = @"SELECT PR.Id,SC.SalesOrderId,FC.CharacteristicsValueId AS SKU1Id,SC.CharacteristicsValueId AS SKU2Id,FCV.UserName AS SKUColor,SCV.UserName AS SKUSize,
+    CEILING((SUM(SC.Qty) * CM.PlanPercentage / 100.0) + SUM(SC.Qty)) AS NoOfUnit,SUM(SC.Qty) AS Qty,
+    UnitPerPack = ISNULL(PR.UnitPerPack,PT.NoOfUnitPerPack),PR.BarCode,PR.QRCode,PR.RFID,PR.Remark,
+    NoOfPack =CEILING(ISNULL(PR.NoOfPack,((SUM(SC.Qty) * CM.PlanPercentage / 100.0)+ SUM(SC.Qty))/ ISNULL(PR.UnitPerPack,PT.NoOfUnitPerPack)))
+    ,LineItemReference = COALESCE(PR.LineItemReference,CM.LineItemReference),PR.ProcessId,PR.IsQRPrinted
+FROM TRN.SecondCharacteristics SC
+LEFT JOIN TRN.FirstCharacteristics FC ON FC.Id = SC.FirstCharacteristicsId
+LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id = FC.CharacteristicsValueId
+LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = SC.CharacteristicsValueId
+LEFT JOIN dbo.PacketRegistration PR ON PR.SalesOrderId = SC.SalesOrderId AND FC.CharacteristicsValueId = PR.SKU1Id AND SC.CharacteristicsValueId = PR.SKU2Id
+    AND PR.PacketRegistrationTypeId = '" + packetRegistrationTypeId + @"'   -- IMPORTANT
+LEFT JOIN dbo.PacketRegistrationType PT ON PT.Id = '" + packetRegistrationTypeId + @"'
+LEFT JOIN dbo.PacketRegistrationMaster CM ON CM.Id = PT.PacketRegistrationMasterId
+WHERE SC.SalesOrderId " + soId + @"
+GROUP BY PR.Id,SC.SalesOrderId,FC.CharacteristicsValueId,SC.CharacteristicsValueId,FCV.UserName,SCV.UserName,PR.UnitPerPack,PT.NoOfUnitPerPack,PR.BarCode,PR.QRCode,PR.RFID,PR.Remark,CM.PlanPercentage,PR.NoOfPack,PR.LineItemReference,CM.LineItemReference,PR.ProcessId,PR.IsQRPrinted
+HAVING SUM(SC.Qty) <> 0;";
+
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex) { throw ex; }
+        }
+
+
+        public IEnumerable<object> GetCartonList(string masterId)
+        {
+            try
+            {
+                string sql = @"WITH CartonData AS
+(
+    SELECT 
+        M.UserName AS PackingName, P.UserName AS Customer, D.SalesOrderId AS SOId, 
+        FCV.UserName AS Color, SCV.UserName AS Size, CG.CartonNo, CG.NoOfPcs
+    FROM dbo.PacketRegistrationMaster M
+    LEFT JOIN dbo.PacketRegistrationType T ON T.PacketRegistrationMasterId = M.Id
+    LEFT JOIN dbo.PacketRegistrationDetail D ON D.PacketRegistrationMasterId = M.Id
+    LEFT JOIN TRN.SalesOrder S ON S.Id = D.SalesOrderId
+    LEFT JOIN TRN.MasterOrderItem MI ON MI.Id = S.MasterOrderItemId
+    LEFT JOIN TRN.MasterOrder MO ON MO.Id = MI.MasterOrderId
+    LEFT JOIN HKP.Party P ON P.Id = MO.PartyId
+    LEFT JOIN dbo.PacketRegistration R ON R.PacketRegistrationTypeId = T.Id AND R.SalesOrderId = D.SalesOrderId
+    LEFT JOIN dbo.CartonGeneration CG ON CG.PacketRegistrationId = R.Id
+    LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id = R.SKU1Id
+    LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = R.SKU2Id
+    WHERE M.StatusType IN ('Running','Active') AND CG.PacketRegistrationId = '" + masterId + @"'
+)
+SELECT 
+    PackingName, Customer, SOId, Color, Size,
+    STRING_AGG(CAST(CartonNo AS VARCHAR(MAX)), ', ') 
+        WITHIN GROUP (ORDER BY CAST(CartonNo AS INT) DESC) AS CartonNo,
+    SUM(NoOfPcs) AS NoOfPcs
+FROM CartonData
+GROUP BY PackingName, Customer, SOId, Color, Size
+ORDER BY PackingName, Customer, SOId, Color, Size;";
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetAllCartonList(string masterId)
+        {
+            try
+            {
+                string sql = @"WITH CartonData AS
+(
+    SELECT 
+        M.UserName AS PackingName, P.UserName AS Customer, D.SalesOrderId AS SOId, 
+        FCV.UserName AS Color, SCV.UserName AS Size, CG.CartonNo, CG.NoOfPcs
+    FROM dbo.PacketRegistrationMaster M
+    LEFT JOIN dbo.PacketRegistrationType T ON T.PacketRegistrationMasterId = M.Id
+    LEFT JOIN dbo.PacketRegistrationDetail D ON D.PacketRegistrationMasterId = M.Id
+    LEFT JOIN TRN.SalesOrder S ON S.Id = D.SalesOrderId
+    LEFT JOIN TRN.MasterOrderItem MI ON MI.Id = S.MasterOrderItemId
+    LEFT JOIN TRN.MasterOrder MO ON MO.Id = MI.MasterOrderId
+    LEFT JOIN HKP.Party P ON P.Id = MO.PartyId
+    LEFT JOIN dbo.PacketRegistration R ON R.PacketRegistrationTypeId = T.Id AND R.SalesOrderId = D.SalesOrderId
+    LEFT JOIN dbo.CartonGeneration CG ON CG.PacketRegistrationId = R.Id
+    LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id = R.SKU1Id
+    LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = R.SKU2Id
+    WHERE M.StatusType IN ('Running','Active') AND CG.CartonNo<>'' AND T.Id = '" + masterId + @"'
+)
+SELECT 
+    PackingName, Customer, SOId, Color, Size,
+    STRING_AGG(CAST(CartonNo AS VARCHAR(MAX)), ', ') 
+        WITHIN GROUP (ORDER BY CAST(CartonNo AS INT) DESC) AS CartonNo,
+    SUM(NoOfPcs) AS NoOfPcs
+FROM CartonData
+GROUP BY PackingName, Customer, SOId, Color, Size
+ORDER BY PackingName, Customer, SOId, Color, Size;";
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetComboCartonList(string masterId)
+        {
+            try
+            {
+                string sql = @"SELECT PackingName = M.UserName,
+    SOId = STUFF((
+     SELECT DISTINCT ', ' + D2.SalesOrderId
+     FROM dbo.[PackingComboSKUDetail] D2
+     WHERE D2.PackingComboReferenceId = R.Id
+     FOR XML PATH('')
+ ), 1, 1, ''),
+
+    R.ComboRefNo,
+    R.ColorSizeQty,
+    R.NoOfPack,
+    R.ComboQty,
+    R.PackRefQty,
+PackRef=R.Id+'-',
+PackSeq = STUFF((
+    SELECT ', ' +CAST(CG.CartonNo as varchar(100))
+        FROM dbo.CartonGeneration CG
+        WHERE CG.PackingComboReferenceId = R.Id
+        ORDER BY CG.CartonNo DESC
+        FOR XML PATH(''), TYPE
+    ).value('.', 'NVARCHAR(MAX)'), 1, 1, '')
+
+FROM dbo.PackingComboReference R
+LEFT JOIN dbo.PacketRegistrationType T ON T.Id = R.PacketRegistrationTypeId
+LEFT JOIN dbo.PacketRegistrationMaster M ON T.PacketRegistrationMasterId = M.Id
+WHERE M.StatusType IN ('Running','Active') AND R.Id='" + masterId + "'";
+
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetAllComboCartonList(string masterId)
+        {
+            try
+            {
+                string sql = @"SELECT PackingName = M.UserName,
+    SOId = STUFF((
+     SELECT DISTINCT ', ' + D2.SalesOrderId
+     FROM dbo.[PackingComboSKUDetail] D2
+     WHERE D2.PackingComboReferenceId = R.Id
+     FOR XML PATH('')
+ ), 1, 1, ''),
+
+    R.ComboRefNo,
+    R.ColorSizeQty,
+    R.NoOfPack,
+    R.ComboQty,
+    R.PackRefQty,
+PackRef=R.Id+'-',
+PackSeq = STUFF((
+    SELECT ', ' +CAST(CG.CartonNo as varchar(100))
+        FROM dbo.CartonGeneration CG
+        WHERE CG.PackingComboReferenceId = R.Id
+        ORDER BY CG.CartonNo DESC
+        FOR XML PATH(''), TYPE
+    ).value('.', 'NVARCHAR(MAX)'), 1, 1, '')
+
+FROM dbo.PackingComboReference R
+LEFT JOIN dbo.PacketRegistrationType T ON T.Id = R.PacketRegistrationTypeId
+LEFT JOIN dbo.PacketRegistrationMaster M ON T.PacketRegistrationMasterId = M.Id
+WHERE M.StatusType IN ('Running','Active') AND M.Id='" + masterId + "'";
+
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public DataTable GetActualQRCodeData(string masterId,string comboRefNo)
+        {
+            try
+            {
+                string sql = "";
+                if (comboRefNo== "null"|| comboRefNo == "")
+                {
+                    sql = @"SELECT PackingName=COALESCE(R.LineItemReference,T.LineItemReference,M.LineItemReference),P.UserName AS Customer,D.SalesOrderId AS SOId,FCV.UserName AS Color,SCV.UserName AS Size,NoOfPcs=(Select ActualQty from dbo.ActualCatronQty Where CartonId='" + masterId + @"'),CG.Id CartonNo         
+    FROM dbo.PacketRegistrationMaster M
+    LEFT JOIN dbo.PacketRegistrationType T ON T.PacketRegistrationMasterId = M.Id
+    LEFT JOIN dbo.PacketRegistrationDetail D ON D.PacketRegistrationMasterId = M.Id
+    LEFT JOIN TRN.SalesOrder S ON S.Id = D.SalesOrderId
+    LEFT JOIN TRN.MasterOrderItem MI ON MI.Id = S.MasterOrderItemId
+    LEFT JOIN TRN.MasterOrder MO ON MO.Id = MI.MasterOrderId
+    LEFT JOIN HKP.Party P ON P.Id = MO.PartyId
+    LEFT JOIN dbo.PacketRegistration R ON R.PacketRegistrationTypeId = T.Id AND R.SalesOrderId = D.SalesOrderId
+    LEFT JOIN dbo.CartonGeneration CG ON CG.PacketRegistrationId = R.Id
+    LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id = R.SKU1Id
+    LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = R.SKU2Id
+    WHERE M.StatusType IN ('Running','Active') AND CG.Id = '" + masterId + @"' 
+    Order By CG.CartonNo";
+                }
+                else
+                {
+                    sql = @"SELECT PackingName=COALESCE(T.LineItemReference,M.LineItemReference),
+SOId = STUFF((
+     SELECT DISTINCT ', ' + D2.SalesOrderId
+     FROM dbo.[PackingComboSKUDetail] D2
+     WHERE D2.PackingComboReferenceId = R.Id
+     FOR XML PATH('')
+ ), 1, 1, ''),
+ Customer = STUFF((
+     SELECT DISTINCT ', ' + P.UserName
+     FROM dbo.[PackingComboSKUDetail] D2
+     LEFT JOIN TRN.SalesOrder S ON S.Id = D2.SalesOrderId
+    LEFT JOIN TRN.MasterOrderItem MI ON MI.Id = S.MasterOrderItemId
+    LEFT JOIN TRN.MasterOrder MO ON MO.Id = MI.MasterOrderId
+    LEFT JOIN HKP.Party P ON P.Id = MO.PartyId
+     WHERE D2.PackingComboReferenceId = R.Id
+     FOR XML PATH('')
+ ), 1, 1, '')
+,R.ColorSizeQty,NoOfPcs=(Select ActualQty from dbo.ActualCatronQty Where CartonId='" + masterId + @"'),CG.Id CartonNo 
+
+    FROM dbo.PacketRegistrationMaster M
+    LEFT JOIN dbo.PacketRegistrationType T ON T.PacketRegistrationMasterId = M.Id
+    LEFT JOIN dbo.PackingComboReference R ON R.PacketRegistrationTypeId = T.Id
+    LEFT JOIN dbo.CartonGeneration CG ON CG.PackingComboReferenceId = R.Id
+    WHERE M.StatusType IN ('Running','Active') AND CG.Id = '" + masterId + @"' 
+    Order By CG.CartonNo DESC";
+                }
+                return _sqlRepository.GetDataTable(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public DataTable GetActualQRCodeData(string masterId)
+        {
+            try
+            {
+                string sql = @"SELECT PackingName=COALESCE(R.LineItemReference,T.LineItemReference,M.LineItemReference),P.UserName AS Customer,D.SalesOrderId AS SOId,FCV.UserName AS Color,SCV.UserName AS Size,CG.NoOfPcs,CG.Id CartonNo         
+    FROM dbo.PacketRegistrationMaster M
+    LEFT JOIN dbo.PacketRegistrationType T ON T.PacketRegistrationMasterId = M.Id
+    LEFT JOIN dbo.PacketRegistrationDetail D ON D.PacketRegistrationMasterId = M.Id
+    LEFT JOIN TRN.SalesOrder S ON S.Id = D.SalesOrderId
+    LEFT JOIN TRN.MasterOrderItem MI ON MI.Id = S.MasterOrderItemId
+    LEFT JOIN TRN.MasterOrder MO ON MO.Id = MI.MasterOrderId
+    LEFT JOIN HKP.Party P ON P.Id = MO.PartyId
+    LEFT JOIN dbo.PacketRegistration R ON R.PacketRegistrationTypeId = T.Id AND R.SalesOrderId = D.SalesOrderId
+    LEFT JOIN dbo.CartonGeneration CG ON CG.PacketRegistrationId = R.Id
+    LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id = R.SKU1Id
+    LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = R.SKU2Id
+    WHERE M.StatusType IN ('Running','Active') AND CG.PacketRegistrationId = '" + masterId + @"' 
+    Order By CG.CartonNo";
+                return _sqlRepository.GetDataTable(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public DataTable GetDefineLotQRData(string id)
+        {
+            try
+            {
+                var str = @"Select DL.*,P.UserName Process,PR.UserName Purpose,[Location]=MM.FromLocation+'-'+MM.ToLocation,MM.Id MaterialMovementMasterId from dbo.DefineLot DL
+LEFT JOIN HKP.Process P ON P.Id=DL.ProcessId
+LEFT JOIN [HKP].[MaterialMovementPurpose] PR ON PR.Id=DL.PurposeId
+LEFT JOIN [MST].[MaterialMovementMaster] MM ON MM.PurposeId=PR.Id
+Where DL.Id='"+id+"'";
+                return _sqlRepository.GetDataTable(str);
+            }
+            catch (Exception e)
+            {
+                throw e;
+            }
+        }
+
+        public DataTable GetComboQRCodeData(string masterId)
+        {
+            try
+            {
+                string sql = @"SELECT PackingName=COALESCE(T.LineItemReference,M.LineItemReference),
+SOId = STUFF((
+     SELECT DISTINCT ', ' + D2.SalesOrderId
+     FROM dbo.[PackingComboSKUDetail] D2
+     WHERE D2.PackingComboReferenceId = R.Id
+     FOR XML PATH('')
+ ), 1, 1, ''),
+ Customer = STUFF((
+     SELECT DISTINCT ', ' + P.UserName
+     FROM dbo.[PackingComboSKUDetail] D2
+     LEFT JOIN TRN.SalesOrder S ON S.Id = D2.SalesOrderId
+    LEFT JOIN TRN.MasterOrderItem MI ON MI.Id = S.MasterOrderItemId
+    LEFT JOIN TRN.MasterOrder MO ON MO.Id = MI.MasterOrderId
+    LEFT JOIN HKP.Party P ON P.Id = MO.PartyId
+     WHERE D2.PackingComboReferenceId = R.Id
+     FOR XML PATH('')
+ ), 1, 1, '')
+,R.ColorSizeQty,CG.NoOfPcs,CG.Id CartonNo 
+
+    FROM dbo.PacketRegistrationMaster M
+    LEFT JOIN dbo.PacketRegistrationType T ON T.PacketRegistrationMasterId = M.Id
+    LEFT JOIN dbo.PackingComboReference R ON R.PacketRegistrationTypeId = T.Id
+    LEFT JOIN dbo.CartonGeneration CG ON CG.PackingComboReferenceId = R.Id
+    WHERE M.StatusType IN ('Running','Active') AND CG.PackingComboReferenceId = '" + masterId + @"' 
+    Order By CG.CartonNo DESC";
+                return _sqlRepository.GetDataTable(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetSKUDetailList(string masterId,string packId)
+        {
+            try
+            {
+                string sql = @"SELECT PR.Id,SC.SalesOrderId,FC.CharacteristicsValueId AS SKU1Id,SC.CharacteristicsValueId AS SKU2Id,FCV.UserName AS SKUColor,SCV.UserName AS SKUSize
+    ,SUM(SC.Qty) AS OrderQty,PR.Qty
+FROM TRN.SecondCharacteristics SC
+LEFT JOIN TRN.FirstCharacteristics FC ON FC.Id = SC.FirstCharacteristicsId
+LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id = FC.CharacteristicsValueId
+LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = SC.CharacteristicsValueId
+LEFT JOIN dbo.PacketDispatchChild PR ON PR.SalesOrderId = SC.SalesOrderId AND FC.CharacteristicsValueId = PR.SKU1Id AND SC.CharacteristicsValueId = PR.SKU2Id
+    AND PR.PacketDispatchMasterId = '" + masterId + @"'   -- IMPORTANT
+LEFT JOIN dbo.PacketDispatchMaster PT ON PT.Id =PR.PacketDispatchMasterId
+WHERE SC.SalesOrderId IN(Select SalesOrderId From [dbo].[PacketRegistrationDetail] Where PacketRegistrationMasterId ='"+ packId + @"')
+GROUP BY PR.Id,SC.SalesOrderId,FC.CharacteristicsValueId,SC.CharacteristicsValueId,FCV.UserName,SCV.UserName,PR.Qty
+HAVING SUM(SC.Qty) <> 0;";
+
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetCartons(string masterId)
+        {
+            try
+            {
+                string sql = @"SELECT CG.Id CartonId,CG.CartonNo,AC.Id,AC.ActualQty,'' ComboRefNo,FCV.UserName AS SKUColor,SCV.UserName AS SKUSize,PR.UnitPerPack PlanQty,AC.Remarks
+FROM dbo.CartonGeneration CG
+LEFT JOIN dbo.PacketRegistration PR ON PR.Id=CG.PacketRegistrationId
+LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id = PR.SKU1Id
+LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = PR.SKU2Id
+LEFT JOIN dbo.ActualCatronQty AC ON AC.CartonId=CG.Id
+WHERE CG.Id = '" + masterId + @"' AND CG.PackingComboReferenceId IS NULL      -- << only non-combo cartons
+UNION ALL
+SELECT CG.Id CartonId,CG.CartonNo,AC.Id,AC.ActualQty,R.ComboRefNo,
+SKUColor=STUFF((SELECT DISTINCT ', ' + FCV.UserName
+     FROM dbo.[PackingComboSKUDetail] D2
+     LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id = D2.SKU1Id
+     WHERE D2.PackingComboReferenceId = R.Id
+     FOR XML PATH('')
+ ), 1, 1, ''),
+ SKUSize=STUFF((SELECT DISTINCT ', ' + SCV.UserName
+     FROM dbo.[PackingComboSKUDetail] D2
+     LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = D2.SKU2Id
+     WHERE D2.PackingComboReferenceId = R.Id
+     FOR XML PATH('')
+ ), 1, 1, ''),R.ComboQty PlanQty,AC.Remarks
+FROM dbo.CartonGeneration CG
+LEFT JOIN dbo.PackingComboReference R ON R.Id=CG.PackingComboReferenceId
+LEFT JOIN dbo.ActualCatronQty AC ON AC.CartonId=CG.Id
+WHERE CG.Id = '" + masterId + @"' AND CG.PackingComboReferenceId IS NOT NULL   -- << only combo cartons";
+
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetPackerEmployee(string masterId)
+        {
+            try
+            {
+
+                string CmdText = @"SELECT SSU.Id,SSU.EmpSystemId,EI.EmployeeName,EI.CompanyId,EI.PlantId,EI.GroupId,EI.EmployeeCode
+                                      ,EI.BudgetCode,E.UserName EntityName,D.UserName Designation,
+                                      PR.UserName PositionName,DEG.UserName GivenDesignation,DEPT.UserName Department,S.UserName Section,SS.UserName SubSection
+                                      ,PL.UserName Plant,LDEG.UserName LegalDesignation, L.UserName Line,EI.EmpPicPath,EI.EmployeeStatus,C.UserName Company
+									  FROM dbo.PackerCategoryEmployee SSU
+									  LEFT JOIN dbo.EmployeeInformation EI on ei.SystemId=ssu.EmpSystemId
+                                      LEFT JOIN MST.ManpowerBudget PMB ON EI.BudgetCode=PMB.Id
+                                      LEFT JOIN ORG.Position PR ON PMB.PositionId=PR.Id
+                                      LEFT JOIN ORG.Entity E ON PMB.EntityId=E.Id
+                                      LEFT JOIN ORG.Section S ON S.Id=PR.SectionId
+                                      LEFT JOIN ORG.SubSection SS ON SS.Id=PR.SubSectionId
+                                      LEFT JOIN HKP.Designation D ON PR.DesignationId=D.Id
+                                      LEFT JOIN ORG.Department DEPT ON PR.DepartmentId=DEPT.Id
+                                      LEFT JOIN ORG.Plant PL ON PL.Id=EI.PlantId
+                                      LEFT JOIN ORG.Company C ON C.Id=EI.CompanyId
+                                      LEFT JOIN ORG.Line L ON L.Id=PMB.LineId
+                                      LEFT JOIN HKP.Designation DEG ON EI.GivenDesignationId=DEG.Id
+                                      LEFT JOIN HKP.LegalDesignation LDEG ON EI.LegalDesignationId=LDEG.Id
+									  Where PackerCategoryId='" + masterId + "' ORDER BY EI.EmployeeStatus";
+                return _sqlRepository.GetDataCollection(CmdText);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetResponsiblePerson(string masterId)
+        {
+            try
+            {
+
+                string CmdText = @"SELECT SSU.Id,SSU.EmpSystemId,EI.EmployeeName,EI.CompanyId,EI.PlantId,EI.GroupId,EI.EmployeeCode
+                                      ,EI.BudgetCode,E.UserName EntityName,D.UserName Designation,
+                                      PR.UserName PositionName,DEG.UserName GivenDesignation,DEPT.UserName Department,S.UserName Section,SS.UserName SubSection
+                                      ,PL.UserName Plant,LDEG.UserName LegalDesignation, L.UserName Line,EI.EmpPicPath,EI.EmployeeStatus,C.UserName Company
+									  FROM dbo.MovementMasterResponsiblePerson SSU
+									  LEFT JOIN dbo.EmployeeInformation EI on ei.SystemId=ssu.EmpSystemId
+                                      LEFT JOIN MST.ManpowerBudget PMB ON EI.BudgetCode=PMB.Id
+                                      LEFT JOIN ORG.Position PR ON PMB.PositionId=PR.Id
+                                      LEFT JOIN ORG.Entity E ON PMB.EntityId=E.Id
+                                      LEFT JOIN ORG.Section S ON S.Id=PR.SectionId
+                                      LEFT JOIN ORG.SubSection SS ON SS.Id=PR.SubSectionId
+                                      LEFT JOIN HKP.Designation D ON PR.DesignationId=D.Id
+                                      LEFT JOIN ORG.Department DEPT ON PR.DepartmentId=DEPT.Id
+                                      LEFT JOIN ORG.Plant PL ON PL.Id=EI.PlantId
+                                      LEFT JOIN ORG.Company C ON C.Id=EI.CompanyId
+                                      LEFT JOIN ORG.Line L ON L.Id=PMB.LineId
+                                      LEFT JOIN HKP.Designation DEG ON EI.GivenDesignationId=DEG.Id
+                                      LEFT JOIN HKP.LegalDesignation LDEG ON EI.LegalDesignationId=LDEG.Id
+									  Where MovementMasterId='" + masterId + "' ORDER BY EI.EmployeeStatus";
+                return _sqlRepository.GetDataCollection(CmdText);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetSKUEmployee()
+        {
+            try
+            {
+
+                string CmdText = @"SELECT SSU.*,EI.EmployeeName,EI.CompanyId,EI.PlantId,EI.GroupId,EI.EmployeeCode
+                                      ,EI.BudgetCode,E.UserName EntityName,D.UserName Designation,
+                                      PR.UserName PositionName,DEG.UserName GivenDesignation,DEPT.UserName Department,S.UserName Section,SS.UserName SubSection
+                                      ,PL.UserName Plant,LDEG.UserName LegalDesignation, L.UserName Line,EI.EmpPicPath,EI.EmployeeStatus,C.UserName Company
+									  FROM dbo.SKUResponsiblePerson SSU
+									  LEFT JOIN dbo.EmployeeInformation EI on ei.SystemId=ssu.EmpSystemId
+                                      LEFT JOIN MST.ManpowerBudget PMB ON EI.BudgetCode=PMB.Id
+                                      LEFT JOIN ORG.Position PR ON PMB.PositionId=PR.Id
+                                      LEFT JOIN ORG.Entity E ON PMB.EntityId=E.Id
+                                      LEFT JOIN ORG.Section S ON S.Id=PR.SectionId
+                                      LEFT JOIN ORG.SubSection SS ON SS.Id=PR.SubSectionId
+                                      LEFT JOIN HKP.Designation D ON PR.DesignationId=D.Id
+                                      LEFT JOIN ORG.Department DEPT ON PR.DepartmentId=DEPT.Id
+                                      LEFT JOIN ORG.Plant PL ON PL.Id=EI.PlantId
+                                      LEFT JOIN ORG.Company C ON C.Id=EI.CompanyId
+                                      LEFT JOIN ORG.Line L ON L.Id=PMB.LineId
+                                      LEFT JOIN HKP.Designation DEG ON EI.GivenDesignationId=DEG.Id
+                                      LEFT JOIN HKP.LegalDesignation LDEG ON EI.LegalDesignationId=LDEG.Id
+									  ORDER BY EI.EmployeeStatus";
+                return _sqlRepository.GetDataCollection(CmdText);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> Productionfilters()
+        {
+            try
+            {
+               
+                var sql = @"
+SELECT P.Id POId,PS.UserName ProductionStatus,P.ProductionStatusId 
+,Customer= REPLACE(REPLACE(
+	STUFF((select distinct ','+XP.UserName from 
+		trn.SalesOrder XSO 
+		JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
+		left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
+		left outer join [HKP].[Party] Xp on XP.Id=XMO.PartyId
+			where P.Id=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+			,'&amp;','&'), 'amp;', '')
+,CustomerId= REPLACE(REPLACE(
+	STUFF((select distinct ','+XP.Id from 
+		trn.SalesOrder XSO 
+		JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
+		left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
+		left outer join [HKP].[Party] Xp on XP.Id=XMO.PartyId
+			where P.Id=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+			,'&amp;','&'), 'amp;', '')
+ FROM TRN.ProductionOrder P 
+ LEFT JOIN HKP.ProductionStatus PS ON PS.Id=P.ProductionStatusId
+ Where PS.UserName<>'Closed'";
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception e)
+            {
+                throw e;
+            }
+        }
+
+        public IEnumerable<object> GetSalesOrder(Dictionary<string, string> parameters)
+        {
+            try
+            {
+
+                var sql = @"SELECT DISTINCT mo.MasterOrderNo
+	                                ,ISNULL(so.Id,'') SOId
+                                    ,ISNULL(moi.Id,'') MOIId
+									,Format(so.DeliveryDate,'dd-MMM-yyyy') as DeliveryDate
+									,PM.Code as ProductCode
+	                                ,SO.CustomerPOId
+	                                ,CPO.PONumber
+	                                ,mm.Id MaterialMasterId
+	                                ,mm.UserName MaterialMaster
+	                                ,ISNULL(mma.StandardName, '') Article
+	                                ,b.UserName Customer
+	                                ,mo.TotalQty MOQty
+	                                ,ISNULL(u.UserName, '') UOM
+	                                ,moi.ExtraOrderPercentage [ExtraP]
+	                                ,moi.OrderWastagePercentage [WastageP]
+	                                ,ISNULL(mma.Id, '') ArticleId
+	                                ,mmc.CharCount
+	                                ,ISNULL(POD.ProductionOrderId, '') POId
+	                                ,B.UserName Buyer
+	                                ,PM.UserName AS ProductMasterName
+	                                ,CEILING(SO.PlannedQty) PlannedQty
+                                    ,SO.SONo,SO.Description,SO.LineItemReference,MO.BuyerReferenceNo BuyerOrder,MO.OwnReferenceNo OwnOrder,moi.BuyerReferenceNo BuyerItem,moi.OwnReferenceNo OwnItem
+                                FROM TRN.ProductionOrderDetail POD
+                               LEFT JOIN (
+	                                SELECT SUM((isnull(qty, 0) * (1 + (isnull(moi.ExtraOrderPercentage, 0) / 100))) * (100 / (100 - isnull(moi.OrderWastagePercentage, 0)))) AS PlannedQty
+		                                ,s.Id SONo,s.Id,s.MasterOrderItemId,s.CustomerPOId,s.Description,s.DeliveryDate,S.LineItemReference
+	                                FROM trn.SalesOrder AS s
+	                                INNER JOIN trn.MasterOrderItem AS moi ON moi.Id = s.MasterOrderItemId
+	                                GROUP BY S.Id,s.MasterOrderItemId,s.CustomerPOId,s.Description,s.DeliveryDate,S.LineItemReference
+	                                ) so ON POD.SalesOrderId = SO.Id
+                                LEFT JOIN TRN.[MasterOrderItem] moi ON moi.id = so.MasterOrderItemId
+                                LEFT JOIN TRN.MasterOrder mo ON mo.id = moi.MasterOrderId
+                                
+                                LEFT JOIN HKP.Party b ON b.id = mo.PartyId
+                                LEFT JOIN SCS.UnitOfMeasurement u ON u.id = mo.TotalQtyUOMId
+                                LEFT JOIN MST.MaterialMaster mm ON mm.id = moi.MaterialMasterId
+                                LEFT JOIN MST.MaterialMasterArticle mma ON mma.id = moi.ArticleId
+                                LEFT JOIN (SELECT COUNT(Id) CharCount, MaterialMasterId	FROM [MST].[MaterialMasterCharacteristics] GROUP BY MaterialMasterId
+	                                ) mmc ON mmc.MaterialMasterId = mm.id
+                                LEFT JOIN HKP.Buyer BU ON BU.Id = mo.BuyerId
+                                LEFT JOIN [TRN].ProductDefinition AS PD ON PD.MaterialMasterId = MM.Id
+                                LEFT JOIN [MST].[ProductMaster] AS PM ON PD.ProductMasterId = PM.Id
+                                LEFT JOIN (SELECT PS.UserName, PO.Id ProductionOrderId FROM [HKP].[ProductionStatus] PS
+	                                INNER JOIN TRN.ProductionOrder PO ON PO.ProductionStatusId = PS.Id
+	                                ) OS ON OS.ProductionOrderId = POD.ProductionOrderId
+                                LEFT JOIN TRN.ProductionOrder PO ON PO.Id = POD.ProductionOrderId
+                                LEFT JOIN [HKP].[ProductionStatus] PS ON PS.Id = PO.ProductionStatusId
+                                LEFT JOIN [TRN].[ProductionOrderProcessSet] POSP ON POSP.ProductionOrderId = POD.ProductionOrderId
+                                
+                                LEFT JOIN [HKP].[ProductCategory] PC on pc.Id=pm.ProductCategoryId
+                                LEFT JOIN [TRN].[CustomerPO] CPO ON CPO.Id = SO.CustomerPOId
+                                WHERE POD.ProductionOrderId IN (" + parameters["POId"] + @") 
+                                AND mo.PartyId IN (" + parameters["CustomerId"] + @") 
+                                AND PO.ProductionStatusId IN (" + parameters["ProductionStatusId"] + @") ";
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception e)
+            {
+                throw e;
+            }
+        }
+
+        public IEnumerable<object> GetSKUData(string salesOrderId)
+        {
+            try
+            {
+                string sql = @"SELECT SC.Id,SC.ProcessId,SC.ResponsiblePerson1Id,SC.ResponsiblePerson2Id,SC.ResponsiblePerson3Id,FORMAT(SC.TargetDate,'dd-MMM-yyyy')TargetDate
+,SC.SKUStatus,FORMAT(SC.ClosingDate,'dd-MMM-yyyy')ClosingDate,SC.CloseBy,SC.Remarks,SC.AddedBy,SC.AddedDate,SC.AddedFromIP
+,SC.UpdatedBy,SC.UpdatedDate,SC.UpdatedFromIP,FC.SalesOrderId,FC.Id FirstCharacteristicsId,FC.CharacteristicsValueId,CV.UserName SKUColor FROM [TRN].[FirstCharacteristics] FC
+							LEFT JOIN HKP.CharacteristicsValue CV ON CV.Id=FC.CharacteristicsValueId
+							LEFT JOIN dbo.SKUControl SC ON SC.SalesOrderId=FC.SalesOrderId AND SC.FirstCharacteristicsId=FC.Id AND SC.CharacteristicsValueId=FC.CharacteristicsValueId
+							Where FC.SalesOrderId='" + salesOrderId + "'";
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetResponsiblePerson1Cbo()
+        {
+            try
+            {
+                string sql = @"select Value=S.EmpSystemId,Text=(E.EmployeeCode +'-'+E.EmployeeName) from [dbo].[SKUResponsiblePerson] S
+LEFT JOIN dbo.EmployeeInformation E ON E.SystemId=S.EmpSystemId
+Where S.RPLevel='Level1'";
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw;
+            }
+        }
+        public IEnumerable<object> GetResponsiblePerson2Cbo()
+        {
+            try
+            {
+                string sql = @"select Value=S.EmpSystemId,Text=(E.EmployeeCode +'-'+E.EmployeeName) from [dbo].[SKUResponsiblePerson] S
+LEFT JOIN dbo.EmployeeInformation E ON E.SystemId=S.EmpSystemId
+Where S.RPLevel='Level2'";
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw;
+            }
+        }
+        public IEnumerable<object> GetResponsiblePerson3Cbo()
+        {
+            try
+            {
+                string sql = @"select Value=S.EmpSystemId,Text=(E.EmployeeCode +'-'+E.EmployeeName) from [dbo].[SKUResponsiblePerson] S
+LEFT JOIN dbo.EmployeeInformation E ON E.SystemId=S.EmpSystemId
+Where S.RPLevel='Level3'";
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw;
+            }
+        }
+
+        public IEnumerable<object> GetType3SavedSKUData(string poId)
+        {
+            try
+            {
+                // 1. Check if data already saved for this Production Order
+                string checkSql = @"SELECT * FROM dbo.ProductionOrderSchedulingParametersType2 WHERE ProductionOrderId = '" + poId + @"'";
+                DataTable savedCount = _sqlRepository.GetDataTable(checkSql); // adjust to your repo's scalar method
+
+
+
+                string sql = "";
+                if (savedCount.Rows.Count > 0)
+                {
+
+                    if (Convert.ToBoolean(savedCount.Rows[0]["SKU1"].ToString()) && !Convert.ToBoolean(savedCount.Rows[0]["SKU2"].ToString()) && !Convert.ToBoolean(savedCount.Rows[0]["Both"].ToString()))
+                    {
+                        sql = @"SELECT D.ID,D.ProductionOrderID,D.NoOfWorkStation,D.Efficiency,D.SPT,D.PlanWorkingHoursPerDay,D.FirstDayOutPut,D.PlanTargetPerHour,D.IncrementValue,D.IncrementType,D.DayToReachTheTarget
+,FORMAT(D.LSD,'dd-MMM-yyyy')LSD,FORMAT(D.CommitmentDate,'dd-MMM-yyyy')CommitmentDate,D.ProductionPriority,D.TargetPerHour,D.TargetPerDay,D.MinimumLineDays,D.RequiredLineDays
+,D.RequiredNoOfLines,D.AllocatedLines,D.Color,S.Qty,D.Qty PlanQty,FORMAT(D.MainRawMaterialInhouseDate,'dd-MMM-yyyy')MainRawMaterialInhouseDate,D.LSDLagDays
+,FORMAT(D.OtherRawMaterialInhouseDate,'dd-MMM-yyyy')OtherRawMaterialInhouseDate,D.WCPreferenceType,D.PlanningStatus,D.RunningOrderBlockSize,D.ConsiderHourFromWorkCenter,D.ConsiderWorkStationsFromWorkCenter,D.WorkCenterGroupId
+,D.AddedBy,D.AddedDate,D.AddedFromIP,D.UpdatedBy,D.UpdatedDate,D.UpdatedFromIP,D.AdjustableQty,D.SKU1,D.SKU2,D.Both,D.SKU1Id,D.SKU2Id,CV.UserName SKUColor, WG.UserName WorkCenterGroup,D.MaximumAllowedWorkCenter,D.PlanPercentage,D.ProductionStatusId,D.ComboRefNo
+,SONo=STUFF((select distinct ','+sox.Id from trn.SalesOrder AS sox   
+								        INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							            where podx.ProductionOrderId=D.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                     FROM dbo.ProductionOrderSchedulingParametersType2  D
+                     LEFT JOIN HKP.CharacteristicsValue CV ON CV.Id = D.SKU1Id
+                     LEFT JOIN HKP.WorkCenterGroup WG ON WG.Id=D.WorkCenterGroupId
+
+                     LEFT JOIN (Select SUM(SC.Qty) Qty,SC.CharacteristicsValueId SKU1Id,D.ProductionOrderId From [TRN].[FirstCharacteristics] SC
+LEFT JOIN TRN.SalesOrder S ON S.Id=SC.SalesOrderId
+LEFT JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId=S.Id
+Where D.ProductionOrderId='" + poId + @"' Group By SC.CharacteristicsValueId,D.ProductionOrderId) S ON S.ProductionOrderId=D.ProductionOrderID AND S.SKU1Id=D.SKU1Id
+                     WHERE D.ProductionOrderId = '" + poId + @"'";
+                    }
+                    else if (Convert.ToBoolean(savedCount.Rows[0]["SKU2"].ToString()) && !Convert.ToBoolean(savedCount.Rows[0]["SKU1"].ToString()) && !Convert.ToBoolean(savedCount.Rows[0]["Both"].ToString()))
+                    {
+                        sql = @"Select D.ID,D.ProductionOrderID,D.NoOfWorkStation,D.Efficiency,D.SPT,D.PlanWorkingHoursPerDay,D.FirstDayOutPut,D.PlanTargetPerHour,D.IncrementValue,D.IncrementType,D.DayToReachTheTarget
+,FORMAT(D.LSD,'dd-MMM-yyyy')LSD,FORMAT(D.CommitmentDate,'dd-MMM-yyyy')CommitmentDate,D.ProductionPriority,D.TargetPerHour,D.TargetPerDay,D.MinimumLineDays,D.RequiredLineDays
+,D.RequiredNoOfLines,D.AllocatedLines,D.Color,S.Qty,D.Qty PlanQty,FORMAT(D.MainRawMaterialInhouseDate,'dd-MMM-yyyy')MainRawMaterialInhouseDate,D.LSDLagDays
+,FORMAT(D.OtherRawMaterialInhouseDate,'dd-MMM-yyyy')OtherRawMaterialInhouseDate,D.WCPreferenceType,D.PlanningStatus,D.RunningOrderBlockSize,D.ConsiderHourFromWorkCenter,D.ConsiderWorkStationsFromWorkCenter,D.WorkCenterGroupId
+,D.AddedBy,D.AddedDate,D.AddedFromIP,D.UpdatedBy,D.UpdatedDate,D.UpdatedFromIP,D.AdjustableQty,D.SKU1,D.SKU2,D.Both,D.SKU1Id,D.SKU2Id, CV.UserName SKUSize, WG.UserName WorkCenterGroup,D.MaximumAllowedWorkCenter,D.PlanPercentage,D.ProductionStatusId,D.ComboRefNo
+,SONo=STUFF((select distinct ','+sox.Id from trn.SalesOrder AS sox   
+								        INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							            where podx.ProductionOrderId=D.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+FROM dbo.ProductionOrderSchedulingParametersType2  D
+LEFT JOIN HKP.CharacteristicsValue CV ON CV.Id = D.SKU2Id
+
+LEFT JOIN (Select SUM(SC.Qty) Qty,SC.CharacteristicsValueId SKU2Id,D.ProductionOrderId From TRN.[SecondCharacteristics] SC
+LEFT JOIN TRN.SalesOrder S ON S.Id=SC.SalesOrderId
+LEFT JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId=S.Id
+Where D.ProductionOrderId='" + poId + @"' Group By SC.CharacteristicsValueId,D.ProductionOrderId) S ON S.ProductionOrderId=D.ProductionOrderID AND S.SKU2Id=D.SKU2Id
+LEFT JOIN HKP.WorkCenterGroup WG ON WG.Id=D.WorkCenterGroupId
+WHERE D.ProductionOrderId = '" + poId + @"'";
+                    }
+                    else
+                    {
+                        sql = @"SELECT D.ID,D.ProductionOrderID,D.NoOfWorkStation,D.Efficiency,D.SPT,D.PlanWorkingHoursPerDay,D.FirstDayOutPut,D.PlanTargetPerHour,D.IncrementValue,D.IncrementType,D.DayToReachTheTarget
+,FORMAT(D.LSD,'dd-MMM-yyyy')LSD,FORMAT(D.CommitmentDate,'dd-MMM-yyyy')CommitmentDate,D.ProductionPriority,D.TargetPerHour,D.TargetPerDay,D.MinimumLineDays,D.RequiredLineDays
+,D.RequiredNoOfLines,D.AllocatedLines,D.Color,S.Qty,D.Qty PlanQty,FORMAT(D.MainRawMaterialInhouseDate,'dd-MMM-yyyy')MainRawMaterialInhouseDate,D.LSDLagDays
+,FORMAT(D.OtherRawMaterialInhouseDate,'dd-MMM-yyyy')OtherRawMaterialInhouseDate,D.WCPreferenceType,D.PlanningStatus,D.RunningOrderBlockSize,D.ConsiderHourFromWorkCenter,D.ConsiderWorkStationsFromWorkCenter,D.WorkCenterGroupId
+,D.AddedBy,D.AddedDate,D.AddedFromIP,D.UpdatedBy,D.UpdatedDate,D.UpdatedFromIP,D.AdjustableQty,D.SKU1,D.SKU2,D.Both,D.SKU1Id,D.SKU2Id, WG.UserName WorkCenterGroup,FCV.UserName SKUColor, SCV.UserName SKUSize,D.MaximumAllowedWorkCenter,D.PlanPercentage,D.ProductionStatusId,D.ComboRefNo
+  ,SONo=STUFF((select distinct ','+sox.Id from trn.SalesOrder AS sox   
+								        INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							            where podx.ProductionOrderId=D.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')                   
+FROM dbo.ProductionOrderSchedulingParametersType2  D
+LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id = D.SKU1Id
+LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = D.SKU2Id
+LEFT JOIN HKP.WorkCenterGroup WG ON WG.Id=D.WorkCenterGroupId
+LEFT JOIN (Select SUM(SC.Qty) Qty,FC.CharacteristicsValueId SKU1Id,SC.CharacteristicsValueId SKU2Id,D.ProductionOrderId From TRN.[SecondCharacteristics] SC 
+LEFT JOIN [TRN].[FirstCharacteristics] FC ON FC.Id=SC.FirstCharacteristicsId
+LEFT JOIN TRN.SalesOrder S ON S.Id=SC.SalesOrderId
+LEFT JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId=S.Id
+Where D.ProductionOrderId='" + poId + @"' Group By FC.CharacteristicsValueId,SC.CharacteristicsValueId,D.ProductionOrderId) S ON S.ProductionOrderId=D.ProductionOrderID
+AND S.SKU1Id=D.SKU1Id AND S.SKU2Id=D.SKU2Id
+                     WHERE D.ProductionOrderId = '" + poId + @"'";
+                    }
+                }
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex) { throw ex; }
+        }
 
 
     }

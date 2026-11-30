@@ -43,7 +43,8 @@ function cashJournalController(cboService, commonMessage, $scope, $rootScope, ba
         ActivityCode: null,
         ActivityName: null,
         FinancingTypeId: null,
-        BankJournalType: "CashToCash"
+        BankJournalType: "CashExpense",
+        AdditionalInfo:null
     };
 
     $scope.voucherDetail = {
@@ -176,7 +177,7 @@ function cashJournalController(cboService, commonMessage, $scope, $rootScope, ba
         }
         else {
             $scope.invalidDocDate = false;
-            $scope.GetCurrencyExchangeRateList();
+            //$scope.GetCurrencyExchangeRateList();
         }
         return manualValidation("div_DocDate", $scope.invalidDocDate, msg);
     };
@@ -198,7 +199,7 @@ function cashJournalController(cboService, commonMessage, $scope, $rootScope, ba
         }
         else {
             $scope.invalidPostingDate = false;
-            $scope.GetCurrencyExchangeRateList();
+           // $scope.GetCurrencyExchangeRateList();
         }
         return manualValidation("div_PostingDate", $scope.invalidPostingDate, msg);
     };
@@ -260,14 +261,16 @@ function cashJournalController(cboService, commonMessage, $scope, $rootScope, ba
         $scope.Action = "Save";
         $scope.actionIsDisable = false;
         $scope.voucher.VoucherId = null;
+        $scope.voucher.VoucherNo = null;
         $scope.voucher.Active = true;
         $scope.voucher.Narration = null;
+        $scope.voucher.AdditionalInfo = null;
         $scope.voucher.DocRefNo = null;
         $scope.voucher.Amount = null;
-        $scope.voucher.CashMasterId = null;
+        //$scope.voucher.CashMasterId = null;
         $scope.voucher.OtherCashMasterId = null;
         $scope.voucher.OtherBankMasterId = null;
-        $scope.voucher.BankJournalType = "CashToCash";
+        $scope.voucher.BankJournalType = "CashExpense";
         $scope.voucher.VoucherDate = $filter("date")(Date.now(), "dd-MMM-yyyy");
         $scope.getCboVoucherTypeCashJournalList();
         $scope.currencyExchangeRate = [];
@@ -275,6 +278,14 @@ function cashJournalController(cboService, commonMessage, $scope, $rootScope, ba
     };
 
     $scope.validation = function () {
+        if ($scope.voucherNOIsManually == true && $scope.voucher.VoucherNo == null) {
+            ShowResult("Please Input Voucher No!", "failure");
+            return true;
+        }
+        if ($scope.Action === "Update" && $scope.voucher.VoucherNo == null) {
+            ShowResult("Please Input Voucher No!", "failure");
+            return true;
+        }
         if ($scope.approvedByList.length > 0 && $scope.voucher.ApprovedById == null) {
             ShowResult("Please select Approved By!", "failure");
             return true;
@@ -547,24 +558,27 @@ function cashJournalController(cboService, commonMessage, $scope, $rootScope, ba
         });
     };
 
-    $scope.Get = function (id, index) {
-        $scope.index = index;
-        $scope.voucher = $scope.cashJournalList[$scope.index];
-        $scope.voucherDetailList.push($scope.voucher);
-        $scope.voucherDetailCurrencyList.push($scope.voucher);
-        $scope.voucherDetail = {};
-        $scope.getcashJournalDetailList($scope.voucher.VoucherId, $scope.voucher.VoucherDetailId);
-        $scope.Action = "Update";
-        if (!$rootScope.isCollapsed) {
-            $rootScope.toggle();
-        }
-    };
-
+    //$scope.Get = function (id, index) {
+    //    $scope.index = index;
+    //    $scope.voucher = $scope.cashJournalList[$scope.index];
+    //    $scope.voucherDetailList.push($scope.voucher);
+    //    $scope.voucherDetailCurrencyList.push($scope.voucher);
+    //    $scope.updateGetEntityForBankCash($scope.voucher.EntityId);
+    //    $scope.voucherDetail = {};
+    //    $scope.getcashJournalDetailList($scope.voucher.VoucherId, $scope.voucher.VoucherDetailId);
+    //    $scope.Action = "Update";
+    //    $scope.actionIsDisable = false;
+    //    if (!$rootScope.isCollapsed) {
+    //        $rootScope.toggle();
+    //    }
+    //};
+    $scope.voucherNOIsManually = false;
     $scope.getCboVoucherTypeCashJournalList = function () {
         bankService.getCboVoucherTypeCashJournalList(function (result) {
             $scope.voucherTypeList = result;
             if ($scope.voucherTypeList.length === 1) {
                 $scope.voucher.VoucherTypeId = $scope.voucherTypeList[0].Value;
+                $scope.voucherNOIsManually = $scope.voucherTypeList[0].IsManually;
                 $scope.voucher.PostingDate = $filter("dateFiltering")($scope.voucherTypeList[0].LastPostingDate);
                 $scope.voucher.BankTransactionDate = $filter("dateFiltering")($scope.voucherTypeList[0].LastPostingDate);
                 $scope.voucher.DocDate = $scope.voucher.PostingDate;
@@ -596,7 +610,15 @@ function cashJournalController(cboService, commonMessage, $scope, $rootScope, ba
             $scope.cashMasterList = result;
         });
     };
+    $scope.updateGetEntityForBankCash = function (entityId,cashMasterId,BankMasterId) {
+        bankService.getBankMasterHouseBankCboListByEntity(entityId, function (result) {
+            $scope.bankMasterList = result;
+        });
 
+        bankService.getCashMasterCboListByEntity(entityId, function (result) {
+            $scope.cashMasterList = result;
+        });
+    };
     $scope.onCashChange = function (cashMasterId) {
         var cash = $.grep($scope.cashMasterList, function (item) {
             return item.Id === cashMasterId;
@@ -610,7 +632,9 @@ function cashJournalController(cboService, commonMessage, $scope, $rootScope, ba
         $scope.voucher.DocDate = $filter("dateFiltering")($scope.voucher.DocDate);
         $scope.voucher.VoucherDate = $filter("dateFiltering")($scope.voucher.VoucherDate);
         $scope.voucher.PostingDate = $filter("dateFiltering")($scope.voucher.PostingDate);
+        $scope.updateGetEntityForBankCash($scope.voucher.EntityId);
         $scope.Action = "Update";
+        $scope.actionIsDisable = false;
         if (!$rootScope.isCollapsed) {
             $rootScope.toggle();
         }

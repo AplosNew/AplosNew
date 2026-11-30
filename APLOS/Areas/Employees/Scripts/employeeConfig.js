@@ -561,5 +561,21 @@ function employeeConfig($routeProvider, $locationProvider, $windowProvider) {
             templateUrl: 'Employees/EmployeeInFoReport/AttendVerificationStatus',
             controller: 'AttendanceVerificationStatusController'
         })
+        .when('/dailytarget', {
+            templateUrl: 'Employees/EmployeeInformation/DailyTargetUpload',
+            controller: 'DailyTargetUploadController'
+        })
+        .when('/dailyissue', {
+            templateUrl: 'Employees/EmployeeInformation/DailyIssue',
+            controller: 'EmployeeDailyIssueController'
+        })
+        .when('/operation-status', {
+            templateUrl: 'Employees/EmployeeInFoReport/OperationStatus',
+            controller: 'operationStatusController'
+        })
+        .when('/doc-status', {
+            templateUrl: 'Employees/EmployeeDocumentAssignment/DocStatus',
+            controller: 'DocumentStatusUpdateController'
+        })
         ;
 } 

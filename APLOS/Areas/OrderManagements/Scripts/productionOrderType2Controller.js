@@ -18,10 +18,111 @@ function productionOrderType2Controller(cboService, commonMessage, $scope, $root
     $scope.path = 'OrderManagements/ProductionOrder/';
     $scope.getListUrl = $scope.path + 'GetType2List';
     $scope.saveUrl = $scope.path + 'CreateProductionOrderType2';
+    //$scope.saveUrl = $scope.path + 'Create';
     $scope.updateUrl = $scope.path + 'edit';
     $scope.deleteUrl = $scope.path + 'DeleteType2/';
 
     $controller('baseMaterialAndArticleController', { $scope: $scope, $http: $http });
+
+
+    $scope.modelPriorityList = [];
+    $scope.loadDataForPriority = function () {
+        $scope.modelPriorityList = [];
+        try {
+            $http({
+                method: 'POST',
+                //data: {
+                //    'baseprocessid': $scope.PlanningTypeProcessId, 'entityid': $scope.EntityId, 'column': '', 'value': ''
+                //},
+                //url: $scope.getListUrl
+                data: {
+                    'poId': $scope.model.Id
+                },
+                url: 'OrderManagements/ProductionOrder/GetSavedSKUData'
+            }).then(function successCallback(response) {
+                for (var i = 0; i < response.data.length; i++) {
+                    response.data[i].LSD = new Date(response.data[i].LSD);
+                    response.data[i].FirstShipmentDate = new Date(response.data[i].FirstShipmentDate);
+                    response.data[i].LastShipmentDate = new Date(response.data[i].LastShipmentDate);
+                    response.data[i].LSD = new Date(response.data[i].LSD);
+                }
+
+                $scope.modelPriorityList = response.data;
+            });
+        } catch (e) {
+
+        }
+    }
+
+    //$scope.modelFilterByList = [
+    //    { value: 'Id', name: 'Order ID ' }, { value: 'EntityName', name: 'Entity ' }, { value: 'ProductionStatusName', name: 'Production Status ' }
+    //    , { value: 'Product', name: 'Product ' }, { value: 'ProductCategory', name: 'Product Category ' }, { value: 'Material', name: 'Material ' }
+    //    , { value: 'buyer', name: 'Buyer ' }
+    //];
+    $scope.linedaystooltip = "Order Quantity/Taret Quantity Per Day"
+    $scope.requiredNoOfLines = "Required Line Days/Min. Line Days";
+    $scope.targetperhourtooltip = "Workstations x 60 / SPT"
+    $scope.targetperdaytooltip = "Target Per Hour x Plan Working Hours"
+    $scope.targetPerDayOnEficiency = "Target Per day x Efficiency%"
+    baseService.init($scope.getListUrl, null, null, null, 'EntityName', 'EntityName');
+    $scope.closePopup = function (popupName) {
+        angular.element(document.querySelector("#" + popupName + "")).modal("hide");
+        try {
+            $("#" + popupName).data("ejDialog").close();
+        } catch (e) {
+
+        }
+    }
+    $scope.openPopup = function (popupName) {
+
+        try {
+            $("#" + popupName).data("ejDialog").open();
+        } catch (e) {
+
+        }
+    }
+    $scope.openPopupAngular = function (popupName) {
+        try {
+            angular.element(document.querySelector("#" + popupName + "")).modal("show");
+        } catch (e) {
+
+        }
+
+    }
+
+    $scope.getPriorityData = function (args) {
+        var gridObj = $("#GridChangePriority").data("ejGrid");
+        var kk = gridObj.model.query.queries;//"onSortBy"
+
+        var dataManagerObj = ej.DataManager($scope.modelList);
+        var query = ej.Query();
+
+        for (var i = 0; i < kk.length; i++) {
+            if (kk[i].fn == "onSortBy") {
+                query.queries.push(Object.assign({}, kk[i]));
+            }
+        }
+
+        dataManagerObj = dataManagerObj.executeLocal(query);
+
+        var index = 1;
+        for (var i = 0; i < dataManagerObj.length; i++) {
+            dataManagerObj[i].ProductionPriority = index;
+            index++;
+        }
+        //$scope.modelList = dataManagerObj;
+        //gridObj.refreshContent(true);
+        var sorteddata = ej.DataManager(dataManagerObj).executeLocal(ej.Query().select(["Id", "ProductionPriority"]));
+        $http({
+            method: 'POST',
+            url: $scope.path + "UpdatePriority",
+            data: { data: sorteddata }
+        }).then(function successCallback(response) {
+            $scope.loadDataForPriority();
+        });
+
+
+    }
 
     $scope.GetProductionHistory = function (Id) {
 
@@ -404,6 +505,7 @@ function productionOrderType2Controller(cboService, commonMessage, $scope, $root
         , UsedInPB: false
         , PlanningTypeProcessId: null
         , WCPreferenceType: 'INCLUDE'
+        , PlanningType2: true
     };
     $scope.model = Object.assign({}, $scope.model);
 
@@ -515,7 +617,7 @@ function productionOrderType2Controller(cboService, commonMessage, $scope, $root
     function getProductionProcessSetList() {
         $http({
             method: 'GET',
-            url: $scope.path + 'GetProductionOrderType2ProcessSetList?productionOrderId=' + $scope.model.Id
+            url: $scope.path + 'GetProductionOrderProcessSetList?productionOrderId=' + $scope.model.Id
         }).then(function successCallback(response) {
             $scope.prdProcessSetList = response.data;
             for (var i = 0; i < $scope.prdProcessSetList.length; i++) {
@@ -615,6 +717,7 @@ function productionOrderType2Controller(cboService, commonMessage, $scope, $root
                         $scope.model.Id = response.data.DATA;
                         $scope.getData();
                         getProductionRecipeMaterialList();
+                        $scope.GetProductionOrderPopUp();
                         $scope.btndisable = false;
                         $scope.Action = "Update"
                         //var uploadObj = $("#UploadDefault").data("ejUploadbox");
@@ -880,7 +983,7 @@ function productionOrderType2Controller(cboService, commonMessage, $scope, $root
         }
         $http({
             method: 'GET',
-            url: $scope.path + 'GetType2SalesOrderListSearch?column=' + $scope.recipeMaterialParameters.searchBy + '&value=' + $scope.recipeMaterialParameters.search + "&productionorderid=" + $scope.model.Id + "&EntityId=" + $scope.model.EntityId + "&ProcessId=" + $scope.model.PlanningTypeProcessId + "&moentity=" + $scope.MOEntityId
+            url: $scope.path + 'GetSalesOrderListSearch?column=' + $scope.recipeMaterialParameters.searchBy + '&value=' + $scope.recipeMaterialParameters.search + "&productionorderid=" + $scope.model.Id + "&EntityId=" + $scope.model.EntityId + "&ProcessId=" + $scope.model.PlanningTypeProcessId + "&moentity=" + $scope.MOEntityId
         }).then(function successCallback(response) {
 
             for (var i = 0; i < response.data.length; i++) {
@@ -1067,6 +1170,7 @@ function productionOrderType2Controller(cboService, commonMessage, $scope, $root
                     $scope.prdProcessSetList[i].IsProductionVerification = true;
                 }
             }
+
 
         });
     }
@@ -1316,15 +1420,49 @@ function productionOrderType2Controller(cboService, commonMessage, $scope, $root
         }
     }
 
+    function getProductionType2ProcessSetList() {
+        $http({
+            method: 'GET',
+            url: $scope.path + 'GetProductionOrderProcessSetList?productionOrderId=' + $scope.model.Id
+        }).then(function successCallback(response) {
+            $scope.prdProcessSetList = response.data;
+        });
+    }
+
+
+
+    $scope.message_confirmation = null;
     $scope.valuePassInDelModal = function (data, index) {
         $scope.index = index;
+        $scope.processobj = data;
         $scope.message_confirmation = 'Are you sure want to delete [ ' + data.ProcessName + ' ]';
         angular.element(document.querySelector('#confirmDelPopUp')).modal('show');
     };
     $scope.processSetRemoveRow = function () {
-        $scope.prdProcessSetList.splice($scope.index, 1);
-        $scope.index = -1;
+        if (!baseService.isUndefinedOrNull($scope.processobj.Id)) {
+            $http({
+                method: 'POST',
+                url: 'OrderManagements/ProductionOrder/DeleteType2Process?id=' + $scope.processobj.Id
+            }).then(function successCallback(response) {
+                if (response.data.Error === true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult(response.data.Message, 'success');
+                    getProductionType2ProcessSetList();
+                }
+            }, function () {
+                ShowResult(commonMessage.NetworkError, 'failure');
+            }).finally(function () {
+            });
+        }
+        else {
+            $scope.prdProcessSetList.splice($scope.index, 1);
+            $scope.index = -1;
+        }
     };
+
+
 
     $scope.businessProcesses = "BOM";
     //$scope.materialType = 'ProductDefinition';
@@ -1736,7 +1874,10 @@ function productionOrderType2Controller(cboService, commonMessage, $scope, $root
     $scope.CloseWorkCenterPopUp = function () {
 
         var eDialog = $("#workCenterPopUp").data("ejDialog");
+        var eDialog = $("#type2RunworkCenterPopUp").data("ejDialog");
+        var eDialog = $("#type2workCenterPopUp").data("ejDialog");
         eDialog.close();
+
     };
     $scope.productWorkCenterList = [];
     $scope.rowDataBoundWorkCenter = function rowDataBoundWorkCenter(e) {
@@ -1752,15 +1893,6 @@ function productionOrderType2Controller(cboService, commonMessage, $scope, $root
     }
 
     $scope.productionWorkCenterList = [];
-    //function getProductionOrderWorkCenterList() {
-    //    $http({
-    //        method: 'GET',
-    //        url: $scope.path + 'GetProductionOrderWorkCenterList?productionOrderId=' + $scope.productionOrderModel.Id
-    //    }).then(function successCallback(response) {
-    //        $scope.productionWorkCenterList = response.data;
-    //    });
-    //}
-
 
     $scope.AddNewWorkCenter = function () {
         if ($scope.workcenterfor == 'RUNNING') {
@@ -1996,9 +2128,6 @@ function productionOrderType2Controller(cboService, commonMessage, $scope, $root
     };
 
 
-    //#region 
-
-
     $scope.lotControlList = [];
     $scope.GetPOLotControlSettingsData = function () {
         try {
@@ -2129,12 +2258,14 @@ function productionOrderType2Controller(cboService, commonMessage, $scope, $root
             url: 'OrderManagements/ProductionOrder/GetProductionOredrList'
         }).then(function successCallback(response) {
             $scope.ProductionOrderList = response.data;
+            $scope.GetSavedSKUData();
+            //$scope.GetAllWorkcenterWisePlanningSummary();
         });
 
     };
 
     $scope.ModelNewSPO = {
-        SKU1: false, SKU2: false, Both: false, SPT: 0, PlanHour: 0, PlanPercentage: 0, NetUtilizationPercentage: 0, MinQty: 1, LSD: null,
+        SKU1: false, SKU2: true, Both: false, SPT: 0, PlanHour: 24, PlanPercentage: 0, NetUtilizationPercentage: 0, MinQty: 1, LSD: null, NoOfWorkStation: 1
     }
 
     $scope.SetCheckbox = function (name) {
@@ -2155,16 +2286,49 @@ function productionOrderType2Controller(cboService, commonMessage, $scope, $root
         }
     }
 
-    $scope.sku1List = [];
-    $scope.sku2List = [];
+    $scope.disableinput = false;
+
+    $scope.GetSavedSKUData = function () {
+        $scope.sku1sku2List = [];
+        $http({
+            method: 'POST',
+            data: {
+                'poId': $scope.model.Id
+            },
+            url: 'OrderManagements/ProductionOrder/GetSavedSKUData'
+        }).then(function successCallback(response) {
+            if (response.data.Error == true) {
+                $scope.sku1sku2List = [];
+            }
+            else {
+                $scope.sku1sku2List = response.data;
+                if (!baseService.isUndefinedOrNull($scope.sku1sku2List[0].ID)) {
+                    $scope.disableinput = true;
+                    $scope.ModelNewSPO.SKU1 = $scope.sku1sku2List[0].SKU1;
+                    $scope.ModelNewSPO.SKU2 = $scope.sku1sku2List[0].SKU2;
+                    $scope.ModelNewSPO.Both = $scope.sku1sku2List[0].Both;
+                }
+                $scope.getModelFilter();
+            }
+
+
+        });
+    }
+
+
     $scope.sku1sku2List = [];
     $scope.GetSKUData = function () {
         $scope.sku1List = [];
         $scope.sku2List = [];
         $scope.sku1sku2List = [];
         try {
+
+            if ($scope.ModelNewSPO.SKU1 == false && $scope.ModelNewSPO.SKU2 == false && $scope.ModelNewSPO.Both == false) {
+                throw "Select SKU level.";
+            }
             $scope.$broadcast('show-errors-check-validity');
             if ($scope.SPONewForm.$valid) {
+
                 $http({
                     method: 'POST',
                     data: {
@@ -2172,12 +2336,128 @@ function productionOrderType2Controller(cboService, commonMessage, $scope, $root
                     },
                     url: 'OrderManagements/ProductionOrder/GetSKUData'
                 }).then(function successCallback(response) {
+
+                    var usedIds = new Set();
+
                     for (var i = 0; i < response.data.length; i++) {
+                        var randomId;
+
+                        do {
+                            randomId = -(Math.floor(Math.random() * 1000000) + 1);
+                        } while (usedIds.has(randomId));
+
+                        usedIds.add(randomId);
+                        response.data[i].ID = randomId;
+
+                        response.data[i].NoOfWorkStation = 1;
+                        response.data[i].PlanPercentage = $scope.ModelNewSPO.PlanPercentage;
+                        response.data[i].Efficiency = $scope.ModelNewSPO.NetUtilizationPercentage;
                         response.data[i].SPT = $scope.ModelNewSPO.SPT;
-                        response.data[i].PlanHour = $scope.ModelNewSPO.PlanHour;
-                        response.data[i].NetUtilizationPercentage = $scope.ModelNewSPO.NetUtilizationPercentage;
-                        
+                        response.data[i].PlanWorkingHoursPerDay = $scope.ModelNewSPO.PlanHour;
+                        response.data[i].FirstDayOutPut = $scope.ModelNewSPO.FirstDayOutPut;
+                        response.data[i].DayToReachTheTarget = 0;
+                        response.data[i].LSDLagDays = $scope.ModelNewSPO.LSDLagDays;
+                        response.data[i].LSD = $scope.ModelNewSPO.LSD;
+                        response.data[i].CommitmentDate = $scope.ModelNewSPO.CommitmentDate;
+                        response.data[i].MainRawMaterialInhouseDate = $scope.ModelNewSPO.MainRawMaterialInhouseDate;
+                        response.data[i].OtherRawMaterialInhouseDate = $scope.ModelNewSPO.OtherRawMaterialInhouseDate;
+                        response.data[i].ProductionPriority = $scope.ModelNewSPO.ProductionPriority;
+                        response.data[i].TargetPerHour = 0;
+                        response.data[i].TargetPerDay = 0;
+                        response.data[i].EfficiencyPercentage = 0;
+                        response.data[i].IncrementValue = 0;
+                        response.data[i].IncrementType = null;
+                        response.data[i].RequiredNoOfLines = 0;
+                        response.data[i].RequiredLineDays = 0;
+                        response.data[i].MinimumLineDays = 10;
+                        response.data[i].Qty = response.data[i].Qty;
+                        response.data[i].AdjustableQty = 0;
+                        response.data[i].AllocatedLines = 0;
+                        response.data[i].SKU1 = $scope.ModelNewSPO.SKU1;
+                        response.data[i].SKU2 = $scope.ModelNewSPO.SKU2;
+                        response.data[i].Both = $scope.ModelNewSPO.Both;
+                        response.data[i].IncrementType = "FIXED";
+                        response.data[i].IncrementValue = 100;
+                        response.data[i].RunningOrderBlockSize = 1;
+                        response.data[i].WCPreferenceType = 'INCLUDE';
+
+                        response.data[i].PlanQty = (response.data[i].Qty + response.data[i].AdjustableQty) * (response.data[i].PlanPercentage + 100) / 100;
+
+                        response.data[i].RequiredLineDays = parseFloat((response.data[i].PlanWorkingHoursPerDay * 60) / (response.data[i].SPT * response.data[i].Qty) / response.data[i].Efficiency).toFixed(2);
+                        response.data[i].MaximumAllowedWorkCenter = Math.floor(response.data[i].RequiredLineDays) / response.data[i].MinimumLineDays;
+                        if (response.data[i].MaximumAllowedWorkCenter < 1) {
+                            response.data[i].MaximumAllowedWorkCenter = 1;
+                        }
+
+                        if (response.data[i].NoOfWorkStation > 0 || response.data[i].Efficiency > 0 || response.data[i].SPT > 0) {
+
+                            response.data[i].TargetPerHour = (response.data[i].NoOfWorkStation * 60 / response.data[i].SPT);
+                            $scope.TargetQtyAtFullEfficiency = response.data[i].TargetPerHour;
+                            if (response.data[i].TargetPerHour > 0) {
+
+                                response.data[i].TargetPerDay = (response.data[i].PlanWorkingHoursPerDay * response.data[i].TargetPerHour);
+                                $scope.EfficiencyPercentage = (response.data[i].TargetPerDay);// * response.data[i].Efficiency / 100;
+
+
+                                //at efficiency level
+                                response.data[i].TargetPerHour = response.data[i].TargetPerHour * response.data[i].Efficiency / 100;
+                                response.data[i].TargetPerDay = response.data[i].TargetPerDay * response.data[i].Efficiency / 100;
+
+
+
+                                response.data[i].RequiredLineDays = (response.data[i].Qty / response.data[i].TargetPerDay).toFixed(2);
+                                response.data[i].MaximumAllowedWorkCenter = Math.floor(Number(response.data[i].RequiredLineDays)) / response.data[i].MinimumLineDays;
+                                if (response.data[i].MaximumAllowedWorkCenter < 1) {
+                                    response.data[i].MaximumAllowedWorkCenter = 1;
+                                }
+                            }
+
+                            if (response.data[i].MinimumLineDays > 0) {
+
+                                response.data[i].RequiredNoOfLines = response.data[i].RequiredLineDays / response.data[i].MinimumLineDays;
+
+                                if (response.data[i].RequiredNoOfLines > 0 && response.data[i].RequiredNoOfLines <= 1)
+                                    response.data[i].AllocatedLines = 1;
+
+                                if (response.data[i].RequiredNoOfLines > 1)
+                                    response.data[i].AllocatedLines = Math.floor(response.data[i].RequiredNoOfLines);
+                            }
+
+                            try {
+                                response.data[i].RequiredNoOfLines = response.data[i].RequiredNoOfLines.toFixed(4)
+                                response.data[i].RequiredLineDays = response.data[i].RequiredLineDays.toFixed(4)
+                            } catch (e) {
+
+                            }
+                        }
+                        if (response.data[i].FirstDayOutPut > 0 && response.data[i].IncrementValue > 0) {
+
+                            if (response.data[i].IncrementType == "FIXED" || response.data[i].IncrementType == "PERCENTAGE") {
+                                var daysrequired = 1;
+                                if (response.data[i].FirstDayOutPut < response.data[i].TargetPerHour) {
+                                    daysrequired = 1;
+                                    var firstdaysoutput = response.data[i].FirstDayOutPut;
+                                    while (firstdaysoutput * response.data[i].PlanWorkingHoursPerDay < response.data[i].TargetPerDay) {
+                                        daysrequired++;
+                                        //if (response.data[i].IncrementType == "FIXED")
+                                        firstdaysoutput += response.data[i].IncrementValue;
+
+                                        //compounding method
+                                        //if (response.data[i].IncrementType == "PERCENTAGE")
+                                        //    firstdaysoutput = firstdaysoutput + (firstdaysoutput * response.data[i].IncrementValue / 100);
+
+
+
+                                    }
+
+                                }
+                                response.data[i].DayToReachTheTarget = daysrequired.toFixed(2);
+                            }
+
+                        }
                     }
+
+
                     $scope.sku1sku2List = response.data;
                 });
             }
@@ -2187,16 +2467,1628 @@ function productionOrderType2Controller(cboService, commonMessage, $scope, $root
 
     };
 
-
     $scope.calculate = function (obj) {
-        for (var i = 0; i < $scope.sku1sku2List.length; i++) {
-            $scope.sku1sku2List[i].PlanQty = $scope.sku1sku2List[i].Qty + $scope.sku1sku2List[i].AdjustableQty;
-            $scope.sku1sku2List[i].RequiredMachineDays = ($scope.sku1sku2List[i].PlanHour * 60) / ($scope.sku1sku2List[i].SPT * $scope.sku1sku2List[i].PlanQty) / $scope.sku1sku2List[i].NetUtilizationPercentage;
-            $scope.sku1sku2List[i].MinWorkCenterDays = Math.floor($scope.sku1sku2List[i].RequiredMachineDays / $scope.ModelNewSPO.MinWorkCenterDays);
+        $scope.sku1sku2 = obj.data;
+        $scope.sku1sku2.PlanQty = ($scope.sku1sku2.Qty + $scope.sku1sku2.AdjustableQty) * ($scope.sku1sku2.PlanPercentage + 100) / 100;
+
+        $scope.sku1sku2.RequiredLineDays = ($scope.sku1sku2.PlanWorkingHoursPerDay * 60) / ($scope.sku1sku2.SPT * $scope.sku1sku2.Qty) / $scope.sku1sku2.Efficiency;
+        $scope.sku1sku2.MaximumAllowedWorkCenter = Math.floor(Number($scope.sku1sku2.RequiredLineDays)) / $scope.sku1sku2.MinimumLineDays;
+        if ($scope.sku1sku2.MaximumAllowedWorkCenter < 1) {
+            $scope.sku1sku2.MaximumAllowedWorkCenter = 1;
+        }
+
+        if ($scope.sku1sku2.NoOfWorkStation > 0 || $scope.sku1sku2.Efficiency > 0 || $scope.sku1sku2.SPT > 0) {
+
+            $scope.sku1sku2.TargetPerHour = ($scope.sku1sku2.NoOfWorkStation * 60 / $scope.sku1sku2.SPT);
+            $scope.TargetQtyAtFullEfficiency = $scope.sku1sku2.TargetPerHour;
+            if ($scope.sku1sku2.TargetPerHour > 0) {
+
+                $scope.sku1sku2.TargetPerDay = ($scope.sku1sku2.PlanWorkingHoursPerDay * $scope.sku1sku2.TargetPerHour);
+                $scope.EfficiencyPercentage = ($scope.sku1sku2.TargetPerDay);// * $scope.sku1sku2[i].Efficiency / 100;
+
+
+                //at efficiency level
+                $scope.sku1sku2.TargetPerHour = $scope.sku1sku2.TargetPerHour * $scope.sku1sku2.Efficiency / 100;
+                $scope.sku1sku2.TargetPerDay = $scope.sku1sku2.TargetPerDay * $scope.sku1sku2.Efficiency / 100;
+
+
+
+                $scope.sku1sku2.RequiredLineDays = Number(($scope.sku1sku2.Qty / $scope.sku1sku2.TargetPerDay).toFixed(2));
+                $scope.sku1sku2.MaximumAllowedWorkCenter = Math.floor(Number($scope.sku1sku2.RequiredLineDays)) / $scope.sku1sku2.MinimumLineDays;
+                if ($scope.sku1sku2.MaximumAllowedWorkCenter < 1) {
+                    $scope.sku1sku2.MaximumAllowedWorkCenter = 1;
+                }
+            }
+
+            if ($scope.sku1sku2.MinimumLineDays > 0) {
+
+                $scope.sku1sku2.RequiredNoOfLines = Number($scope.sku1sku2.RequiredLineDays) / $scope.sku1sku2.MinimumLineDays;
+
+                if ($scope.sku1sku2.RequiredNoOfLines > 0 && $scope.sku1sku2.RequiredNoOfLines <= 1)
+                    $scope.sku1sku2.AllocatedLines = 1;
+
+                if ($scope.sku1sku2.RequiredNoOfLines > 1)
+                    $scope.sku1sku2.AllocatedLines = Number(Math.floor($scope.sku1sku2.RequiredNoOfLines));
+            }
+
+            try {
+                $scope.sku1sku2.RequiredNoOfLines = Number($scope.sku1sku2.RequiredNoOfLines).toFixed(4)
+                $scope.sku1sku2.RequiredLineDays = Number($scope.sku1sku2.RequiredLineDays).toFixed(4)
+            } catch (e) {
+
+            }
+        }
+        if ($scope.sku1sku2.FirstDayOutPut > 0 && $scope.sku1sku2.IncrementValue > 0) {
+
+            if ($scope.sku1sku2.IncrementType == "FIXED" || $scope.sku1sku2.IncrementType == "PERCENTAGE") {
+                var daysrequired = 1;
+                if ($scope.sku1sku2.FirstDayOutPut < $scope.sku1sku2.TargetPerHour) {
+                    daysrequired = 1;
+                    var firstdaysoutput = $scope.sku1sku2.FirstDayOutPut;
+                    while (firstdaysoutput * $scope.sku1sku2.PlanWorkingHoursPerDay < $scope.sku1sku2.TargetPerDay) {
+                        daysrequired++;
+                        //if ($scope.sku1sku2[i].IncrementType == "FIXED")
+                        firstdaysoutput += $scope.sku1sku2.IncrementValue;
+
+                        //compounding method
+                        //if ($scope.sku1sku2[i].IncrementType == "PERCENTAGE")
+                        //    firstdaysoutput = firstdaysoutput + (firstdaysoutput * $scope.sku1sku2[i].IncrementValue / 100);
+
+
+
+                    }
+
+                }
+                $scope.sku1sku2.DayToReachTheTarget = daysrequired.toFixed(2);
+            }
+
         }
         var gridObj = $("#GridSKU12").data("ejGrid");
         gridObj.refreshContent();
     }
+
+
+    $scope.CheckMaxWCValue = function (obj) {
+        try {
+            if (obj.data.AllocatedLines > obj.data.MaximumAllowedWorkCenter) {
+                throw "Alloted Work Center can't greater than Maximum Allowed Work Center.";
+            }
+
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
+    }
+
+    $scope.tempOj = {}
+    $scope.wcgList = [];
+    $scope.GetWorkCenterGroup = function (obj) {
+        $scope.tempOj = obj.data;
+        $http({
+            method: 'POST',
+            url: 'OrderManagements/ProductionOrder/GetWorkCenterGroup'
+        }).then(function successCallback(response) {
+            $scope.wcgList = response.data;
+            angular.element(document.querySelector('#WCGPopUp')).modal('show');
+        });
+    }
+
+    $scope.selectWCG = function (data) {
+        $scope.tempOj.WorkCenterGroupId = data.data.Id
+        $scope.tempOj.WorkCenterGroup = data.data.UserName;
+        var gridObj = $("#GridSKU12").data("ejGrid");
+        gridObj.refreshContent();
+        $scope.CloseWCG();
+    };
+
+    $scope.CloseWCG = function () {
+        angular.element(document.querySelector('#WCGPopUp')).modal('hide');
+    }
+    ///po running then running wc required   /// min wc booking
+    $scope.SaveSPO = function () {
+        try {
+            for (var i = 0; i < $scope.sku1sku2List.length; i++) {
+                if (baseService.isUndefinedOrNull($scope.sku1sku2List[i].WorkCenterGroupId)) {
+                    throw "Work Center Group is required.";
+                }
+                if (baseService.isUndefinedOrNull($scope.sku1sku2List[i].Efficiency) || $scope.sku1sku2List[i].Efficiency == 0) {
+                    throw "Net Utilization Percentage is required.";
+                }
+
+                
+            }
+            $http({
+                method: 'POST',
+                url: "OrderManagements/ProductionOrder/SaveSPO",
+                data: { 'data': $scope.sku1sku2List, 'POId': $scope.model.Id },
+                dataType: 'JSON'
+            }).then(function successCallback(response) {
+                if (response.data.Error == true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult(response.data.Message, 'success');
+                    $scope.GetSavedSKUData();
+                    $scope.ModelNewSPO = {
+                        SKU1: false, SKU2: true, Both: false, SPT: 0, PlanHour: 24, PlanPercentage: 0, NetUtilizationPercentage: 0, MinQty: 1, LSD: null, NoOfWorkStation: 1
+                    }
+                }
+            }, function errorCallback(response) {
+                ShowResult(response.data.Message, 'failure');
+            });
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
+    }
+
+    $scope.workCenterList = [];
+    $scope.workcenterfor = '';
+    //$scope.workcenterDialog = $("#workCenterPopUp").ejDialog({ target: "#entrycontainer" });
+    $scope.GetWorkCenterMaster = function (wcfor) {
+        $scope.workcenterfor = wcfor;
+        $rootScope.tempList = [];
+        $scope.workCenterList = [];
+
+        if (wcfor == 'RUNNING') {
+            angular.forEach($scope.runningWorkCenterList, function (a) {
+                $rootScope.tempList.push({
+                    Id: a.Id
+                    , Plant: a.Plant
+                    , Entity: a.Entity
+                    , WorkCenterMasterId: a.WorkCenterMasterId
+                    , ProductionOrderId: $scope.tempOj.ID
+                    , Code: a.Code
+                    , UserName: a.UserName
+                    , Flag: true
+                });
+            });
+        }
+        else {
+            angular.forEach($scope.productionWorkCenterList, function (a) {
+                $rootScope.tempList.push({
+                    Id: a.Id
+                    , Plant: a.Plant
+                    , Entity: a.Entity
+                    , WorkCenterMasterId: a.WorkCenterMasterId
+                    , ProductionOrderId: $scope.tempOj.ID
+                    , Code: a.Code
+                    , UserName: a.UserName
+                    , Flag: true
+                });
+            });
+        }
+
+        $http({
+            method: 'GET',
+            url: 'OrderManagements/productionOrderSchedulingParametersType1/GetType2WorkCenterList?entityIds=' + $scope.model.EntityId + "&processid=" + $scope.model.PlanningTypeProcessId + "&wcgId=" + $scope.tempOj.WorkCenterGroupId
+        }).then(function successCallback(res) {
+            $scope.workCenterList = res.data;
+
+            if (baseService.arrayLength($scope.workCenterList) > 0) {
+                for (var i = 0; i < $scope.workCenterList.length; i++) {
+                    if (wcfor == 'RUNNING') {
+                        for (var j = 0; j < $scope.runningWorkCenterList.length; j++) {
+                            if ($scope.runningWorkCenterList[j].WorkCenterMasterId === $scope.workCenterList[i].WorkCenterMasterId) {
+                                $scope.workCenterList[i].Flag = true;
+                            }
+                        }
+                    }
+                    else {
+                        for (var j = 0; j < $scope.productionWorkCenterList.length; j++) {
+                            if ($scope.productionWorkCenterList[j].WorkCenterMasterId === $scope.workCenterList[i].WorkCenterMasterId) {
+                                $scope.workCenterList[i].Flag = true;
+                            }
+                        }
+                    }
+
+                }
+            }
+        });
+
+
+        if (wcfor == 'RUNNING') {
+            var eDialog = $("#type2RunworkCenterPopUp").data("ejDialog");
+            eDialog.open();
+        } else {
+            var eDialog = $("#type2workCenterPopUp").data("ejDialog");
+            eDialog.open();
+        }
+    }
+    $scope.productionWorkCenterList = [];
+    $scope.runningWorkCenterList = [];
+
+    $scope.AddNewType2WorkCenter = function () {
+        if ($scope.workcenterfor == 'RUNNING') {
+            for (var i = 0; i < $scope.workCenterList.length; i++) {
+                var exists = ej.DataManager($scope.runningWorkCenterList).executeLocal(ej.Query().where("Code", "equal", $scope.workCenterList[i].Code));
+                if ($scope.workCenterList[i].Flag == true) {
+                    if (exists.length == 0) {
+                        $scope.runningWorkCenterList.push({
+                            Id: null
+                            , isResidualApplicable: false
+                            , Qty: 0
+                            , Plant: $scope.workCenterList[i].Plant
+                            , Entity: $scope.workCenterList[i].Entity
+                            , WorkCenterMasterId: $scope.workCenterList[i].WorkCenterMasterId
+                            , ProductionOrderId: $scope.tempOj.ID
+                            , Code: $scope.workCenterList[i].Code
+                            , UserName: $scope.workCenterList[i].UserName
+                        });
+                    }
+                }
+                else {
+                    if (exists.length > 0) {
+                        exists.pop();
+                    }
+                }
+            }
+
+        }
+        else {
+
+            for (var i = 0; i < $scope.workCenterList.length; i++) {
+                var exists = ej.DataManager($scope.productionWorkCenterList).executeLocal(ej.Query().where("Code", "equal", $scope.workCenterList[i].Code));
+                if ($scope.workCenterList[i].Flag == true) {
+                    if (exists.length == 0) {
+                        $scope.productionWorkCenterList.push({
+                            Id: null
+                            , Plant: $scope.workCenterList[i].Plant
+                            , Entity: $scope.workCenterList[i].Entity
+                            , WorkCenterMasterId: $scope.workCenterList[i].WorkCenterMasterId
+                            , ProductionOrderId: $scope.tempOj.ID
+                            , Code: $scope.workCenterList[i].Code
+                            , UserName: $scope.workCenterList[i].UserName
+                        });
+                    }
+                }
+                else {
+                    if (exists.length > 0) {
+                        exists.pop();
+                    }
+                }
+            }
+        }
+
+        $scope.CloseWorkCenterPopUp();
+    }
+
+
+    $scope.productionWorkCenterList = [];
+    $scope.runningWorkCenterList = [];
+
+    $scope.GetPrefenceWorkCenter = function (obj) {
+        $scope.tempOj = obj.data;
+        $http({
+            method: 'GET',
+            url: $scope.path + 'GetProductionOrderType2WorkCenterList?productionOrderId=' + $scope.tempOj.ID
+        }).then(function successCallback(response) {
+            $scope.productionWorkCenterList = response.data;
+        });
+        angular.element(document.querySelector('#PrefenceWorkCenterPopUp')).modal('show');
+
+    }
+
+    $scope.GetSavedPrefenceWorkCenter = function () {
+        $http({
+            method: 'GET',
+            url: $scope.path + 'GetProductionOrderType2WorkCenterList?productionOrderId=' + $scope.tempOj.ID
+        }).then(function successCallback(response) {
+            $scope.productionWorkCenterList = response.data;
+        });
+
+    }
+
+    $scope.ClosePrefenceWorkCenter = function () {
+        angular.element(document.querySelector('#PrefenceWorkCenterPopUp')).modal('hide');
+    }
+
+    $scope.CloseRunningeWorkCenter = function () {
+        angular.element(document.querySelector('#RunningWorkCenterPopUp')).modal('hide');
+    }
+
+    $scope.GetRunningWorkCenter = function (obj) {
+        $scope.tempOj = obj.data;
+        $http({
+            method: 'GET',
+            url: $scope.path + 'GetRunningOrderType2WorkCenterList?productionOrderId=' + $scope.tempOj.ID
+        }).then(function successCallback(response) {
+            $scope.runningWorkCenterList = response.data;
+        });
+        angular.element(document.querySelector('#RunningWorkCenterPopUp')).modal('show');
+    }
+
+
+    $scope.GetSavedRunningWorkCenter = function () {
+        $http({
+            method: 'GET',
+            url: $scope.path + 'GetRunningOrderType2WorkCenterList?productionOrderId=' + $scope.tempOj.ID
+        }).then(function successCallback(response) {
+            $scope.runningWorkCenterList = response.data;
+        });
+    }
+
+
+    $scope.SavePrefenceWorkCenter = function () {
+        try {
+            if ($scope.productionWorkCenterList.length > 0) {
+                $http({
+                    method: 'POST',
+                    url: "OrderManagements/ProductionOrder/SavePreferenceWorkCenter",
+                    data: { 'workcenterlist': $scope.productionWorkCenterList, 'spoId': $scope.tempOj.ID },
+                    dataType: 'JSON'
+                }).then(function successCallback(response) {
+                    if (response.data.Error == true) {
+                        ShowResult(response.data.Message, 'failure');
+                    }
+                    else {
+                        ShowResult(response.data.Message, 'success');
+                        $scope.GetSavedPrefenceWorkCenter();
+                    }
+                }, function errorCallback(response) {
+                    ShowResult(response.data.Message, 'failure');
+                });
+
+            }
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
+    }
+
+    $scope.valuePassInPrefenceDelModal = function (data) {
+        $scope.Prefenceobj = data.data;
+        $scope.message_confirmation = 'Are you sure want to delete [ ' + $scope.Prefenceobj.UserName + ' ]';
+        angular.element(document.querySelector('#confirmPreDelPopUp')).modal('show');
+    };
+    $scope.DeletePreferenceWC = function () {
+        if (!baseService.isUndefinedOrNull($scope.Prefenceobj.Id)) {
+            $http({
+                method: 'POST',
+                url: 'OrderManagements/ProductionOrder/DeletePreferenceWC?id=' + $scope.Prefenceobj.Id
+            }).then(function successCallback(response) {
+                if (response.data.Error === true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult(response.data.Message, 'success');
+                    $scope.GetSavedPrefenceWorkCenter();
+                }
+            }, function () {
+                ShowResult(commonMessage.NetworkError, 'failure');
+            }).finally(function () {
+            });
+        }
+
+    };
+
+
+    $scope.SaveRunningWorkCenter = function () {
+        try {
+            if ($scope.runningWorkCenterList.length > 0) {
+                $http({
+                    method: 'POST',
+                    url: "OrderManagements/ProductionOrder/SaveType2RunningWorkCenter",
+                    data: { 'workcenterlist': $scope.runningWorkCenterList, 'spoId': $scope.tempOj.ID },
+                    dataType: 'JSON'
+                }).then(function successCallback(response) {
+                    if (response.data.Error == true) {
+                        ShowResult(response.data.Message, 'failure');
+                    }
+                    else {
+                        ShowResult(response.data.Message, 'success');
+                        $scope.GetSavedRunningWorkCenter();
+                    }
+                }, function errorCallback(response) {
+                    ShowResult(response.data.Message, 'failure');
+                });
+
+            }
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
+    }
+
+    $scope.valuePassInRunningDelModal = function (data) {
+        $scope.runobj = data.data;
+        $scope.message_confirmation = 'Are you sure want to delete [ ' + $scope.runobj.UserName + ' ]';
+        angular.element(document.querySelector('#confirmRunDelPopUp')).modal('show');
+    };
+    $scope.DeleteRunningWC = function () {
+        if (!baseService.isUndefinedOrNull($scope.runobj.Id)) {
+            $http({
+                method: 'POST',
+                url: 'OrderManagements/ProductionOrder/DeleteRunningWC?id=' + $scope.runobj.Id
+            }).then(function successCallback(response) {
+                if (response.data.Error === true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult(response.data.Message, 'success');
+                    $scope.GetSavedRunningWorkCenter();
+                }
+            }, function () {
+                ShowResult(commonMessage.NetworkError, 'failure');
+            }).finally(function () {
+            });
+        }
+
+    };
+
+    $scope.appointments = [];
+    $scope.setDate = new Date();
+    $scope.group = {
+        resources: ["WorkCenters"]
+    };
+    $scope.groupdata = [];
+    $scope.resourcedata2 = {
+        //dataSource: $scope.groupdata,
+        dataSource: [
+            { text: "Workcenter", id: 3, groupId: 1, color: "#ffaa00" }
+        ],
+        text: "text", id: "id", groupId: "groupId", color: "color"
+    };
+
+    $scope.workweek = ["Saturday", "Friday", "Monday", "Tuesday", "Wednesday", "Thursday"];
+    $scope.FreezeDate = null;
+    $scope.tempo = "";
+    $scope.plancolorchange = function (args) {
+
+
+
+        if ($scope.tempo != args.requestType) {
+            $scope.tempo = args.requestType;
+        }
+        try {
+            if (args.requestType == "resourcegroupheader") {
+                args.element[0].innerText = "Work Centers";
+                args.element.css("vertical-align", "middle");
+                args.element.css("text-align", "center");
+            }
+
+            if (args.requestType == "headercells") {
+                try {
+                    try {
+                        if (args.element[0].innerText.length > 4) {
+                            args.element[0].innerText = "0" + args.element[0].innerText.substring(4);
+                            args.element.css("color", "#0000ff");
+                            args.element.css("vertical-align", "middle");
+                            args.element.css("text-align", "center");
+                        }
+
+                    } catch (e) { }
+
+                    var Ayear = args.model.currentDate().getFullYear();
+                    var AMonth = args.model.currentDate().getMonth() + 1;
+                    var ADay = parseInt(args.element[0].innerText);
+
+                    var FDate = new Date($scope.FreezeDate);
+                    var Fyear = FDate.getFullYear();
+                    var FMonth = FDate.getMonth();
+                    var FDay = FDate.getDate();
+
+                    if (Ayear == Fyear & AMonth == FMonth & ADay == FDay) {
+                        args.element.css("background", "#FF5733");
+                    }
+                } catch (e) {
+
+                }
+
+            }
+
+            if (args.requestType == "appointment") {
+
+                args.element.css("background", args.appointment.Color);
+                args.element.css("border-color", args.appointment.Color);
+                args.element.css("color", args.appointment.Color);
+                args.element.css("font-size", "1px");
+                args.element.css("height", "19px");
+
+                try {
+                    for (var i = 0; i < args.element.length; i++) {
+                        args.element[i].innerText = "";
+                    }
+                } catch (e) {
+
+                }
+
+                if (args.appointment.isBuildUp == true) {
+                    args.element.css("border-radius", "100%");
+                }
+
+                if (args.appointment.FilterData == 0) {
+                    args.element.css("opacity", "0.1");
+                }
+
+                if (args.appointment.isStyleChange == true) {
+                    args.element.css("border-color", "yellow");
+                    args.element.css("border-style", "groove");
+                    args.element.css("border-width", "4px");
+                }
+
+                if (args.appointment.planningStatus == "FREEZE") {
+                    args.element.css("border-bottom", "4px  groove blue");
+                }
+                else if (args.appointment.planningStatus == "RUNNING") {
+                    args.element.css("border-bottom", "4px  groove green");
+                }
+                if (args.appointment.FailedToCommitmentDate == true) {
+                    args.element.css("border-top", "4px  groove red");
+                }
+            }
+        } catch (e) {
+
+        }
+
+    }
+
+
+    $scope.Simulate = function () {
+        try {
+            //var DropDownEntityListObj = $("#entityList").data("ejDropDownList");
+            //$scope.EntityId = DropDownEntityListObj.getSelectedValue();
+
+            //if (angular.isUndefinedOrNull($scope.EntityId)) {
+            //    for (var i = 0; i < DropDownEntityListObj.popupListItems.length; i++) {
+            //        if (angular.isUndefinedOrNull($scope.EntityId)) {
+            //            EntityId = + DropDownEntityListObj.popupListItems[i].Id;
+            //        } else {
+            //            EntityId += ',' + DropDownEntityListObj.popupListItems[i].Id;
+            //        }
+            //    }
+            //}
+            if (baseService.arrayLength($scope.sku1sku2List) == 0) {
+                throw "First save sub production order data.";
+            }
+            $scope.ProductionStatus = $("#ProductionStatus option:selected").text();
+            if ($scope.ProductionStatus != "Running") {
+                throw "Production Status should Running to Simulate.";
+            }
+            $http({
+                method: 'GET',
+                url: "OrderManagements/productionOrderSchedulingParametersType1/ProductionType2PlanSimulation?entityid=" + $scope.model.EntityId + "&processid=" + $scope.model.PlanningTypeProcessId
+            }).then(function successCallback(response) {
+                if (response.data.Error == true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult("Simulated successfully", 'success');
+
+
+                    var args = { "requestType": "filtering" };
+                    $scope.filterComplete(args);
+
+                }
+            });
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
+    }
+
+    $scope.SimulateAll = function () {
+        try {
+
+            $http({
+                method: 'GET',
+                url: "OrderManagements/productionOrderSchedulingParametersType1/SubProductionPlanSimulation"
+            }).then(function successCallback(response) {
+                if (response.data.Error == true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult("Simulated successfully", 'success');
+
+
+                    var args = { "requestType": "filtering" };
+                    $scope.filterComplete(args);
+
+                }
+            });
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
+    }
+
+    $scope.ModelFilter = null;
+    $scope.filtergridonload = function () {
+        try {
+            $("#GridPlanFilterT2").children('.e-pager.e-js.e-pager').hide();
+            $("#GridPlanFilterT2").children('.e-gridcontent.e-droppable.e-js').hide();
+            $("#GridPlanFilterT2").children('.e-gridcontent').hide();
+        } catch (e) {
+
+        }
+
+    }
+
+    $scope.getModelFilter = function () {
+        $http({
+            method: 'POST',
+            url: "OrderManagements/productionOrderSchedulingParametersType1/LoadType2NewFilterSQL"
+        }).then(function successCallback(response) {
+
+            if (response.data.length > 0) {
+                try {
+                    $scope.ModelFilter = response.data;
+
+                } catch (e) {
+
+                }
+
+            }
+            $scope.filtergridonload();
+        });
+
+    };
+    $scope.filterComplete = function (args) {
+        if (args.requestType == "filtering") {
+            var gridObj = $("#GridPlanFilterT2").data("ejGrid");
+            var filteredRecords = gridObj.getFilteredRecords();
+            if (angular.isUndefinedOrNull(filteredRecords) == false) {
+                if (filteredRecords.length > 0) {
+                    var parameters = [];
+                    parameters.push({ "Key": "ProductOrderId", "Value": getString(filteredRecords, "ProductOrderId") });
+                    parameters.push({ "Key": "WorkCenterId", "Value": getString(filteredRecords, "WorkCenterId") });
+                    //parameters.push({ "Key": "EntityId", "Value": getString(filteredRecords, "EntityId") });
+                    parameters.push({ "Key": "ProductMasterId", "Value": getString(filteredRecords, "ProductMasterId") });
+                    parameters.push({ "Key": "ProductCategoryId", "Value": getString(filteredRecords, "ProductCategoryId") });
+                    parameters.push({ "Key": "MaterialMasterId", "Value": getString(filteredRecords, "MaterialMasterId") });
+                    parameters.push({ "Key": "ArticleId", "Value": getString(filteredRecords, "ArticleId") });
+                    parameters.push({ "Key": "BuyerId", "Value": getString(filteredRecords, "BuyerId") });
+                    parameters.push({ "Key": "CustomerId", "Value": getString(filteredRecords, "CustomerId") });
+                    parameters.push({ "Key": "AccountInchargeId", "Value": getString(filteredRecords, "AccountInchargeId") });
+                    parameters.push({ "Key": "AccountHolderId", "Value": getString(filteredRecords, "AccountHolderId") });
+                    parameters.push({ "Key": "ProductionStatusId", "Value": getString(filteredRecords, "ProductionStatusId") });
+
+                    parameters.push({ "Key": "MasterOrderNo", "Value": getString(filteredRecords, "MasterOrderNo") });
+                    parameters.push({ "Key": "BuyerOrderNo", "Value": getString(filteredRecords, "BuyerOrderNo") });
+                    parameters.push({ "Key": "BuyerItemNo", "Value": getString(filteredRecords, "BuyerItemNo") });
+
+
+                    $scope.SimulateVisual(parameters);
+                }
+                else {
+                    $scope.SimulateVisual(null);
+                }
+            }
+        }
+    }
+
+    var getString = function (data, column) {
+        var string = "''";
+        var collection = [];
+        for (var i = 0; i < data.length; i++) {
+            if (collection.includes(data[i][column]) == false) {
+                string += ",'" + data[i][column] + "'";
+                collection.push(data[i][column]);
+            }
+        }
+
+        return string;
+    }
+
+    $scope.OpenSimulatedData = function () {
+        try {
+
+
+            var args = { "requestType": "filtering" };
+            $scope.filterComplete(args);
+
+        } catch (e) {
+
+        }
+    }
+
+    $scope.renderDates = {
+        start: new Date(),
+        end: new Date().setDate(new Date().getDate() + 30)
+    }
+    $scope.viewtype = ["CustomView"];
+    $scope.currentDate = { day: new Date().getDate(), month: new Date().getMonth(), year: new Date().getFullYear() };
+
+
+    $scope.SimulateVisual = function (ExtraParams) {
+        var _data = {};
+        var _path = "OrderManagements/productionOrderSchedulingParametersType1/GetNewScheduleData?entityid=" + $scope.model.EntityId + "&processid=" + $scope.model.PlanningTypeProcessId + "&year=" + $scope.currentDate.year + "&month=" + $scope.currentDate.month + "&day=" + $scope.currentDate.day;
+
+        if (angular.isUndefinedOrNull(ExtraParams) == false) {
+            _path = "OrderManagements/productionOrderSchedulingParametersType1/GetNewScheduleDataFiltered?entityid=" + $scope.model.EntityId + "&processid=" + $scope.model.PlanningTypeProcessId + "&year=" + $scope.currentDate.year + "&month=" + $scope.currentDate.month + "&day=" + $scope.currentDate.day;
+
+            var _data = {
+                "parameters": ExtraParams
+            }
+        }
+        try {
+            $http({
+                method: 'POST',
+                url: _path,
+                data: _data
+            }).then(function successCallback(res) {
+
+                if (res.data.DATA.length > 0) {
+                    $scope.resourcedata2 = {
+                        dataSource: res.data.GROUPDATA,
+                        text: "text", id: "id", groupId: "groupId", color: "color"
+                    };
+                    //for (var i = 0; i < res.data.DATA.length; i++) {
+                    //    res.data.DATA[i].AllDay = true;
+                    //    res.data.DATA[i].Recurrence = false;
+                    //}
+                    $scope.workweek = res.data.WORKDAYDATA;
+                    $scope.appointments = angular.copy(res.data.DATA);
+
+                    try {
+                        var gridObj = $("#GridPlanFilterT2").data("ejGrid");
+                        //gridObj.clearFiltering();
+                        $scope.getModelFilter();
+                    } catch (e) {
+
+                    }
+
+
+                    $scope.FreezeDate = res.data.FREEZEDATE;
+
+                    var schObj = $("#ResourceGroupScheduleT2").data("ejSchedule");
+
+                    schObj.refresh(); // To refresh the Schedule control within the client side event
+                    schObj.refreshAppointments();
+
+                }
+            });
+        } catch (e) {
+
+        }
+        //var schObj = $("#ResourceGroupSchedule").data("ejSchedule");
+        //var appointments = schObj.getAppointments();
+
+
+    }
+
+
+    $scope.WorkAllCenterPlanList = [];
+    $scope.WorkCenterPlanList = [];
+    $scope.SelectedWorlcenterForSummary = {};
+    $scope.GetAllWorkcenterWisePlanningSummary = function () {
+        try {
+
+            $http({
+                method: 'POST',
+                url: "OrderManagements/productionOrderSchedulingParametersType1/GetAllWorkcenterWisePlanningType2Summary?EntityId=" + $scope.model.EntityId
+
+            }).then(function successCallback(response) {
+                $scope.WorkAllCenterPlanList = response.data;
+            }), function errorCallBack(response) {
+                ShowResult(response.data.Message, 'failure');
+            };
+        } catch (e) {
+
+            ShowResult(response.data.Message, 'failure');
+        }
+
+    }
+
+    // The functions for the priority Update
+    $scope.fileData = [];
+    $scope.GetSample = function () {
+        var reportFormat = "Excel";
+
+
+        try {
+            window.open('OrderManagements/productionOrderSchedulingParametersType1/GetType2SampleReports?reportFormat=' + reportFormat + '&Entity=' + $scope.EntityId, '_blank');
+
+        } catch (e) {
+
+        }
+    }
+
+    $("#uploadFile").change(function () {
+        $scope.fileData = this.files[0];
+    });
+    $scope.ExcelUploadData = [];
+    //IMporting The Data From the Excel File
+
+    $scope.ModelNew = {
+        FileName: null
+    }
+
+
+    $scope.ImportData = function () {
+        try {
+            $scope.ExcelUploadData = [];
+            $scope.msg = "";
+            $scope.$broadcast('show-errors-check-validity');
+            if ($scope.fileData.length == 0) {
+
+                throw ("Please Select A File!!");
+            }
+
+
+            var fileData = new FormData();
+            if (!baseService.isUndefinedOrNull($scope.fileData)) {
+                $scope.ModelNew.FileName = $scope.fileData.name;
+            }
+
+            $http({
+                method: 'POST',
+                url: 'OrderManagements/productionOrderSchedulingParametersType1/ImportType2Data',
+                headers: { 'Content-Type': undefined },
+                transformRequest: function (data) {
+                    fileData.append("modelNew", angular.toJson(data.modelNew));
+                    if (baseService.isUndefinedOrNull($scope.fileData) === false) {
+                        fileData.append('file', data.file);
+
+                    }
+                    return fileData;
+                },
+                data: { 'modelNew': $scope.ModelNew, 'file': $scope.fileData }
+            }).then(function successCallback(response) {
+                if (response.data.Error === true) {
+                    ShowResult(response.data.Message, "failure");
+
+                }
+
+                else {
+                    try {
+                        $scope.ExcelUploadData = response.data;
+                    }
+
+                    catch (e) {
+
+                        ShowResult(e, "failure");
+                    }
+
+                }
+            }, function errorCallback(response) {
+
+            });
+            return true;
+
+
+        } catch (e) {
+
+            ShowResult(e, "failure");
+        }
+    };
+
+    //Save the File Data
+    $scope.saveFileList = function () {
+
+        $http({
+            method: 'POST',
+            url: 'OrderManagements/productionOrderSchedulingParametersType1/SaveType2FileList',
+            data: { 'data': $scope.ExcelUploadData }
+        }).then(function successCallback(response) {
+            if (response.data.Error === true) {
+                ShowResult(response.data.Message, "failure");
+            }
+            else {
+                try {
+                    ShowResult(response.data.Message, 'success')
+                }
+                catch (e) {
+
+                    ShowResult(e, "failure");
+                }
+            }
+        });
+    }
+
+    $scope.OpenSchedule = function (args) {
+
+        $scope.GetProductionPlanningData(args.appointment.Id, '');
+        //args.cancel = true;
+
+    }
+
+
+
+    $scope.navigation = function (args) {
+        $scope.currentDate.year = args.currentDate.getFullYear();
+        $scope.currentDate.month = args.currentDate.getMonth();
+        $scope.currentDate.day = args.currentDate.getDate();
+
+        var args = { "requestType": "filtering" };
+        $scope.filterComplete(args);
+
+    }
+
+    $scope.VWPRODDATA = [];
+    $scope.VWCDATA = [];
+    $scope.VROWDATA = {};
+    $scope.VPRDATA = {};
+    $scope.VSTYLEDATA = [];
+    $scope.SAMEDAYDATA = [];
+    $scope.GetProductionPlanningData = function (id, PRID) {
+        try {
+            $http({
+                method: 'POST',
+                url: "OrderManagements/productionOrderSchedulingParametersType1/GetType2ProductionPlanningData?planrowid=" + id + "&ProductionOrderId=" + PRID + "&processid=" + $scope.PlanningTypeProcessId
+            }).then(function successCallback(res) {
+
+                $scope.VWCDATA = res.data.WCDATA;
+                $scope.VWPRODDATA = res.data.WPRODDATA;
+                $scope.VROWDATA = res.data.ROWDATA[0];
+                $scope.VPRDATA = res.data.PRDATA[0];
+                $scope.VSTYLEDATA = res.data.WSTYLEDATA;
+                $scope.SAMEDAYDATA = res.data.SAMEDAYDATA;
+
+
+                if (id) {
+                    $("#dialogProductionPlanView").ejDialog("setTitle", "Plan Summary for Date: [" + $scope.VROWDATA.ProductionDate + "], Prod. Order [" + $scope.VPRDATA.ProductionOrderID + "]");
+                }
+                else {
+                    $("#dialogProductionPlanView").ejDialog("setTitle", "Plan Summary for Prod. Order [" + PRID + "]");
+
+                }
+                var eDialog = $("#dialogProductionPlanView").data("ejDialog");
+                eDialog.open();
+
+                getAllDisplayParameters();
+            });
+        } catch (e) {
+
+        }
+        //var schObj = $("#ResourceGroupSchedule").data("ejSchedule");
+        //var appointments = schObj.getAppointments();
+
+
+    }
+
+    $scope.PRODUCTPARAMS = {};
+    $scope.PRODUCTIONPARAMS = {};
+    $scope.WORKCENTERPARAMS = {};
+    $scope.WORKCENTERProductList = [];
+    $scope.PRODUCTPARAMSWorkCenterList = [];//entityid HARD CODED, PLEASE REVIEW "4"
+    $scope.PRODUCTIONPARAMSWorkCenterList = [];
+    function getAllDisplayParameters() {
+
+        try {
+            $http({
+                method: 'GET',
+                url: $scope.path + "OrderManagements/productionOrderSchedulingParametersType1/getType2ProductMasterParametersDisplay?productionOrderID=" + $scope.VROWDATA.ProductionOrderId + "&entityid=" + $scope.VROWDATA.entityid
+            }).then(function successCallback(res) {
+                $scope.PRODUCTPARAMS = res.data.PRODUCTPARAMS[0];
+                $scope.PRODUCTIONPARAMS = res.data.PRODUCTIONPARAMS[0];
+                $scope.PRODUCTPARAMSWorkCenterList = res.data.PRODUCTPARAMSWorkCenterList;
+                $scope.PRODUCTIONPARAMSWorkCenterList = res.data.PRODUCTIONPARAMSWorkCenterList;
+
+
+                $scope.PRODUCTIONPARAMS.LSD = $filter('dateFiltering')($scope.PRODUCTIONPARAMS.LSD, 'dd-MM-yyyy');
+                $scope.PRODUCTIONPARAMS.CommitmentDate = $filter('dateFiltering')($scope.PRODUCTIONPARAMS.CommitmentDate, 'dd-MM-yyyy');
+
+
+            });
+        } catch (e) {
+
+        }
+    }
+
+    $scope.GetProductPlanningData = function () {
+        try {
+
+            $("#dialogProductMasterParameters").ejDialog("setTitle", "Configurations for Product [" + $scope.PRODUCTPARAMS.ProductName + "]");
+            var eDialog = $("#dialogProductMasterParameters").data("ejDialog");
+            eDialog.open();
+        } catch (e) {
+
+        }
+    }
+
+    $scope.oncloseprparams = function (args) {
+        try {
+            $scope.Clear();
+            $("#workCenterPopUp").ejDialog({
+                title: "Work Center",
+                enableModal: true,
+                showOnInit: false,
+                target: "#entrycontainer"
+            });
+        } catch (e) {
+
+        }
+
+    }
+    $scope.GetProductionPlanningParametersData = function (dialogName, targetName) {
+        try {
+            //$scope.productionOrderModel.Id = $scope.VROWDATA.ProductionOrderId;
+            //$scope.getProductionOrderParameters();
+            try {
+                $("#workCenterPopUp").ejDialog({
+                    title: "Work Center",
+                    enableModal: true,
+                    showOnInit: false,
+                    target: "#" + targetName
+                });
+            } catch (e) {
+
+            }
+
+
+            $scope.Get1($scope.VROWDATA.ProductionOrderId);
+
+            $("#" + dialogName).ejDialog("setTitle", "Configurations for Production Order [" + $scope.VROWDATA.ProductionOrderId + "]");
+            var eDialog = $("#" + dialogName).data("ejDialog");
+            eDialog.open();
+        } catch (e) {
+
+        }
+
+    }
+    $scope.GetWorkCenterParametersData = function (Id) {
+        try {
+            $http({
+                method: 'GET',
+                url: $scope.path + "getWorkcenterParametersDisplay?WorkCenterMasterId=" + Id
+            }).then(function successCallback(res) {
+
+                $scope.WORKCENTERPARAMS = res.data.WORKCENTERPARAMS[0];
+                $scope.WORKCENTERProductList = res.data.WORKCENTERProductList;
+
+                $("#dialogWorkCenterParameters").ejDialog("setTitle", "Configurations for Work Center [" + $scope.WORKCENTERPARAMS.WorkCenter + "]");
+                var eDialog = $("#dialogWorkCenterParameters").data("ejDialog");
+                eDialog.open();
+            });
+
+
+
+
+        } catch (e) {
+
+        }
+
+    }
+
+    $scope.onworkcenterproductrow = function (e) {
+        if ($scope.PRODUCTPARAMS.Id == e.data.Id)
+            e.row.css("background-color", '#00ff00');
+    }
+
+    $scope.workcenterclick = function (args) {
+        $scope.GetWorkCenterParametersData(args.data.WorkCenterMasterId);
+    }
+    $scope.workcenterclickbyid = function (args) {
+        $scope.GetWorkCenterParametersData(args.data.Id);
+
+
+    }
+
+    $scope.graphmaxheight = 10;
+    $scope.graphmaxwidth = '200px';
+    $scope.dataSourceLineGraph = [];
+    $scope.showlinegraph = function (args) {
+
+        try {
+            $scope.graphmaxwidth = '200px';
+            $http({
+                method: 'GET',
+                url: $scope.path + "GetProductionPlanGraph?orderid=" + args.data.ProductionOrderID + "&workcentrid=" + args.data.WorkCenterMasterId
+            }).then(function successCallback(res) {
+                $scope.graphmaxheight = 10;
+                for (var i = 0; i < res.data.length; i++) {
+                    if (res.data[i].Quantity > $scope.graphmaxheight)
+                        $scope.graphmaxheight = res.data[i].Quantity;
+                }
+
+                $scope.graphmaxwidth = ((res.data.length * 30) + 200) + 'px';
+                $scope.graphmaxheight = $scope.graphmaxheight + ($scope.graphmaxheight * .10);
+
+                $scope.dataSourceLineGraph = res.data;
+
+                $("#graph").ejDialog("setTitle", "Production Plan for Workcenter [" + args.data.WorkCenter + "], Production Order#" + args.data.ProductionOrderID);
+                var eDialog = $("#graph").data("ejDialog");
+                eDialog.open();
+            });
+
+
+
+        } catch (e) {
+
+        }
+    }
+    $scope.showlinegraphPRWise = function () {
+
+        try {
+            $scope.graphmaxwidth = '200px';
+            $http({
+                method: 'GET',
+                url: $scope.path + "GetProductionPlanGraphPRWise?orderid=" + $scope.VPRDATA.ProductionOrderID
+            }).then(function successCallback(res) {
+                $scope.graphmaxheight = 10;
+                for (var i = 0; i < res.data.length; i++) {
+                    if (res.data[i].Quantity > $scope.graphmaxheight)
+                        $scope.graphmaxheight = res.data[i].Quantity;
+                }
+
+                $scope.graphmaxwidth = ((res.data.length * 30) + 200) + 'px';
+                $scope.graphmaxheight = $scope.graphmaxheight + ($scope.graphmaxheight * .10);
+
+                $scope.dataSourceLineGraph = res.data;
+
+                $("#graph").ejDialog("setTitle", "Production Order#" + $scope.VPRDATA.ProductionOrderID);
+                var eDialog = $("#graph").data("ejDialog");
+                eDialog.open();
+            });
+
+
+
+        } catch (e) {
+
+        }
+    }
+    $scope.StyleGraph = [];
+    $scope.GetStyleGraphData = function (styleno) {
+        try {
+            $scope.graphmaxwidth = '200px';
+            $http({
+                method: 'POST',
+                url: $scope.path + "GetStyleData",
+                data: { styleName: styleno, entityId: $scope.EntityId }
+            }).then(function successCallback(res) {
+                $scope.graphmaxheight = 10;
+                for (var i = 0; i < res.data.STYLEGRAPH.length; i++) {
+                    if (res.data.STYLEGRAPH[i].PlanQty > $scope.graphmaxheight)
+                        $scope.graphmaxheight = res.data.STYLEGRAPH[i].PlanQty;
+
+                    if (res.data.STYLEGRAPH[i].ProductionQty > $scope.graphmaxheight)
+                        $scope.graphmaxheight = res.data.STYLEGRAPH[i].ProductionQty;
+                }
+                $scope.graphmaxwidth = ((res.data.STYLEGRAPH.length * 30) + 200) + "px";;
+                $scope.graphmaxheight = $scope.graphmaxheight + ($scope.graphmaxheight * .10);
+
+                $scope.StyleGraph = res.data.STYLEGRAPH;
+                $("#Stylegraph").ejDialog("setTitle", "Production Plan for Style [" + styleno + "]");
+                var eDialog = $("#Stylegraph").data("ejDialog");
+                //$("#dialog").ejDialog({ maxWidth: ((res.data.STYLEGRAPH.length * 30) + 200) }).open;
+                eDialog.open();
+
+            });
+
+
+
+        } catch (e) {
+
+        }
+    }
+    $scope.dataSourceProductionLineGraph = [];
+    $scope.showProductionlinegraph = function (args) {
+
+        try {
+            $scope.graphmaxwidth = '200px';
+            $http({
+                method: 'GET',
+                url: $scope.path + "GetProductionGraph?orderid=" + args.data.ProductionOrderID + "&workcentrid=" + args.data.WorkCenterMasterId
+            }).then(function successCallback(res) {
+                $scope.graphmaxheight = 10;
+                for (var i = 0; i < res.data.length; i++) {
+                    if (res.data[i].Quantity > $scope.graphmaxheight)
+                        $scope.graphmaxheight = res.data[i].Quantity;
+
+                    if (res.data[i].TargetQty > $scope.graphmaxheight)
+                        $scope.graphmaxheight = res.data[i].TargetQty;
+
+                }
+                $scope.graphmaxwidth = ((res.data.length * 30) + 200) + "px";
+                $scope.graphmaxheight = $scope.graphmaxheight + ($scope.graphmaxheight * .10);
+
+                $scope.dataSourceProductionLineGraph = res.data;
+                $("#graphProduction").ejDialog("setTitle", "Production Info for Workcenter [" + args.data.WorkCenter + "], Production Order#" + args.data.ProductionOrderID);
+                var eDialog = $("#graphProduction").data("ejDialog");
+                eDialog.open();
+
+
+            });
+
+
+        } catch (e) {
+
+        }
+    }
+    $scope.showProductionlinegraphPRWise = function () {
+
+        try {
+            $scope.graphmaxwidth = '200px';
+            $http({
+                method: 'GET',
+                url: $scope.path + "GetProductionGraphPRWise?orderid=" + $scope.VPRDATA.ProductionOrderID
+            }).then(function successCallback(res) {
+                $scope.graphmaxheight = 10;
+                for (var i = 0; i < res.data.length; i++) {
+                    if (res.data[i].Quantity > $scope.graphmaxheight)
+                        $scope.graphmaxheight = res.data[i].Quantity;
+
+                    if (res.data[i].TargetQty > $scope.graphmaxheight)
+                        $scope.graphmaxheight = res.data[i].TargetQty;
+
+                }
+                $scope.graphmaxwidth = ((res.data.length * 30) + 200) + "px";
+                $scope.graphmaxheight = $scope.graphmaxheight + ($scope.graphmaxheight * .10);
+
+                $scope.dataSourceProductionLineGraph = res.data;
+                $("#graphProduction").ejDialog("setTitle", "Production Info Production Order#" + $scope.VPRDATA.ProductionOrderID);
+                var eDialog = $("#graphProduction").data("ejDialog");
+                eDialog.open();
+
+
+            });
+
+
+        } catch (e) {
+
+        }
+    }
+
+    ////////////////////////FREEZE//////////////////////////////////
+
+
+    $scope.NewFreezeDate = null;
+    $scope.FreezeConfig = {};
+    $scope.getFreezeConfig = function () {
+        $("#dialogFreezeDate").data("ejDialog").open();
+
+        $http({
+            method: 'GET',
+            url: $scope.path + "FreezeConfig?entityid=" + $scope.EntityId
+
+        }).then(function successCallback(response) {
+            $scope.FreezeConfig = response.data[0];
+        })
+    }
+    $scope.SaveFreezeConfig = function () {
+        $http({
+            method: 'GET',
+            url: $scope.path + "SaveFreezeConfig?entityid=" + $scope.EntityId + "&date=" + $scope.NewFreezeDate
+
+        }).then(function successCallback(response) {
+            if (response.data.Error == true)
+                ShowResult(response.data.Message, 'failure');
+            else {
+                $("#dialogFreezeDate").data("ejDialog").close();
+                $scope.OpenSimulatedData();
+                ShowResult(response.data.Message, 'success');
+            }
+
+        })
+    }
+
+    ////////////////////////SNAPSHOT//////////////////////////////////
+    $scope.snapshotmaster = { ID: null, EntityID: null, ProcessID: null, SnapshotName: null, SnapshotDesc: null };
+    $scope.snapshotmasterNew = Object.assign({}, $scope.snapshotmaster);
+    $scope.takeSnapshot = function () {
+        try {
+
+            $scope.snapshotmasterNew.EntityID = $scope.EntityId;
+            $scope.snapshotmasterNew.ProcessID = $scope.PlanningTypeProcessId;
+
+
+
+            if (angular.isUndefinedOrNull($scope.snapshotmasterNew.SnapshotName) == true)
+                throw 'Please enter snapshot name';
+            if (angular.isUndefinedOrNull($scope.snapshotmasterNew.SnapshotDesc) == true)
+                throw 'Please enter snapshot description';
+
+            $http({
+                method: 'POST',
+                data: { t1: $scope.snapshotmasterNew },
+                url: $scope.path + "SaveSnapshot"
+
+            }).then(function successCallback(response) {
+                $scope.snapshotmasterNew = Object.assign({}, $scope.snapshotmaster);
+                ShowResult(response.data.Message, 'success');
+
+                var eDialog = $("#dialogSnapshot").data("ejDialog");
+                eDialog.close();
+
+
+                $scope.getSnapshotList();
+
+            }), function errorCallBack(response) {
+                ShowResult(response.data.Message, 'failure', 'dialogSnapshot1');
+            };
+        } catch (e) {
+
+            ShowResult(e, 'failure', 'dialogSnapshot1');
+        }
+    }
+    $scope.showSnapshotPanel = function () {
+        $scope.snapshotmasterNew = Object.assign({}, $scope.snapshotmaster);
+        var eDialog = $("#dialogSnapshot").data("ejDialog");
+        eDialog.open();
+    }
+
+    $scope.snapshotList = [];
+    $scope.getSnapshotList = function () {
+        $http({
+            method: 'POST',
+            url: $scope.path + "LoadSnapshotList?entityid=" + $scope.EntityId + "&processid=" + $scope.PlanningTypeProcessId
+
+        }).then(function successCallback(response) {
+            $scope.snapshotList = response.data.DATA;
+
+            var eDialog = $("#dialogSnapshotSelect").data("ejDialog");
+            eDialog.open();
+
+        })
+    }
+
+
+    $scope.SnapshotRestoreArgs = null;
+    $scope.PromtRestoreSnapshot = function (args) {
+        $scope.SnapshotRestoreArgs = args;
+
+        var eDialog = $("#dialogSnapshotRestoreConfirm").data("ejDialog");
+        eDialog.open();
+    }
+    $scope.RestoreSnapshot = function () {
+        $http({
+            method: 'POST',
+            url: $scope.path + "RestoreSnapshot?MasterId=" + $scope.SnapshotRestoreArgs.data.ID
+
+        }).then(function successCallback(response) {
+            var eDialog = $("#dialogSnapshotRestoreConfirm").data("ejDialog");
+            eDialog.close();
+            ShowResult(response.data.Message, 'success');
+
+            $scope.OpenSimulatedData();
+
+        }), function errorCallBack(response) {
+            ShowResult(response.data.Message, 'failure', 'dialogSnapshotRestoreConfirm');
+        };
+    }
+
+    $scope.appointmentsSnapshot = [];
+    $scope.loadSnapshot = function (args) {
+        try {
+            $http({
+                method: 'POST',
+                url: $scope.path + "LoadSnapshot?id=" + args.data.ID + "&entityid=" + $scope.EntityId + "&processid=" + $scope.PlanningTypeProcessId
+            }).then(function successCallback(res) {
+
+                if (res.data.DATA.length > 0) {
+                    var eDialog = $("#dialogSnapshotSelect").data("ejDialog");
+                    eDialog.close();
+
+                    //$scope.OpenSimulatedData();
+
+                    $scope.resourcedata2 = {
+                        dataSource: res.data.GROUPDATA,
+                        text: "text", id: "id", groupId: "groupId", color: "color"
+                    };
+                    for (var i = 0; i < res.data.DATA.length; i++) {
+                        res.data.DATA[i].AllDay = true;
+                        res.data.DATA[i].Recurrence = false;
+                    }
+                    $scope.workweek = res.data.WORKDAYDATA;
+                    $scope.appointmentsSnapshot = angular.copy(res.data.DATA);
+
+                    var schObj = $("#ResourceGroupScheduleSnapshot").data("ejSchedule");
+                    schObj.refresh(); // To refresh the Schedule control within the client side event
+                    schObj.refreshAppointments();
+
+                }
+            });
+        } catch (e) {
+
+        }
+        //var schObj = $("#ResourceGroupSchedule").data("ejSchedule");
+        //var appointments = schObj.getAppointments();
+
+
+    }
+
+    $scope.GetSnapshotExcel = function (args) {
+
+        try {
+            var file_src = 'OrderManagements/productionOrderReports/OS2Snapshotxls?entityid=' + $scope.EntityId + '&SnapshotId=' + args.data.ID
+            $rootScope.report(file_src);
+
+        } catch (e) {
+
+        }
+    }
+    $scope.DownloadOS2 = function (args) {
+
+        try {
+            var file_src = 'OrderManagements/productionOrderReports/OS2xls?entityid=' + $scope.EntityId;
+            $rootScope.report(file_src);
+
+        } catch (e) {
+
+        }
+    }
+    $scope.OrderMaster = function () {
+
+        try {
+            var file_src = 'OrderManagements/productionOrderReports/OS3xls?entityid=' + $scope.EntityId
+            $rootScope.report(file_src);
+
+        } catch (e) {
+
+        }
+    }
+    $scope.LineBookingStatus = function () {
+
+        try {
+            var file_src = 'OrderManagements/productionOrderReports/LineBookingStatus?entityid=' + $scope.EntityId
+            $rootScope.report(file_src);
+
+        } catch (e) {
+
+        }
+    }
+
+    $scope.LadderPlanStatus = function () {
+        var reportFormat = "Excel";
+        try {
+            var file_src = 'OrderManagements/productionOrderReports/LadderPlanStatus?reportFormat=' + reportFormat + '&entityid=' + $scope.EntityId;
+            $rootScope.report(file_src);
+
+        } catch (e) {
+
+        }
+    }
+    ////////////////////////CONTINUOUS SNAPSHOT//////////////////////////////////
+
+    $scope.snapshotmaster2 = { ID: null, EntityID: null, ProcessID: null, SnapshotName: null, SnapshotDesc: null, SnapshotTakenBy: null };
+    $scope.snapshotmasterNew2 = Object.assign({}, $scope.snapshotmaster2);
+
+    $scope.SaveSnapshot2 = function () {
+        try {
+
+            $scope.snapshotmasterNew2.EntityID = $scope.EntityId;
+            $scope.snapshotmasterNew2.ProcessID = $scope.PlanningTypeProcessId;
+
+
+            if (angular.isUndefinedOrNull($scope.snapshotmasterNew2.SnapshotName) == true)
+                throw 'Please enter snapshot name';
+            if (angular.isUndefinedOrNull($scope.snapshotmasterNew2.SnapshotDesc) == true)
+                throw 'Please enter snapshot description';
+
+
+            $http({
+                method: 'POST',
+                data: { t1: $scope.snapshotmasterNew2 },
+                url: $scope.path + "SaveSnapshot2"
+
+            }).then(function successCallback(response) {
+                ShowResult(response.data.Message, 'success');
+
+
+                var eDialog = $("#dialogSnapshot2").data("ejDialog");
+                eDialog.close();
+
+                $scope.snapshotmasterNew2 = Object.assign({}, $scope.snapshotmaster2);
+
+            }), function errorCallBack(response) {
+                ShowResult(response.data.Message, 'failure');
+            };
+        } catch (e) {
+
+            ShowResult(response.data.Message, 'failure');
+        }
+    }
+
+
+    ////////////////////////CONTINUOUS SNAPSHOT//////////////////////////////////
+
+
+    $scope.showSnapshotPanel2 = function () {
+        $scope.snapshotmasterNew = Object.assign({}, $scope.snapshotmaster);
+        var eDialog = $("#dialogSnapshot2").data("ejDialog");
+        eDialog.open();
+    }
+
+
+
+    ////////////////////////CONTINUOUS SNAPSHOT//////////////////////////////////
+
+    ////////////////////////////////////////////////REPORT//////////////////////////////////////////////////
+    $scope.hrefss = 'about:blank';
+    $scope.getos2 = function () {
+        //location.href = 'OrderManagements/productionOrderSchedulingParametersType1/OS2xls?entityid=sdsd&processid=process';
+        $scope.hrefss = 'about:blank';
+        $scope.hrefss = 'OrderManagements/productionOrderSchedulingParametersType1/OS2xls?entityid=sdsd&processid=process';
+        //
+    }
+
+    $scope.oncreatetab = function () {
+        try {
+            $("#workCenterPopUp").ejDialog({
+                title: "Work Center",
+                enableModal: true,
+                showOnInit: false,
+                target: "#entrycontainer"
+            });
+
+            $scope.actionCompleteSelected();
+        } catch (e) {
+
+        }
+    }
+
+
+    $scope.WorkAllCenterPlanList = [];
+    $scope.WorkCenterPlanList = [];
+    $scope.SelectedWorlcenterForSummary = {};
+    $scope.GetAllWorkcenterWisePlanningSummary = function () {
+        try {
+
+            $http({
+                method: 'POST',
+                url: "OrderManagements/productionOrderSchedulingParametersType1/GetAllWorkcenterWisePlanningType2Summary?EntityId=" + $scope.EntityId
+
+            }).then(function successCallback(response) {
+                $scope.WorkAllCenterPlanList = response.data;
+            }), function errorCallBack(response) {
+                ShowResult(response.data.Message, 'failure');
+            };
+        } catch (e) {
+
+            ShowResult(response.data.Message, 'failure');
+        }
+
+    }
+    $scope.GetSingleWorkcenterWisePlanningSummary = function (data) {
+        try {
+            $scope.SelectedWorlcenterForSummary = data;
+            $("#dialogWorkCenterWisePlanning").ejDialog("setTitle", "Plan Summary for Workcenter: [" + data.WorkCenterCode + '-' + data.WorkCenter + "]");
+
+            $scope.openPopup('dialogWorkCenterWisePlanning');
+            $http({
+                method: 'POST',
+                url: "OrderManagements/productionOrderSchedulingParametersType1/GetSingleWorkcenterWisePlanningType2Summary?WorkCenterId=" + data.Id
+
+            }).then(function successCallback(response) {
+                $scope.WorkCenterPlanList = response.data;
+            }), function errorCallBack(response) {
+                ShowResult(response.data.Message, 'failure');
+            };
+        } catch (e) {
+
+            ShowResult(response.data.Message, 'failure');
+        }
+
+    }
+
+    $scope.EditProductionPlanningData = function (args) {
+
+
+        $scope.VROWDATA.ProductionOrderId = args.data.ProductionOrderID;
+        $scope.GetProductionPlanningParametersData('dialogProductionOrderParameters1', 'entrypop1');
+    }
+    $scope.EditProductionPlanningDataSameDay = function (args) {
+
+
+        $scope.VROWDATA.ProductionOrderId = args.data.ProductionOrderID;
+        $scope.GetProductionPlanningParametersData('dialogProductionOrderParameters', 'entrypop');
+    }
+
+
+    $scope.DeleteSPO = function () {
+        $scope.message_confirmation = 'Are you sure want to delete Sub Production Orders.';
+        angular.element(document.querySelector('#confirmSPODelPopUp')).modal('show');
+    };
+
+    $scope.DeleteSubPO = function () {
+        if (!baseService.isUndefinedOrNull($scope.model.Id)) {
+            $http({
+                method: 'POST',
+                url: 'OrderManagements/ProductionOrder/DeletePlanType2?masterid=' + $scope.model.Id
+            }).then(function successCallback(response) {
+                if (response.data.Error === true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult(response.data.Message, 'success');
+                    $scope.GetSavedSKUData();
+                }
+            }, function () {
+                ShowResult(commonMessage.NetworkError, 'failure');
+            }).finally(function () {
+            });
+        }
+
+    };
+
+
+
+
 
 
 }

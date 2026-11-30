@@ -279,14 +279,16 @@ namespace Aplos.Areas.Accounts.Controllers
         [Authorize, HttpGet]
         public ActionResult GetAllGLBudgetActivityByCompnay(GridParameter parameters, string companyId)
         {
+            AccountsGLService _accountsGLService = new AccountsGLService(_sqlRepository);
             var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
-            return Json(_glGeneralInfoService.GetAllGLBudgetActivityPostingAutomaticOnly(parameters, identity.CompanyGroupId, companyId), JsonRequestBehavior.AllowGet);
+            return Json(_accountsGLService.GetAllGLBudgetActivityPostingAutomaticOnly(parameters, identity.CompanyGroupId, companyId), JsonRequestBehavior.AllowGet);
         }
         [Authorize, HttpGet]
         public ActionResult GetAllGLBudgetActivityPostingAutomaticOnly(GridParameter parameters)
         {
+            AccountsGLService _accountsGLService = new AccountsGLService(_sqlRepository);
             var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
-            return Json(_glGeneralInfoService.GetAllGLBudgetActivityPostingAutomaticOnly(parameters, identity.CompanyGroupId, identity.CompanyId), JsonRequestBehavior.AllowGet);
+            return Json(_accountsGLService.GetAllGLBudgetActivityPostingAutomaticOnly(parameters, identity.CompanyGroupId, identity.CompanyId), JsonRequestBehavior.AllowGet);
         }
 
         [Authorize, HttpGet]
@@ -317,6 +319,7 @@ namespace Aplos.Areas.Accounts.Controllers
         {
             var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
             return Json(_glGeneralInfoService.GetGLBudgetActivityList(parameters, identity.CompanyGroupId, identity.CompanyId), JsonRequestBehavior.AllowGet);
+        
         }
 
         [Authorize, HttpGet]
@@ -472,8 +475,22 @@ namespace Aplos.Areas.Accounts.Controllers
             var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
             if (string.IsNullOrEmpty(companyId))
                 companyId = identity.CompanyId;
-            return Json(_glGeneralInfoService.GetPartyDRGLAccountCode(parameters, identity.CompanyGroupId, companyId, ReconcileAccountEnum.Vendor, AccountTypeEnum.Liability), JsonRequestBehavior.AllowGet);
+            AccountsGLService _accountsGLService = new AccountsGLService(_sqlRepository);
+
+            return Json(_accountsGLService.GetPartyDRGLAccountCode(parameters, identity.CompanyGroupId, companyId, ReconcileAccountEnum.Vendor, AccountTypeEnum.Liability), JsonRequestBehavior.AllowGet);
         }
+
+        [Authorize, HttpGet]
+        public JsonResult GetPartyAccountGroupGL(GridParameter parameters, string companyId,string partyAccountGroupId)
+        {
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+            if (string.IsNullOrEmpty(companyId))
+                companyId = identity.CompanyId;
+            AccountsGLService _accountsGLService = new AccountsGLService(_sqlRepository);
+
+            return Json(_accountsGLService.GetPartyAccGroupGL(parameters, identity.CompanyGroupId, companyId, ReconcileAccountEnum.Vendor, AccountTypeEnum.Liability, partyAccountGroupId), JsonRequestBehavior.AllowGet);
+        }
+
 
         [Authorize, HttpGet]
         public JsonResult GetCustomerDownpaymentGLCOAWise(GridParameter parameters, string coaId)

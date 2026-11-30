@@ -52,6 +52,10 @@ namespace Aplos.Areas.Productions.Controllers
         {
             return View();
         }
+        public ActionResult LotDef()
+        {
+            return View();
+        }
 
         [HttpPost, Authorize]
         public ActionResult GetList(string ToDate, string FromDate, string type, string group, string column, string value, string Loc)
@@ -367,7 +371,7 @@ namespace Aplos.Areas.Productions.Controllers
             string Article = "";
 
             #region Grid Headers
-            sheet.Range[ROW, COL + 3].Text = "Invoice No:" + " " +  data.Rows[0]["InvoiceNo"].ToString();
+            sheet.Range[ROW, COL + 3].Text = "Invoice No:" + " " + data.Rows[0]["InvoiceNo"].ToString();
             sheet.Range[ROW, COL, ROW, COL + 3].Merge();
             sheet.Range[ROW, COL, ROW, COL + 3].VerticalAlignment = ExcelVAlign.VAlignCenter;
             sheet.Range[ROW, COL, ROW, COL + 3].BorderAround(ExcelLineStyle.Thin);
@@ -385,7 +389,8 @@ namespace Aplos.Areas.Productions.Controllers
             /*sheet.Range[ROW, COL + 2].Text = data.Rows[0]["InvoiceDate"].ToString();
             sheet.Range[ROW, COL + 2, ROW, COL + 6].VerticalAlignment = ExcelVAlign.VAlignCenter;
             sheet.Range[ROW, COL + 2, ROW, COL + 6].Merge();
-            sheet.Range[ROW, COL + 2, ROW, COL + 6].BorderAround(ExcelLineStyle.Thin)*/;
+            sheet.Range[ROW, COL + 2, ROW, COL + 6].BorderAround(ExcelLineStyle.Thin)*/
+            ;
             ROW++;
 
             sheet.Range[ROW, COL + 3].Text = "Name of Consignee:" + " " + data.Rows[0]["ConsigneeBilltoName"].ToString();
@@ -400,7 +405,7 @@ namespace Aplos.Areas.Productions.Controllers
             ROW++;
 
             int ArtRow = ROW;
-            
+
             ROW = 10;
             report.SetHeaderText(ref sheet, ROW, COL, "S.No", 5, ExcelHAlign.HAlignCenter);
             int SNo = COL;
@@ -587,7 +592,7 @@ namespace Aplos.Areas.Productions.Controllers
                         //ReplaceInfo[text] = document.Replace(text, dsOrderMaster.Tables[0].Rows[0][columns[text.ToUpper()]].ToString(), false, false);
                         document.Replace(text, dsOrderMaster.Rows[0][columns[text.ToUpper()]].ToString(), false, false);
 
-                        
+
                     }
                     if (text == "{PRINTEDBY}")
                     {
@@ -609,7 +614,7 @@ namespace Aplos.Areas.Productions.Controllers
                 //document.EndnoteNumberFormat = FootEndNoteNumberFormat.LowerCaseRoman;               
                 //paragraph = footnote.TextBody.AddParagraph();
                 //paragraph.AppendText(fn);
-               
+
 
                 foreach (var item in ReplaceInfo.Keys)
                 {
@@ -626,8 +631,8 @@ namespace Aplos.Areas.Productions.Controllers
                 PdfDocument pdfDocument = converter.ConvertToPDF(document);
                 pdfDocument.PageSettings.Width = 1200;
                 pdfDocument.PageSettings.Orientation = PdfPageOrientation.Landscape;
-                
-               
+
+
                 //Releases all resources used by DocToPDFConverter
                 converter.Dispose();
 
@@ -1107,7 +1112,7 @@ namespace Aplos.Areas.Productions.Controllers
                 return Json(new { Error = true, Message = e.Message }, JsonRequestBehavior.AllowGet);
             }
         }
-        
+
 
         [HttpGet, Authorize]
         public ActionResult openPackingLineItemModal(string PackingId)
@@ -1842,5 +1847,135 @@ namespace Aplos.Areas.Productions.Controllers
             reportUtility.PageSetup(ref sheet1, 6, ExcelPageOrientation.Landscape);
             return workbook;
         }
+
+        #region DefineLot
+
+        [HttpGet, Authorize]
+        public ActionResult GetSUBPOData()
+        {
+            try
+            {
+                return Json(det.GetSUBPOData(), JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception e)
+            {
+                return Json(new { Error = true, Message = e.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        [HttpGet, Authorize]
+        public ActionResult GetDefineLot()
+        {
+            try
+            {
+                var jsondata = Json(det.GetDefineLot(), JsonRequestBehavior.AllowGet);
+                jsondata.MaxJsonLength = int.MaxValue;
+                return jsondata;
+            }
+            catch (Exception e)
+            {
+                return Json(new { Error = true, Message = e.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        [HttpGet, Authorize]
+        public ActionResult GetScanFromToDate()
+        {
+            try
+            {
+                return Json(det.GetScanFromToDate(), JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception e)
+            {
+                return Json(new { Error = true, Message = e.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        [HttpGet, Authorize]
+        public ActionResult GetScanData(string MaterialMovementMasterId, string SONo, string SKU1Id, string SKU2Id, string fromDate, string toDate)
+        {
+            try
+            {
+                var jsondata = Json(det.GetScanData(MaterialMovementMasterId, SONo, SKU1Id, SKU2Id, fromDate, toDate), JsonRequestBehavior.AllowGet);
+                jsondata.MaxJsonLength = int.MaxValue;
+                return jsondata;
+            }
+            catch (Exception e)
+            {
+                return Json(new { Error = true, Message = e.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        [HttpPost]
+        public JsonResult CreateLot(Dictionary<string, object> data, List<Dictionary<string, object>> list)
+        {
+            try
+            {
+                det.CreateLot(data, list);
+                return Json(new { Error = false, Data = data, Sequence = GetSequence(), Message = AplosMessage.Success });
+
+            }
+            catch (Exception ex)
+            {
+
+                return Json(new { Error = true, Message = ex.Message });
+
+            }
+        }
+
+        public ActionResult Delete(string id)
+        {
+
+            try
+            {
+
+                if (string.IsNullOrEmpty(id))
+                    throw new Exception("Select entry first");
+
+                ConnectionManager.clsConnection con = new ConnectionManager.clsConnection();
+                con.BeginTransaction();
+                con.executeQuery("delete from dbo.DefineLot where Id='" + id + "'");
+                con.CommitTransaction();
+
+                return Json(new { Error = false, Sequence = GetSequence(), Message = AplosMessage.Deleted }, JsonRequestBehavior.AllowGet);
+
+            }
+            catch (Exception ex)
+            {
+
+                return Json(new { Error = true, Message = ex.Message }, JsonRequestBehavior.AllowGet);
+
+            }
+
+
+        }
+
+
+        [HttpGet, Authorize]
+        public JsonResult GetAutoSequence()
+        {
+            return Json(GetSequence(), JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpGet, Authorize]
+        public JsonResult GetLotNumber()
+        {
+            double seq = GetSequence();
+            string shortYear = DateTime.Now.ToString("yy");
+            string twoDigitMonth = DateTime.Now.ToString("MM");
+            string LotNumber = shortYear.ToString() + "-" + twoDigitMonth.ToString() + "-" + seq.ToString();
+            return Json(LotNumber, JsonRequestBehavior.AllowGet);
+        }
+        private double GetSequence()
+        {
+            DataTable dt = _sqlRepository.GetDataTable("SELECT  isnull(Max(Sequence),0) AS Sequence FROM dbo.DefineLot");
+            if (dt.Rows.Count > 0)
+                return clsStaticInfo.dbl(dt.Rows[0]["Sequence"].ToString()) + 1;
+            return 1;
+        }
+
+        #endregion
+
+
     }
 }

@@ -41,6 +41,13 @@ function ProductionOrderController(cboService, commonMessage, $scope, $rootScope
         }
     }
 
+    $scope.calculatedBulletinModel = { Id: Math.floor(Math.random() * 1000) - 10, TotalSPT: 0, TotalManpower: 0, TotalWorkStation: 0, MCtotalspt: 0, MCtotalMP: 0, NonMCtotalspt: 0, NonMCtotalMP: 0, PitchTime: 0, ProductionEfficiencyPerHour: 0, MaxAllottedTime: 0, ProductionEfficiencyPerDay: 0, OrganizationEfficiency: 0, LineTargetPerHour: 0 };
+
+    $scope.orderTypeList = [
+        { Value: "PlanningType1", Text: "PlanningType1" },
+        { Value: "PlanningType2", Text: "PlanningType2" }
+    ];
+
     $scope.orderLevelList = [
         { Value: "Basic", Text: "Basic" },
         { Value: "Critical", Text: "Critical" },
@@ -135,12 +142,12 @@ function ProductionOrderController(cboService, commonMessage, $scope, $rootScope
         $http({
             method: 'GET',
             data: { 'parameters': null },
-            url: $scope.getListUrl + "?column=" + $scope.PRsearchBy + "&value=" + $scope.PRsearch
+            url: $scope.getListUrl + "?column=" + $scope.PRsearchBy + "&value=" + $scope.PRsearch + "&OrderType=" + $scope.model.OrderType
         }).then(function successCallback(response) {
             $scope.modelList = response.data;
         });
     };
-    $scope.getData();
+   // $scope.getData();
 
     //cboService.getCboProductionEntityByPlant(null, null, $window.plantId, function (result)
     //{
@@ -424,6 +431,7 @@ function ProductionOrderController(cboService, commonMessage, $scope, $rootScope
         , UsedInPB: false
         , PlanningTypeProcessId: null
         , OrderLevel: null
+        , PlanningType1: true
     };
     $scope.model = Object.assign({}, $scope.model);
 
@@ -2817,7 +2825,8 @@ function ProductionOrderController(cboService, commonMessage, $scope, $rootScope
                             if (baseService.arrayLength(response.data) > 0) {
                                 $scope.bulletinList = response.data;
                             }
-                            $scope.openBullPop(name);
+                            //$scope.openBullPop(name);
+                            angular.element(document.querySelector('#BullPoUp')).modal('show');
                         },
                         function errorCallback(response) {
                             ShowResult(response, 'failure');
@@ -2829,7 +2838,8 @@ function ProductionOrderController(cboService, commonMessage, $scope, $rootScope
                             if (baseService.arrayLength(response.data) > 0) {
                                 $scope.bulletinList = response.data;
                             }
-                            $scope.openBullPop(name);
+                           // $scope.openBullPop(name);
+                            angular.element(document.querySelector('#ProdBullPoUp')).modal('show');
                         },
                         function errorCallback(response) {
                             ShowResult(response, 'failure');
@@ -2965,34 +2975,36 @@ function ProductionOrderController(cboService, commonMessage, $scope, $rootScope
     }
 
     $scope.closeBullPop = function () {
-        var eDialog = $("#BullPoUp").data("ejDialog");
-        eDialog.close();
+        //var eDialog = $("#BullPoUp").data("ejDialog");
+        //eDialog.close();
+        angular.element(document.querySelector('#BullPoUp')).modal('hide');
     }
 
     $scope.closeProdBullPop = function () {
-        var eDialog = $("#ProdBullPoUp").data("ejDialog");
-        eDialog.close();
+        //var eDialog = $("#ProdBullPoUp").data("ejDialog");
+        //eDialog.close();
+        angular.element(document.querySelector('#ProdBullPoUp')).modal('hide');
     }
 
     $scope.message_BulletinSave = null;
-    //$scope.GetBulletin = function (obj) {
-    //    $scope.bulletinTemplate = obj.data;
-    //    $scope.bulletinTemplateNew = Object.assign({}, $scope.bulletinTemplate);
-    //    if (!baseService.isUndefinedOrNull($scope.bulletinTemplateNew.Id))
-    //        $scope.message_BulletinSave = 'This Bulletin [ ' + $scope.bulletinTemplateNew.BulletinName + ' ] will be copied and you can change it, Are you sure to save it?';
-    //    angular.element(document.querySelector('#confirmBulletinSavePopUp')).modal('show');
-    //}
-
     $scope.GetBulletin = function (obj) {
         $scope.bulletinTemplate = obj.data;
         $scope.bulletinTemplateNew = Object.assign({}, $scope.bulletinTemplate);
         if (!baseService.isUndefinedOrNull($scope.bulletinTemplateNew.Id))
             $scope.message_BulletinSave = 'This Bulletin [ ' + $scope.bulletinTemplateNew.BulletinName + ' ] will be copied and you can change it, Are you sure to save it?';
+        angular.element(document.querySelector('#confirmBulletinSavePopUp')).modal('show');
+    }
 
-        var eDialog = $("#confirmBulletinSavePopUp").data("ejDialog");
-        eDialog.open();
-        $("#dialogAPI_wrapper").css({ 'position': 'fixed' }).css({ 'top': '200px' });
-    };
+    //$scope.GetBulletin = function (obj) {
+    //    $scope.bulletinTemplate = obj.data;
+    //    $scope.bulletinTemplateNew = Object.assign({}, $scope.bulletinTemplate);
+    //    if (!baseService.isUndefinedOrNull($scope.bulletinTemplateNew.Id))
+    //        $scope.message_BulletinSave = 'This Bulletin [ ' + $scope.bulletinTemplateNew.BulletinName + ' ] will be copied and you can change it, Are you sure to save it?';
+
+    //    var eDialog = $("#confirmBulletinSavePopUp").data("ejDialog");
+    //    eDialog.open();
+    //    $("#dialogAPI_wrapper").css({ 'position': 'fixed' }).css({ 'top': '200px' });
+    //};
     $scope.ConfirmBulletinSavePopUpClose = function () {
         var eDialog = $("#confirmBulletinSavePopUp").data("ejDialog");
         eDialog.close();
@@ -3027,16 +3039,25 @@ function ProductionOrderController(cboService, commonMessage, $scope, $rootScope
         }
     };
 
+    $scope.message_BulletinSave = null;
     $scope.SetProdBulletin = function (obj) {
         $scope.ProductionBulletinTemplateId = obj.data.ProductionBulletinTemplateId;
 
         if (!baseService.isUndefinedOrNull($scope.ProductionBulletinTemplateId))
             $scope.message_BulletinSave = 'This data will be copied and you can change it, Are you sure to save it?';
+        angular.element(document.querySelector('#confirmProdBulletinSavePopUp')).modal('show');
+    }
 
-        var eDialog = $("#confirmProdBulletinSavePopUp").data("ejDialog");
-        eDialog.open();
-        $("#dialogAPI_wrapper").css({ 'position': 'fixed' }).css({ 'top': '200px' });
-    };
+    //$scope.SetProdBulletin = function (obj) {
+    //    $scope.ProductionBulletinTemplateId = obj.data.ProductionBulletinTemplateId;
+
+    //    if (!baseService.isUndefinedOrNull($scope.ProductionBulletinTemplateId))
+    //        $scope.message_BulletinSave = 'This data will be copied and you can change it, Are you sure to save it?';
+
+    //    var eDialog = $("#confirmProdBulletinSavePopUp").data("ejDialog");
+    //    eDialog.open();
+    //    $("#dialogAPI_wrapper").css({ 'position': 'fixed' }).css({ 'top': '200px' });
+    //};
     $scope.ConfirmprodBulletinSavePopUpClose = function () {
         var eDialog = $("#confirmProdBulletinSavePopUp").data("ejDialog");
         eDialog.close();
@@ -3816,7 +3837,7 @@ function ProductionOrderController(cboService, commonMessage, $scope, $rootScope
             $scope.NonMCtotalMP = NonMCtotalMP.toFixed(2);
 
         }
-
+        $scope.CreateUpdateBulCal();
         var gridObj = $("#GridBulOperation").data("ejGrid");
         gridObj.refreshContent(true);
         gridObj.refreshTemplate();
@@ -3868,7 +3889,7 @@ function ProductionOrderController(cboService, commonMessage, $scope, $rootScope
         }
         return false;
     }
-    $scope.calculatedBulletinModel = { Id: Math.floor(Math.random() * 9) - 10, TotalSPT: 0, TotalManpower: 0, TotalWorkStation: 0, MCtotalspt: 0, MCtotalMP: 0, NonMCtotalspt: 0, NonMCtotalMP: 0, PitchTime: 0, ProductionEfficiencyPerHour: 0, MaxAllottedTime: 0, ProductionEfficiencyPerDay: 0, OrganizationEfficiency: 0, LineTargetPerHour: 0 };
+  
 
     $scope.setIsLastOperation = function (data) {
         for (var i = 0; i <= $scope.operationList.length - 1; i++) {
@@ -3920,6 +3941,46 @@ function ProductionOrderController(cboService, commonMessage, $scope, $rootScope
                     ShowResult(response.data.Message, 'success');
                     $scope.getProductionBulletinOperation($scope.BulletinTemplateMasterId);
 
+                }
+            }), function errorCallBack(response) {
+                ShowResult(response.data.Message, 'failure');
+            };
+
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
+    };
+
+    $scope.CreateUpdateBulCal = function () {
+        try {
+           
+            $scope.calculatedBulletinModel.TotalSPT = $scope.TotalSPT;
+            $scope.calculatedBulletinModel.TotalManpower = $scope.TotalManpower;
+            $scope.calculatedBulletinModel.TotalWorkStation = $scope.TotalWorkStation;
+            $scope.calculatedBulletinModel.MCtotalspt = $scope.MCtotalspt;
+            $scope.calculatedBulletinModel.MCtotalMP = $scope.MCtotalMP;
+            $scope.calculatedBulletinModel.NonMCtotalspt = $scope.NonMCtotalspt;
+            $scope.calculatedBulletinModel.NonMCtotalMP = $scope.NonMCtotalMP;
+            $scope.calculatedBulletinModel.PitchTime = $scope.PitchTime;
+            $scope.calculatedBulletinModel.ProductionEfficiencyPerHour = $scope.ProductionEfficiencyPerHour;
+            $scope.calculatedBulletinModel.MaxAllottedTime = $scope.MaxAllottedTime;
+            $scope.calculatedBulletinModel.ProductionEfficiencyPerDay = $scope.ProductionEfficiencyPerDay;
+            $scope.calculatedBulletinModel.OrganizationEfficiency = $scope.OrganizationEfficiency;
+            $scope.calculatedBulletinModel.LineTargetPerHour = $scope.LineTargetPerHour;
+            $scope.calculatedBulletinModel.ProductionBulletinTemplateMasterId = $scope.BulletinTemplateMasterId;
+            
+
+            $http({
+                method: 'POST',
+                url: 'OrderManagements/ProductionOrder/CreateUpdateBulCal',
+                data: { 'calculateddata': $scope.calculatedBulletinModel,'productionBulletinTemplateMasterId': $scope.BulletinTemplateMasterId },
+                dataType: 'JSON'
+            }).then(function successCallback(response) {
+                if (response.data.Error === true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    
                 }
             }), function errorCallBack(response) {
                 ShowResult(response.data.Message, 'failure');
@@ -4572,5 +4633,27 @@ function ProductionOrderController(cboService, commonMessage, $scope, $rootScope
 
     };
 
+    $scope.UpdateAreaCode = function (obj) {
+        $http({
+            method: 'POST',
+            url: 'OrderManagements/ProductionOrder/SetAreaCode',
+            data: {
+                'id': obj.data.Id
+                , 'areacode': obj.data.AreaCode
+            }
+        }).then(function successCallback(response) {
+            if (response.data.Error === true) {
+                ShowResult(response.data.Message, 'failure');
+            }
+            else {
+                ShowResult(response.data.Message, 'success');
+                var gridObj = $("#GridBulOperation").ejGrid("instance");
+                gridObj.refreshContent(true);
+            }
+        }, function () {
+            ShowResult(commonMessage.NetworkError, 'failure');
+        }).finally(function () {
+        });
 
+    };
 }

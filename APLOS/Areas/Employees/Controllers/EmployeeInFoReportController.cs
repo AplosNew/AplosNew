@@ -1,4 +1,5 @@
 ﻿using Aplos.Controllers;
+using Aplos.HumanResource;
 using Aplos.Properties;
 using ConnectionManager;
 using Library.Crosscutting.Security;
@@ -7,6 +8,7 @@ using Library.Model.Enums;
 using Library.Service.Employees;
 using Library.Service.Helpers;
 using Library.Service.HumanResources;
+using Newtonsoft.Json;
 using OTSBD;
 using Syncfusion.XlsIO;
 using System;
@@ -14,9 +16,14 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Mvc;
+using System.Web.Script.Serialization;
 
 namespace Aplos.Areas.Employees.Controllers
 {
@@ -1801,14 +1808,16 @@ LEFT JOIN (SELECT R.EmpSystemID,B.EmployeeCode RefEmpCode,R.Ref1Name,R.Ref1CellP
             try
             {
                 var sql = @"SELECT distinct M.Id, SD.SystemID ShiftId,SD.UserName ShiftName,P.Id PositionId,P.PositionCategory
-,EN.Id EntityId, EN.UserName EntityName,S.Id SectionId,S.UserName Section,E.EmploymentType 
+,EN.Id EntityId, EN.UserName EntityName,S.Id SectionId,S.UserName Section,SS.Id SubSectionId,SS.UserName SubSection,D.Id DepartmentId,D.UserName Department,E.EmploymentType 
 FROM  MST.ManpowerBudget M 
 LEFT JOIN ORG.Position P ON P.Id=M.PositionId
 LEFT JOIN ORG.Entity EN ON EN.Id=M.EntityId
 LEFT JOIN ORG.Section S ON S.Id=P.SectionId
+LEFT JOIN ORG.SubSection SS ON SS.Id=P.SubSectionId
+LEFT JOIN ORG.Department D ON D.Id=P.DepartmentId
 LEFT JOIN dbo.ShiftDefination SD ON SD.SystemID=M.ShiftDefinationId
 LEFT JOIN dbo.EmployeeInformation E ON E.BudgetCode=M.Id AND E.EmployeeStatus='Active' AND E.EmpType<>'Guest'
-Where M.Active=1 ";
+Where M.Active=1";
                 return Json(_sqlRepository.GetDataCollection(sql), JsonRequestBehavior.AllowGet);
             }
             catch (Exception e)
@@ -2551,10 +2560,7 @@ LEFT JOIN dbo.ShiftDefination SD ON SD.SystemID=M.ShiftId";
                 int colAct = xlsCol;
                 sheet1.Range[xlsRow, xlsCol].Text = "Active Emp";
                 sheet1.Range[xlsRow, xlsCol].ColumnWidth = 9;
-                xlsCol++;
-                int col5DayAbs = xlsCol;
-                sheet1.Range[xlsRow, xlsCol].Text = "5 Days Absent";
-                sheet1.Range[xlsRow, xlsCol].ColumnWidth = 12;
+                
                 xlsCol++;
                 int colNetOnroll = xlsCol;
                 sheet1.Range[xlsRow, xlsCol].Text = "Net Onroll";
@@ -2573,6 +2579,21 @@ LEFT JOIN dbo.ShiftDefination SD ON SD.SystemID=M.ShiftId";
                 //shape1.RichText.Append("Emp Due Task FP / Total Due Task FP", fontCaption);
                 //shape1.IsTextLocked = false;
                 //shape1.AutoSize = false;
+
+                xlsCol++;
+                int colLeavePer = xlsCol;
+                sheet1.Range[xlsRow, xlsCol].Text = "Leave%";
+                sheet1.Range[xlsRow, xlsCol].ColumnWidth = 12;
+
+                xlsCol++;
+                int colLongAbsenteeism = xlsCol;
+                sheet1.Range[xlsRow, xlsCol].Text = "LongAbsenteeism";
+                sheet1.Range[xlsRow, xlsCol].ColumnWidth = 12;
+
+                xlsCol++;
+                int colTBS = xlsCol;
+                sheet1.Range[xlsRow, xlsCol].Text = "TBS";
+                sheet1.Range[xlsRow, xlsCol].ColumnWidth = 12;
 
                 xlsCol++;
                 int colWeekoff = xlsCol;
@@ -2667,7 +2688,7 @@ LEFT JOIN dbo.ShiftDefination SD ON SD.SystemID=M.ShiftId";
                     sheet1.Range[xlsRow, colDep].Number = clsStaticInfo.dbl(dtTask.Rows[i]["Deployment"].ToString());
                     sheet1.Range[xlsRow, colSan].Number = clsStaticInfo.dbl(dtTask.Rows[i]["Sanction"].ToString());
                     sheet1.Range[xlsRow, colAct].Number = clsStaticInfo.dbl(dtTask.Rows[i]["ActiveEmployee"].ToString());
-                    sheet1.Range[xlsRow, col5DayAbs].Number = clsStaticInfo.dbl(dtTask.Rows[i]["AbsentLast5Days"].ToString());
+                    sheet1.Range[xlsRow, colLeavePer].Number = clsStaticInfo.dbl(dtTask.Rows[i]["LeavePer"].ToString());
                     sheet1.Range[xlsRow, colNetOnroll].Number = clsStaticInfo.dbl(dtTask.Rows[i]["NetOnroll"].ToString());
                     sheet1.Range[xlsRow, colOnrollSS].Number = clsStaticInfo.dbl(dtTask.Rows[i]["OnrollShortSurplus"].ToString());
                     sheet1.Range[xlsRow, colLeave].Number = clsStaticInfo.dbl(dtTask.Rows[i]["LeaveYesterday"].ToString());
@@ -2686,6 +2707,8 @@ LEFT JOIN dbo.ShiftDefination SD ON SD.SystemID=M.ShiftId";
                     sheet1.Range[xlsRow, colTR].Number = clsStaticInfo.dbl(dtTask.Rows[i]["TraineePresentValue"].ToString());
                     sheet1.Range[xlsRow, colLast30DOJ].Number = clsStaticInfo.dbl(dtTask.Rows[i]["JoinedLast30Days"].ToString());
                     sheet1.Range[xlsRow, colLast30DOS].Number = clsStaticInfo.dbl(dtTask.Rows[i]["LeftLast30Days"].ToString());
+                    sheet1.Range[xlsRow, colLongAbsenteeism].Number = clsStaticInfo.dbl(dtTask.Rows[i]["LongAbsenteeism"].ToString());
+                    sheet1.Range[xlsRow, colTBS].Number = clsStaticInfo.dbl(dtTask.Rows[i]["TBS"].ToString());
 
                     xlsRow++;
                 }
@@ -2833,6 +2856,8 @@ DECLARE @ProductionDate date = '" + date + @"'
             AND PR.PositionCategory IN(" + parameters["PositionCategory"] + @") 
             AND MB.EntityId IN(" + parameters["EntityId"] + @")
             AND PR.SectionId IN(" + parameters["SectionId"] + @")
+AND PR.SubSectionId IN(" + parameters["SubSectionId"] + @")
+AND PR.DepartmentId IN(" + parameters["DepartmentId"] + @")
             AND E.EmploymentType IN(" + parameters["EmploymentType"] + @")
 ),
 
@@ -2855,6 +2880,8 @@ AND mb.ShiftDefinationId IN(" + parameters["ShiftId"] + @")
 AND PR.PositionCategory IN(" + parameters["PositionCategory"] + @") 
 AND MB.EntityId IN(" + parameters["EntityId"] + @")
 AND PR.SectionId IN(" + parameters["SectionId"] + @")
+AND PR.SubSectionId IN(" + parameters["SubSectionId"] + @")
+AND PR.DepartmentId IN(" + parameters["DepartmentId"] + @")
 AND E.EmploymentType IN(" + parameters["EmploymentType"] + @")
     GROUP BY D.Id,EmpC.Id
 ),
@@ -2877,6 +2904,8 @@ AND mmb.ShiftDefinationId IN(" + parameters["ShiftId"] + @")
 AND PR.PositionCategory IN(" + parameters["PositionCategory"] + @")  
 AND mmb.EntityId IN(" + parameters["EntityId"] + @")
 AND PR.SectionId IN(" + parameters["SectionId"] + @")
+AND PR.SubSectionId IN(" + parameters["SubSectionId"] + @")
+AND PR.DepartmentId IN(" + parameters["DepartmentId"] + @")
     GROUP BY D.Id,EmpC.Id
 ),
 
@@ -2897,6 +2926,8 @@ AND mmb.ShiftDefinationId IN(" + parameters["ShiftId"] + @")
 AND PR.PositionCategory IN(" + parameters["PositionCategory"] + @")  
 AND mmb.EntityId IN(" + parameters["EntityId"] + @")
 AND PR.SectionId IN(" + parameters["SectionId"] + @")
+AND PR.SubSectionId IN(" + parameters["SubSectionId"] + @")
+AND PR.DepartmentId IN(" + parameters["DepartmentId"] + @")
     GROUP BY D.Id,EmpC.Id
 ),
 
@@ -2920,6 +2951,8 @@ AND mb.ShiftDefinationId IN(" + parameters["ShiftId"] + @")
 AND PR.PositionCategory IN(" + parameters["PositionCategory"] + @")  
 AND MB.EntityId IN(" + parameters["EntityId"] + @")
 AND PR.SectionId IN(" + parameters["SectionId"] + @")
+AND PR.SubSectionId IN(" + parameters["SubSectionId"] + @")
+AND PR.DepartmentId IN(" + parameters["DepartmentId"] + @")
 AND E.EmploymentType IN(" + parameters["EmploymentType"] + @")
     GROUP BY D.Id,EmpC.Id
 ),
@@ -2944,6 +2977,8 @@ AND mb.ShiftDefinationId IN(" + parameters["ShiftId"] + @")
 AND PR.PositionCategory IN(" + parameters["PositionCategory"] + @")  
 AND MB.EntityId IN(" + parameters["EntityId"] + @")
 AND PR.SectionId IN(" + parameters["SectionId"] + @")
+AND PR.SubSectionId IN(" + parameters["SubSectionId"] + @")
+AND PR.DepartmentId IN(" + parameters["DepartmentId"] + @")
 AND E.EmploymentType IN(" + parameters["EmploymentType"] + @")
     GROUP BY D.Id,EmpC.Id
 ),
@@ -2972,6 +3007,8 @@ AND mb.ShiftDefinationId IN(" + parameters["ShiftId"] + @")
 AND PR.PositionCategory IN(" + parameters["PositionCategory"] + @")  
 AND MB.EntityId IN(" + parameters["EntityId"] + @")
 AND PR.SectionId IN(" + parameters["SectionId"] + @")
+AND PR.SubSectionId IN(" + parameters["SubSectionId"] + @")
+AND PR.DepartmentId IN(" + parameters["DepartmentId"] + @")
 AND E.EmploymentType IN(" + parameters["EmploymentType"] + @")
     GROUP BY D.Id,EmpC.Id
 ),
@@ -2999,6 +3036,8 @@ AND mb.ShiftDefinationId IN(" + parameters["ShiftId"] + @")
 AND PR.PositionCategory IN(" + parameters["PositionCategory"] + @")  
 AND MB.EntityId IN(" + parameters["EntityId"] + @")
 AND PR.SectionId IN(" + parameters["SectionId"] + @")
+AND PR.SubSectionId IN(" + parameters["SubSectionId"] + @")
+AND PR.DepartmentId IN(" + parameters["DepartmentId"] + @")
 AND E.EmploymentType IN(" + parameters["EmploymentType"] + @")
     GROUP BY D.Id,EmpC.Id
 ),
@@ -3006,35 +3045,37 @@ AND E.EmploymentType IN(" + parameters["EmploymentType"] + @")
 ---------------------------------------------------------
 -- ⭐ LAST 5 DAYS CONTINUOUS ABSENT (NEW)
 ---------------------------------------------------------
-Last5DaysAbsentEmp AS
-(
-    SELECT A.EmpSystemID
-    FROM AttdnProcessData A
-    WHERE A.PlantId=@PlantId
-      AND A.DayStatus='A'
-      AND CONVERT(date,A.Workdate) BETWEEN DATEADD(DAY,-4,@ReportDate) AND @ReportDate
-    GROUP BY A.EmpSystemID
-    HAVING COUNT(DISTINCT CONVERT(date,A.WorkDate)) = 5
-),
-Last5DaysAbsentAgg AS
-(
-    SELECT D.Id DivisionId,EmpC.Id EmpCategoryId,COUNT(E.SystemId) Absent5DaysEmp
-    FROM Last5DaysAbsentEmp L5
-    JOIN EmployeeInformation E ON E.SystemId=L5.EmpSystemID
-    LEFT JOIN MST.ManpowerBudget mb ON mb.Id=E.BudgetCode
-    LEFT JOIN ORG.Position PR ON mb.PositionId=PR.Id
-    JOIN ORG.Division D ON D.Id=PR.DivisionId
-    LEFT JOIN MST.DesignationMaster DesM ON DesM.DesignationId=E.GivenDesignationId
-    LEFT JOIN HKP.EmployeeCategory EmpC ON EmpC.Id=DesM.EmployeeCategoryId
-    WHERE (E.EmployeeStatus<>'Separated' OR E.DOS IS NULL OR E.DOS>@ReportDate)
-      AND E.DOJ<=@ReportDate
-AND mb.ShiftDefinationId IN(" + parameters["ShiftId"] + @") 
-AND PR.PositionCategory IN(" + parameters["PositionCategory"] + @")  
-AND MB.EntityId IN(" + parameters["EntityId"] + @")
-AND PR.SectionId IN(" + parameters["SectionId"] + @")
-AND E.EmploymentType IN(" + parameters["EmploymentType"] + @")
-    GROUP BY D.Id,EmpC.Id
-),
+--Last5DaysAbsentEmp AS
+--(
+--    SELECT A.EmpSystemID
+--    FROM AttdnProcessData A
+--    WHERE A.PlantId=@PlantId
+--      AND A.DayStatus='A'
+--      AND CONVERT(date,A.Workdate) BETWEEN DATEADD(DAY,-4,@ReportDate) AND @ReportDate
+--    GROUP BY A.EmpSystemID
+--    HAVING COUNT(DISTINCT CONVERT(date,A.WorkDate)) = 5
+--),
+--Last5DaysAbsentAgg AS
+--(
+--    SELECT D.Id DivisionId,EmpC.Id EmpCategoryId,COUNT(E.SystemId) Absent5DaysEmp
+--    FROM Last5DaysAbsentEmp L5
+--    JOIN EmployeeInformation E ON E.SystemId=L5.EmpSystemID
+--    LEFT JOIN MST.ManpowerBudget mb ON mb.Id=E.BudgetCode
+--    LEFT JOIN ORG.Position PR ON mb.PositionId=PR.Id
+--    JOIN ORG.Division D ON D.Id=PR.DivisionId
+--    LEFT JOIN MST.DesignationMaster DesM ON DesM.DesignationId=E.GivenDesignationId
+--    LEFT JOIN HKP.EmployeeCategory EmpC ON EmpC.Id=DesM.EmployeeCategoryId
+--    WHERE (E.EmployeeStatus<>'Separated' OR E.DOS IS NULL OR E.DOS>@ReportDate)
+--      AND E.DOJ<=@ReportDate
+--AND mb.ShiftDefinationId IN(" + parameters["ShiftId"] + @") 
+--AND PR.PositionCategory IN(" + parameters["PositionCategory"] + @")  
+--AND MB.EntityId IN(" + parameters["EntityId"] + @")
+--AND PR.SectionId IN(" + parameters["SectionId"] + @")
+--AND PR.SubSectionId IN(" + parameters["SubSectionId"] + @")
+--AND PR.DepartmentId IN(" + parameters["DepartmentId"] + @")
+--AND E.EmploymentType IN(" + parameters["EmploymentType"] + @")
+--    GROUP BY D.Id,EmpC.Id
+--),
 
 ---------------------------------------------------------
 -- PRODUCTION
@@ -3056,6 +3097,8 @@ AND mb.ShiftDefinationId IN(" + parameters["ShiftId"] + @")
 AND PR.PositionCategory IN(" + parameters["PositionCategory"] + @")  
 AND MB.EntityId IN(" + parameters["EntityId"] + @")
 AND PR.SectionId IN(" + parameters["SectionId"] + @")
+AND PR.SubSectionId IN(" + parameters["SubSectionId"] + @")
+AND PR.DepartmentId IN(" + parameters["DepartmentId"] + @")
 AND E.EmploymentType IN(" + parameters["EmploymentType"] + @")
     GROUP BY D.Id,EmpC.Id
 ),
@@ -3079,10 +3122,39 @@ AND mb.ShiftDefinationId IN(" + parameters["ShiftId"] + @")
 AND PR.PositionCategory IN(" + parameters["PositionCategory"] + @")  
 AND MB.EntityId IN(" + parameters["EntityId"] + @")
 AND PR.SectionId IN(" + parameters["SectionId"] + @")
+AND PR.SubSectionId IN(" + parameters["SubSectionId"] + @")
+AND PR.DepartmentId IN(" + parameters["DepartmentId"] + @")
 AND E.EmploymentType IN(" + parameters["EmploymentType"] + @")
     GROUP BY D.Id,EmpC.Id
 )
-
+,
+---------------------------------------------------------
+-- LONG ABSENTEEISM / TBS (separate columns)
+---------------------------------------------------------
+CurrentStatusEmp AS
+(
+    SELECT D.Id DivisionId, EmpC.Id EmpCategoryId,
+        SUM(CASE WHEN E.EmployeeCurrentStatus = 'LONG ABSENTEEISM' THEN 1 ELSE 0 END) LongAbsenteeism,
+        SUM(CASE WHEN E.EmployeeCurrentStatus = 'TBS' THEN 1 ELSE 0 END) TBS
+    FROM EmployeeInformation E
+    LEFT JOIN MST.ManpowerBudget mb ON mb.Id=E.BudgetCode
+    LEFT JOIN ORG.Position PR ON mb.PositionId=PR.Id
+    JOIN ORG.Division D ON D.Id=PR.DivisionId
+    LEFT JOIN MST.DesignationMaster DesM ON DesM.DesignationId=E.GivenDesignationId
+    LEFT JOIN HKP.EmployeeCategory EmpC ON EmpC.Id=DesM.EmployeeCategoryId
+    WHERE E.PlantId=@PlantId
+      AND (E.EmployeeStatus<>'Separated' OR E.DOS IS NULL OR E.DOS>@ReportDate)
+      AND E.DOJ<=@ReportDate
+      AND E.EmployeeCurrentStatus IN ('LONG ABSENTEEISM','TBS')
+     AND mb.ShiftDefinationId IN(" + parameters["ShiftId"] + @") 
+AND PR.PositionCategory IN(" + parameters["PositionCategory"] + @")  
+AND MB.EntityId IN(" + parameters["EntityId"] + @")
+AND PR.SectionId IN(" + parameters["SectionId"] + @")
+AND PR.SubSectionId IN(" + parameters["SubSectionId"] + @")
+AND PR.DepartmentId IN(" + parameters["DepartmentId"] + @")
+AND E.EmploymentType IN(" + parameters["EmploymentType"] + @")
+    GROUP BY D.Id, EmpC.Id
+)
 ---------------------------------------------------------
 -- FINAL RESULT
 ---------------------------------------------------------
@@ -3092,14 +3164,39 @@ SELECT
     ISNULL(DP.Deployment,0) Deployment,
     ISNULL(SC.Sanction,0) Sanction,
     ISNULL(A.ActiveEmployee,0) ActiveEmployee,
-    ISNULL(L5.Absent5DaysEmp,0) AbsentLast5Days,   -- ⭐ NEW COLUMN
-    NetOnroll=ISNULL(A.ActiveEmployee,0)-ISNULL(L5.Absent5DaysEmp,0),
-    OnrollShortSurplus=(ISNULL(A.ActiveEmployee,0)-ISNULL(L5.Absent5DaysEmp,0))-ISNULL(SC.Sanction,0),
+   -- ISNULL(L5.Absent5DaysEmp,0) AbsentLast5Days,   -- ⭐ NEW COLUMN
+    NetOnroll=ISNULL(A.ActiveEmployee,0)-ISNULL(CS.LongAbsenteeism,0)-ISNULL(CS.TBS,0),
+    OnrollShortSurplus=ISNULL(A.ActiveEmployee,0)-ISNULL(SC.Sanction,0),
     ISNULL(Y.LeaveEmp,0) LeaveYesterday,
     ISNULL(Y.WeekOffEmp,0) WeekOffYesterday,
-    ISNULL(Y.AbsentEmp,0) AbsentYesterday,
-    AbsentPerYesterday=ISNULL((ISNULL(Y.LeaveEmp,0)+ISNULL(Y.AbsentEmp,0))/NULLIF((ISNULL(A.ActiveEmployee,0)-ISNULL(L5.Absent5DaysEmp,0)),0),0),
-    NetDeployedYesterday=(ISNULL(A.ActiveEmployee,0)-ISNULL(L5.Absent5DaysEmp,0))-ISNULL(Y.LeaveEmp,0)-ISNULL(Y.WeekOffEmp,0)-ISNULL(Y.AbsentEmp,0),
+    AbsentYesterday =
+    CASE
+        WHEN ISNULL(Y.AbsentEmp,0) - ISNULL(CS.LongAbsenteeism,0) - ISNULL(CS.TBS,0) < 0
+            THEN 0
+        ELSE ISNULL(Y.AbsentEmp,0) - ISNULL(CS.LongAbsenteeism,0) - ISNULL(CS.TBS,0)
+    END,
+AbsentPerYesterday =
+    ISNULL(
+        CAST(
+            ROUND(
+                CAST(
+                    CASE
+                        WHEN ISNULL(Y.AbsentEmp,0) - ISNULL(CS.LongAbsenteeism,0) - ISNULL(CS.TBS,0) < 0
+                            THEN 0
+                        ELSE ISNULL(Y.AbsentEmp,0) - ISNULL(CS.LongAbsenteeism,0) - ISNULL(CS.TBS,0)
+                    END
+                AS DECIMAL(18,4)) * 100.0
+                / NULLIF((ISNULL(A.ActiveEmployee,0) - ISNULL(CS.LongAbsenteeism,0) - ISNULL(CS.TBS,0)), 0)
+            , 2)
+        AS DECIMAL(10,2))
+    , 0),
+ LeavePer = ISNULL(
+        CAST(ROUND(
+            CAST(ISNULL(Y.LeaveEmp,0) AS DECIMAL(18,4)) * 100.0
+            / NULLIF(ISNULL(A.ActiveEmployee,0), 0)
+        , 2) AS DECIMAL(10,2))
+    , 0),
+    NetDeployedYesterday=ISNULL(A.ActiveEmployee,0)-ISNULL(Y.AbsentEmp,0)-ISNULL(Y.LeaveEmp,0)-ISNULL(Y.WeekOffEmp,0)-ISNULL(CS.LongAbsenteeism,0)-ISNULL(CS.TBS,0),
     ISNULL(SA.ScanApplicableEmployee,0) ScanApplicable,
     ISNULL(YPV.ScanComplete,0)ScanComplete,
     ISNULL(YPV.ScanPending,0)ScanPending,
@@ -3110,7 +3207,9 @@ SELECT
     ISNULL(P.ZeroProdEmp,0) ZeroProductionEmp,
     ISNULL(TY.TraineePresentValue,0) TraineePresentValue,
     ISNULL(M.Joined30,0) JoinedLast30Days,
-    ISNULL(M.Left30,0) LeftLast30Days
+    ISNULL(M.Left30,0) LeftLast30Days,
+        ISNULL(CS.LongAbsenteeism,0) LongAbsenteeism,
+    ISNULL(CS.TBS,0) TBS
 FROM Base B
 LEFT JOIN ActiveEmp A ON A.DivisionId=B.DivisionId AND A.EmpCategoryId=B.EmpCategoryId
 LEFT JOIN Deployment DP ON DP.DivisionId=B.DivisionId AND DP.EmpCategoryId=B.EmpCategoryId
@@ -3119,7 +3218,8 @@ LEFT JOIN ScanApplicable SA ON SA.DivisionId=B.DivisionId AND SA.EmpCategoryId=B
 LEFT JOIN YesterdayPhysicalVerification YPV ON YPV.DivisionId=B.DivisionId AND YPV.EmpCategoryId=B.EmpCategoryId
 LEFT JOIN TraineeYesterday TY ON TY.DivisionId=B.DivisionId AND TY.EmpCategoryId=B.EmpCategoryId
 LEFT JOIN YesterdayStatus Y ON Y.DivisionId=B.DivisionId AND Y.EmpCategoryId=B.EmpCategoryId
-LEFT JOIN Last5DaysAbsentAgg L5 ON L5.DivisionId=B.DivisionId AND L5.EmpCategoryId=B.EmpCategoryId
+--LEFT JOIN Last5DaysAbsentAgg L5 ON L5.DivisionId=B.DivisionId AND L5.EmpCategoryId=B.EmpCategoryId
+LEFT JOIN CurrentStatusEmp CS ON CS.DivisionId=B.DivisionId AND CS.EmpCategoryId=B.EmpCategoryId
 LEFT JOIN Production P ON P.DivisionId=B.DivisionId AND P.EmpCategoryId=B.EmpCategoryId
 LEFT JOIN Movement M ON M.DivisionId=B.DivisionId AND M.EmpCategoryId=B.EmpCategoryId
 ORDER BY B.EmpCategory,B.Division";
@@ -3397,8 +3497,1023 @@ where AC.CreatedDate between DATEADD(dd, DATEDIFF(dd, 0, '" + fromDate + "'), 0)
             return _sqlRepository.GetDataTable(cmdText);
         }
 
+        [HttpPost, Authorize]
+        public ActionResult GetDailyAttdnReportData(string date, string empCatId)
+        {
+            try
+            {
+                var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+                DataTable dtTask = null;
+                dtTask = GetDailyAttReportData(date, identity.PlantId, empCatId);
+                var jsondata = Json(CustomJsonResultService.DataTableToJson(dtTask), JsonRequestBehavior.AllowGet);
+                jsondata.MaxJsonLength = int.MaxValue;
+                return jsondata;
+
+            }
+            catch (Exception ex)
+            {
+                return Json(ex.Message, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        public DataTable GetDailyAttReportData(string date, string plantId, string empCatId)
+        {
+            string strSql = @"DECLARE @FromDate DATE = DATEADD(DAY, -1, CAST('"+ date + @"' AS DATE));
+DECLARE @ToDate   DATE = CAST(GETDATE() AS DATE);
+DECLARE @ShiftColumns NVARCHAR(MAX);
+DECLARE @SQL NVARCHAR(MAX);
+SELECT @ShiftColumns =
+STUFF
+(
+    (
+        SELECT
+            ', SUM(CASE WHEN A.ShiftName = ''' + X.ShiftName + '''THEN A.SkilledPresent ELSE 0 END) AS ' + QUOTENAME(X.ShiftName)
+        FROM
+        (
+            SELECT DISTINCT ShiftDefinationName AS ShiftName FROM dbo.ShiftDefination WHERE PlantId = '" + plantId + @"' AND IsActive = 1 AND ShiftDefinationName IS NOT NULL
+        ) X
+        ORDER BY X.ShiftName FOR XML PATH(''), TYPE ).value('.', 'NVARCHAR(MAX)'), 1, 1, ''
+);
+SET @SQL = N' 
+;WITH A AS
+(
+    SELECT APD.WorkDate, APD.EmpSystemId, APD.BudgetId, ShiftDefinationID = MB.ShiftDefinationID, E.UserName AS Entity, E.Id AS EntityId, S.UserName AS Section,
+        CASE WHEN APD.ActualBudgetCode IS NULL THEN MB.Code ELSE APD.ActualBudgetCode END AS FinalBudgetCode, EI.LegalDesignationId, EI.EmploymentType,
+        CASE WHEN EI.DOJ IS NOT NULL THEN DATEDIFF(DAY, EI.DOJ, APD.WorkDate) ELSE NULL END AS Tenure,
+        CASE WHEN ISNULL(APD.PresentValue,0) + ISNULL(APD.LateValue,0) > 0 THEN 1 ELSE 0 END AS Present,
+        CASE WHEN ISNULL(APD.WeekOffValue,0) > 0 THEN 1 ELSE 0 END AS WeekOff,
+        CASE WHEN ISNULL(APD.PresentValue,0)  + ISNULL(APD.LateValue,0) > 0 AND EI.EmploymentType = ''Contractual'' THEN 1 ELSE 0 END AS Contractor,
+        CASE WHEN ISNULL(APD.PresentValue,0) + ISNULL(APD.LateValue,0) > 0  AND DATEDIFF(DAY, EI.DOJ, APD.WorkDate) > 45 THEN 1 ELSE 0 END AS Trainee_Above45,
+        CASE WHEN ISNULL(APD.PresentValue,0) + ISNULL(APD.LateValue,0) > 0  AND DATEDIFF(DAY, EI.DOJ, APD.WorkDate) BETWEEN 22 AND 45 THEN 1 ELSE 0 END AS Trainee_22to45,
+        CASE WHEN ISNULL(APD.PresentValue,0) + ISNULL(APD.LateValue,0) > 0  AND DATEDIFF(DAY, EI.DOJ, APD.WorkDate) <= 21 THEN 1 ELSE 0 END AS Trainee_Below21,
+        CASE WHEN ISNULL(APD.PresentValue,0) + ISNULL(APD.LateValue,0) > 0  THEN 1 ELSE 0 END AS TotalTrainee,
+        CASE WHEN ISNULL(APD.PresentValue,0) + ISNULL(APD.LateValue,0) > 0 AND ISNULL(EI.EmploymentType,'''') <> ''Contractual'' THEN 1 ELSE 0 END AS SkilledPresent
+    FROM dbo.AttdnProcessData APD
+    LEFT JOIN MST.ManpowerBudget MB ON APD.BudgetId = MB.Id
+    INNER JOIN ORG.Entity E ON MB.EntityId = E.Id AND E.PlantId = APD.PlantId
+    LEFT JOIN ORG.Position P ON MB.PositionId = P.Id
+    LEFT JOIN ORG.Section S ON P.SectionId = S.Id
+    LEFT JOIN EmployeeInformation EI ON APD.EmpSystemId = EI.SystemId
+ LEFT JOIN MST.DesignationMaster DM ON Dm.DesignationId=EI.GivenDesignationId
+ LEFT JOIN HKP.EmployeeCategory EC ON EC.Id=DM.EmployeeCategoryId
+    WHERE APD.WorkDate >= @FromDate AND APD.WorkDate < DATEADD(DAY,1,@ToDate) AND APD.PlantId = ''" + plantId + @"'' AND EC.Id=''"+ empCatId+ @"''
+),
+EMP AS
+(
+    SELECT A.WorkDate,A.EmpSystemId,A.EntityId,A.Entity,A.Section,A.Present,A.WeekOff,A.Contractor,A.TotalTrainee,A.SkilledPresent,A.Trainee_Above45,A.Trainee_22to45,A.Trainee_Below21,SD.ShiftDefinationName AS ShiftName
+    FROM A
+    LEFT JOIN dbo.ShiftDefination SD ON SD.SystemId = A.ShiftDefinationID AND SD.PlantId = ''" + plantId + @"'' AND SD.IsActive = 1
+),
+D AS
+(
+    SELECT MB.EntityId,S.UserName AS Section,SUM(ISNULL(MB.Deployment,0)) AS Deployment
+    FROM MST.ManpowerBudget MB
+    LEFT JOIN ORG.Entity E ON MB.EntityId = E.Id
+    LEFT JOIN ORG.Position P ON MB.PositionId = P.Id
+    LEFT JOIN ORG.Section S ON P.SectionId = S.Id
+    INNER JOIN ORG.Division DV ON P.DivisionId = DV.Id
+       AND DV.UserName = ''Yarn'' WHERE MB.Active = 1 AND E.PlantId = ''" + plantId+@"'' 
+       GROUP BY MB.EntityId,S.UserName
+),
+W AS
+(
+    SELECT WorkDate,EntityId,Section,SUM(WeekOff) AS WeekOff
+    FROM EMP WHERE WeekOff = 1
+    GROUP BY WorkDate,EntityId,Section
+)
+SELECT
+    CONVERT(VARCHAR(10), A.WorkDate, 105) AS WorkDate,A.Entity,A.Section,ISNULL(D.Deployment,0) AS Deployment,ISNULL(W.WeekOff,0) AS WeekOff,
+    ' + @ShiftColumns + ', SUM(A.SkilledPresent) AS SkilledPresent,ISNULL(D.Deployment,0) - SUM(A.Present) AS Gap, SUM(A.Contractor) AS Contractor,
+    SUM(A.Trainee_Above45) AS Trainee_Above45, SUM(A.Trainee_22to45) AS Trainee_22to45, SUM(A.Trainee_Below21) AS Trainee_Below21,
+    SUM(A.TotalTrainee) AS TotalTrainee, SUM(A.Present) AS TotalPresent
+FROM EMP A
+LEFT JOIN D ON D.EntityId = A.EntityId AND ISNULL(D.Section,'''') = ISNULL(A.Section,'''')
+LEFT JOIN W ON W.WorkDate = A.WorkDate AND W.EntityId = A.EntityId AND ISNULL(W.Section,'''') = ISNULL(A.Section,'''')
+GROUP BY A.WorkDate,A.EntityId,A.Entity, A.Section,D.Deployment,W.WeekOff
+ORDER BY A.WorkDate,A.EntityId,A.Section
+';
+EXEC sp_executesql
+    @SQL,
+    N'@FromDate DATE, @ToDate DATE',
+    @FromDate = @FromDate,
+    @ToDate   = @ToDate;";
+            return _sqlRepository.GetDataTable(strSql);
+
+        }
+
+        [HttpPost, Authorize]
+        public ActionResult GetDailyGraphData(Dictionary<string, string> parameters, string fdate, string tdate)
+        {
+            try
+            {
+                var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+                DataTable dtTask = null;
+                dtTask = GetDailyGraphReportData(parameters, fdate,tdate, identity.PlantId);
+                var jsondata = Json(CustomJsonResultService.DataTableToJson(dtTask), JsonRequestBehavior.AllowGet);
+                jsondata.MaxJsonLength = int.MaxValue;
+                return jsondata;
+
+            }
+            catch (Exception ex)
+            {
+                return Json(ex.Message, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        public DataTable GetDailyGraphReportData(Dictionary<string, string> parameters, string fdate, string tdate, string plantId)
+        {
+            string strSql = @"DECLARE @PlantId VARCHAR(10) = '"+ plantId + @"';
+DECLARE @FromDate DATE = '"+fdate+@"';
+DECLARE @ToDate   DATE = '"+tdate+ @"';
+ 
+;WITH
+-- ============================================================
+-- 1. REPORT DATES
+-- ============================================================
+Dates AS
+(
+    SELECT @FromDate AS ReportDate 
+    UNION ALL 
+    SELECT DATEADD(DAY, 1, ReportDate) FROM Dates
+    WHERE ReportDate < @ToDate
+),
+ 
+-- ============================================================
+-- 2. ELIGIBLE BUDGETS
+-- ============================================================
+EligibleBudget AS
+(
+    SELECT MB.Id AS BudgetId
+    FROM MST.ManpowerBudget MB
+    INNER JOIN ORG.Position PR ON PR.Id = MB.PositionId
+    WHERE EXISTS
+    (
+        SELECT 1 FROM EmployeeInformation E
+        WHERE E.BudgetCode = MB.Id AND E.PlantId = @PlantId
+    )
+   
+AND mb.ShiftDefinationId IN(" + parameters["ShiftId"] + @") 
+AND PR.PositionCategory IN(" + parameters["PositionCategory"] + @") 
+AND MB.EntityId IN(" + parameters["EntityId"] + @")
+AND PR.SectionId IN(" + parameters["SectionId"] + @")
+AND PR.SubSectionId IN(" + parameters["SubSectionId"] + @")
+AND PR.DepartmentId IN(" + parameters["DepartmentId"] + @")
+),
+ 
+-- ============================================================
+-- 3. ELIGIBLE EMPLOYEES
+-- ============================================================
+EligibleEmployees AS
+(
+    SELECT E.SystemId,E.BudgetCode,E.DOJ,E.DOS,E.EmployeeStatus,E.EmploymentType,E.GivenDesignationId
+    FROM EmployeeInformation E
+    INNER JOIN EligibleBudget EB ON EB.BudgetId = E.BudgetCode
+    WHERE E.PlantId = @PlantId
+AND E.EmploymentType IN(" + parameters["EmploymentType"] + @")
+),
+ 
+-- ============================================================
+-- 4. ACTUAL ACTIVE EMPLOYEES
+-- ============================================================
+ActualActive AS
+(
+    SELECT DT.ReportDate,COUNT(DISTINCT E.SystemId) AS ActualActiveCount
+    FROM Dates DT
+    INNER JOIN EligibleEmployees E ON E.DOJ <= DT.ReportDate
+       AND (E.EmployeeStatus <> 'Separated' OR E.DOS IS NULL OR E.DOS > DT.ReportDate)
+    GROUP BY DT.ReportDate
+),
+ 
+-- ============================================================
+-- 5. JOINED AND LEFT
+-- ============================================================
+Movement AS
+(
+    SELECT DT.ReportDate, COUNT(DISTINCT CASE
+            WHEN CAST(E.DOJ AS DATE) = DT.ReportDate
+            THEN E.SystemId
+        END) AS JoinedCount, 
+        COUNT(DISTINCT CASE
+            WHEN CAST(E.DOS AS DATE) = DT.ReportDate
+            THEN E.SystemId
+        END) AS LeftCount 
+    FROM Dates DT
+    CROSS JOIN EligibleEmployees E
+    WHERE CAST(E.DOJ AS DATE) = DT.ReportDate OR CAST(E.DOS AS DATE) = DT.ReportDate
+    GROUP BY DT.ReportDate
+),
+ 
+-- ============================================================
+-- 6. TBS AND LONG ABSENTEEISM
+-- ============================================================
+CurrentStatusEmp AS
+(
+    SELECT
+        DT.ReportDate,
+            COUNT(DISTINCT CASE
+            WHEN A.EmployeeCurrentStatus = 'TBS'
+            THEN A.EmpSystemID
+             END) AS TBSCount, 
+        COUNT(DISTINCT CASE
+            WHEN A.EmployeeCurrentStatus = 'LONG ABSENTEEISM'
+            THEN A.EmpSystemID
+        END) AS LongAbsenteeismCount
+ 
+    FROM Dates DT
+    INNER JOIN AttdnProcessData A
+        ON A.WorkDate >= DT.ReportDate
+       AND A.WorkDate < DATEADD(DAY, 1, DT.ReportDate)
+       AND A.PlantId = @PlantId
+    INNER JOIN EligibleEmployees E  ON E.SystemId = A.EmpSystemID
+       AND E.DOJ <= DT.ReportDate
+       AND(E.EmployeeStatus <> 'Separated' OR E.DOS IS NULL OR E.DOS > DT.ReportDate)
+    GROUP BY DT.ReportDate
+),
+ 
+-- ============================================================
+-- 7. NET DEPLOYMENT
+-- Exclude TBS / Long Absenteeism only when not punched
+-- ============================================================
+NetDeployment AS
+(
+    SELECT
+        DT.ReportDate, COUNT(DISTINCT E.SystemId) AS NetDeploymentCount
+ 
+    FROM Dates DT
+    INNER JOIN EligibleEmployees E ON E.DOJ <= DT.ReportDate
+       AND (E.EmployeeStatus <> 'Separated' OR E.DOS IS NULL OR E.DOS > DT.ReportDate)
+ 
+    WHERE NOT EXISTS
+    (
+        SELECT 1  FROM AttdnProcessData A
+        WHERE A.EmpSystemID = E.SystemId
+          AND A.PlantId = @PlantId
+          AND A.WorkDate >= DT.ReportDate
+          AND A.WorkDate < DATEADD(DAY, 1, DT.ReportDate)
+          AND ISNULL(A.EmployeeCurrentStatus, '') IN ('TBS','LONG ABSENTEEISM')
+          AND A.InTime IS NULL
+    )
+ 
+    GROUP BY DT.ReportDate
+),
+ 
+-- ============================================================
+-- 8. DAILY ATTENDANCE
+-- ============================================================
+DailyAttendance AS
+(
+    SELECT DT.ReportDate, 
+        COUNT(DISTINCT CASE
+            WHEN A.ProcessFinalDayStatus IN ('P','L','HDP','HWP','SDP')
+            THEN A.EmpSystemID
+        END) AS PresentCount, 
+        COUNT(DISTINCT CASE
+            WHEN A.ProcessFinalDayStatus = 'A'
+            THEN A.EmpSystemID
+        END) AS AbsentCount, 
+        COUNT(DISTINCT CASE
+            WHEN A.ProcessFinalDayStatus IN ('CL','ML','PL','LWP')
+            THEN A.EmpSystemID
+        END) AS LeaveCount, 
+        COUNT(DISTINCT CASE
+            WHEN A.ProcessFinalDayStatus = 'W'
+            THEN A.EmpSystemID
+        END) AS WeekoffCount
+ 
+    FROM Dates DT
+    INNER JOIN AttdnProcessData A  ON A.WorkDate >= DT.ReportDate
+       AND A.WorkDate < DATEADD(DAY, 1, DT.ReportDate)
+       AND A.PlantId = @PlantId
+ 
+    INNER JOIN EligibleEmployees E ON E.SystemId = A.EmpSystemID
+       AND E.DOJ <= DT.ReportDate
+       AND (E.EmployeeStatus <> 'Separated' OR E.DOS IS NULL OR E.DOS > DT.ReportDate) 
+    WHERE ISNULL(A.EmployeeCurrentStatus, '') NOT IN ('TBS','LONG ABSENTEEISM') OR A.InTime IS NOT NULL 
+    GROUP BY DT.ReportDate
+),
+ 
+-- ============================================================
+-- 9. DAILY SUMMARY
+-- ============================================================
+DailySummary AS
+(
+    SELECT
+        DT.ReportDate, 
+        ISNULL(AA.ActualActiveCount, 0) AS ActualActiveCount,
+        ISNULL(ND.NetDeploymentCount, 0) AS NetDeploymentCount, 
+        ISNULL(M.JoinedCount, 0) AS JoinedCount,
+        ISNULL(M.LeftCount, 0) AS LeftCount, 
+        ISNULL(CS.TBSCount, 0) AS TBSCount,
+        ISNULL(CS.LongAbsenteeismCount, 0) AS LongAbsenteeismCount, 
+        ISNULL(DA.PresentCount, 0) AS PresentCount,
+        ISNULL(DA.AbsentCount, 0) AS AbsentCount,
+        ISNULL(DA.LeaveCount, 0) AS LeaveCount,
+        ISNULL(DA.WeekoffCount, 0) AS WeekoffCount
+ 
+    FROM Dates DT 
+    LEFT JOIN ActualActive AA ON AA.ReportDate = DT.ReportDate 
+    LEFT JOIN NetDeployment ND ON ND.ReportDate = DT.ReportDate 
+    LEFT JOIN Movement M ON M.ReportDate = DT.ReportDate 
+    LEFT JOIN CurrentStatusEmp CS ON CS.ReportDate = DT.ReportDate 
+    LEFT JOIN DailyAttendance DA ON DA.ReportDate = DT.ReportDate
+)
+ 
+-- ============================================================
+-- 10. FINAL OUTPUT
+-- ============================================================
+SELECT
+    FORMAT(DS.ReportDate,'dd-MMM-yyyy')ReportDate,  V.Particular, V.EmployeeCount, V.Denominator, 
+    CAST
+    (
+        CASE
+            WHEN V.Denominator = 0 THEN 0
+            ELSE V.EmployeeCount * 100.0 / V.Denominator
+        END
+        AS DECIMAL(10,2)
+    ) AS Percentage
+ 
+FROM DailySummary DS
+ 
+CROSS APPLY
+(
+    VALUES
+    (
+        'Present',
+        DS.PresentCount,
+        CAST(DS.NetDeploymentCount AS DECIMAL(18,2)),
+        1
+    ),
+    (
+        'Absent',
+        DS.AbsentCount,
+        CAST(DS.NetDeploymentCount AS DECIMAL(18,2)),
+        2
+    ),
+    (
+        'Leave',
+        DS.LeaveCount,
+        CAST(DS.NetDeploymentCount AS DECIMAL(18,2)),
+        3
+    ),
+    (
+        'Weekoff',
+        DS.WeekoffCount,
+        CAST(DS.NetDeploymentCount AS DECIMAL(18,2)),
+        4
+    ),
+    (
+        'TBS',
+        DS.TBSCount,
+        CAST(DS.ActualActiveCount AS DECIMAL(18,2)),
+        5
+    ),
+    (
+        'LongAbsenteeism',
+        DS.LongAbsenteeismCount,
+        CAST(DS.ActualActiveCount AS DECIMAL(18,2)),
+        6
+    ),
+    (
+        'Joined',
+        DS.JoinedCount,
+        CAST
+        (
+            (
+                DS.ActualActiveCount
+                - DS.JoinedCount
+                + DS.LeftCount
+                + DS.ActualActiveCount
+            ) / 2.0
+            AS DECIMAL(18,2)
+        ),
+        7
+    ),
+    (
+        'Left',
+        DS.LeftCount,
+        CAST
+        (
+            (
+                DS.ActualActiveCount
+                - DS.JoinedCount
+                + DS.LeftCount
+                + DS.ActualActiveCount
+            ) / 2.0
+            AS DECIMAL(18,2)
+        ),
+        8
+    )
+) V
+(
+    Particular,
+    EmployeeCount,
+    Denominator,
+    SortOrder
+)
+ 
+ORDER BY
+    DS.ReportDate,
+    V.SortOrder
+ 
+OPTION (MAXRECURSION 0);";
+            return _sqlRepository.GetDataTable(strSql);
+
+        }
+
+        #region OperationStatus
+
+        public ActionResult OperationStatus()
+        {
+            return View();
+        }
+
+        [Authorize, HttpGet]
+        public JsonResult GetCbo()
+        {
+            return Json(_sqlRepository.GetDataCollection("SELECT Id as Value,DataName AS Text FROM [dbo].[operationstatusSetting]"), JsonRequestBehavior.AllowGet);
+        }
+
+        public JsonResult GetDataDisplayUserNames(string tabName)
+        {
+            EmployeeProfile employeeProfile = new EmployeeProfile();
+            return Json(employeeProfile.GetDataDisplayUsers(tabName), JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost, Authorize]
+        public ContentResult GetOSMasterDataList(string userName)
+        {
+            EmployeeProfile employeeProfile = new EmployeeProfile();
+            var ser = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            return Content(ser.Serialize(employeeProfile.GetOS1MasterGrid(userName)), "application/json");
+        }
+
+         
+
+        [HttpGet, Authorize]
+        public ActionResult GetOSMasterCboList()
+        {
+            EmployeeProfile employeeProfile = new EmployeeProfile();
+            var data = employeeProfile.GetOSMasterColumnList();
+            return Json(data, JsonRequestBehavior.AllowGet);
+        }
+
+       
+
+        [HttpPost, Authorize]
+        public ContentResult GetOS2DataList(string userName)
+        {
+            EmployeeProfile employeeProfile = new EmployeeProfile();
+
+            var ser = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            return Content(ser.Serialize(employeeProfile.GetOS2Grid(userName)), "application/json");
+        }
+
+        [HttpGet, Authorize]
+        public ActionResult GetOS2CboList()
+        {
+            EmployeeProfile employeeProfile = new EmployeeProfile();
+            var data = employeeProfile.GetOS2ColumnList();
+            return Json(data, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost, Authorize]
+        public ContentResult GetOS2SecondDataList(string userName)
+        {
+            EmployeeProfile employeeProfile = new EmployeeProfile();
+
+            var data = employeeProfile.GetOS2SecondGrid(userName);
+            string jsonData = JsonConvert.SerializeObject(data);
+            return Content(jsonData, "application/json");
+        }
+
+       
 
 
+        [HttpGet, Authorize]
+        public ActionResult GetOS2SecondCboList()
+        {
+            EmployeeProfile employeeProfile = new EmployeeProfile();
+            var data = employeeProfile.GetOS2SecondColumnList();
+            return Json(data, JsonRequestBehavior.AllowGet);
+        }
+
+         
+        [HttpPost, Authorize]
+        public ContentResult GetProductionDataList(string userName)
+        {
+            EmployeeProfile employeeProfile = new EmployeeProfile();
+
+            //var ser = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            //return Content(ser.Serialize(employeeProfile.GetProductionData(userName)), "application/json");
+
+            var data = employeeProfile.GetProductionGrid(userName);
+            string jsonData = JsonConvert.SerializeObject(data);
+            return Content(jsonData, "application/json");
+        }
+
+
+        [HttpGet, Authorize]
+        public ActionResult GetProductionCboList()
+        {
+            EmployeeProfile employeeProfile = new EmployeeProfile();
+            var data = employeeProfile.GetProductionColumnList();
+            return Json(data, JsonRequestBehavior.AllowGet);
+        }
+
+
+        [HttpPost, Authorize]
+        public ContentResult GetWorkCenterDataList(string userName)
+        {
+            EmployeeProfile employeeProfile = new EmployeeProfile();
+
+            var ser = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            return Content(ser.Serialize(employeeProfile.GetWorkCenterGrid(userName)), "application/json");
+        }
+
+        
+
+        [HttpGet, Authorize]
+        public ActionResult GetWorkCenterCboList()
+        {
+            EmployeeProfile employeeProfile = new EmployeeProfile();
+            var data = employeeProfile.GetWorkCenterColumnList();
+            return Json(data, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost, Authorize]
+        public ActionResult GetDataList(string column, string value, string entryType)
+        {
+            string strkey = "1=1";
+            // column comes from the browser, so only known column names are allowed into the SQL text
+            string[] allowedColumns = new string[] { "Id", "DataName", "ColumnName", "Operator", "OperatorValue", "RepeatValue", "TypeText" };
+            if (string.IsNullOrEmpty(column) == false && string.IsNullOrEmpty(value) == false && Array.IndexOf(allowedColumns, column) >= 0)
+                strkey = column + " like '%" + SqlEsc(value) + "%'";
+
+            string sql = @"select top 100 * from (SELECT TT.*,CAST(NULL AS varchar(1)) TypeText /* TODO: join lookup table */,CONVERT(varchar(8),TT.StartTime,108) StartTimeText FROM [dbo].[operationstatusSetting] TT) AS TEMP WHERE " + strkey + " order by Id";
+
+            return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
+        }
+
+
+        [HttpPost, Authorize]
+        public JsonResult CreateOperationStatusSetting(Dictionary<string, object> data)
+        {
+            try
+            {
+                string smg = "";
+                DataSet dsMaster;
+                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
+
+                con.OpenDataSetThroughAdapter("select * from [dbo].[operationstatusSetting] where Id='" + SqlEsc(data["Id"]) + "'", out dsMaster, false, "1");
+
+                string _Id = "";
+
+                ConvertTimeFields(data);
+
+                #region data update
+                if (dsMaster.Tables[0].Rows.Count == 0)
+                {
+                    // Id is an IDENTITY column: SQL Server generates it, so it is not sent with the new row
+                    data.Remove("Id");
+                    AddNewRow(dsMaster.Tables[0], data);
+                    smg = AplosMessage.Insert;
+                }
+                else
+                {
+                    _Id = data["Id"].ToString();
+                    EditRow(dsMaster.Tables[0].Rows[0], data);
+                    smg = AplosMessage.Updated;
+                }
+                #endregion data update
+
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(dsMaster);
+
+                return Json(new { Error = false, Data = data, Message = smg });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+        [HttpPost, Authorize]
+        public ActionResult DeleteOperationStatusSetting(string id)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(id))
+                    throw new Exception("Select entry first");
+
+                ConnectionManager.clsConnection con = new ConnectionManager.clsConnection();
+                con.BeginTransaction();
+                con.executeQuery("delete from [dbo].[operationstatusSetting] where Id='" + SqlEsc(id) + "'");
+                con.CommitTransaction();
+
+                return Json(new { Error = false, Message = AplosMessage.Deleted }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        [HttpPost, Authorize]
+        public ActionResult GetColumnControlDataList(string column, string value, string entryType)
+        {
+            string strkey = "1=1";
+            // column comes from the browser, so only known column names are allowed into the SQL text
+            string[] allowedColumns = new string[] { "Id", "DataName", "ColumnName", "UserName"};
+            if (string.IsNullOrEmpty(column) == false && string.IsNullOrEmpty(value) == false && Array.IndexOf(allowedColumns, column) >= 0)
+                strkey = column + " like '%" + SqlEsc(value) + "%'";
+
+            string sql = @"select top 100 * from (SELECT TT.* FROM [dbo].[OperationstatusColumnDisplay] TT) AS TEMP WHERE " + strkey + " order by Id";
+
+            return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost, Authorize]
+        public JsonResult CreateOperationStatusColumnControl(Dictionary<string, object> data)
+        {
+            try
+            {
+                string smg = "";
+                DataSet dsMaster;
+                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
+
+                con.OpenDataSetThroughAdapter("select * from [dbo].[OperationstatusColumnDisplay] where Id='" + SqlEsc(data["Id"]) + "'", out dsMaster, false, "1");
+
+                string _Id = "";
+
+
+                #region data update
+                if (dsMaster.Tables[0].Rows.Count == 0)
+                {
+                    data.Remove("Id");
+                    AddNewRow(dsMaster.Tables[0], data);
+                    smg = AplosMessage.Insert;
+                }
+                else
+                {
+                    _Id = data["Id"].ToString();
+                    EditRow(dsMaster.Tables[0].Rows[0], data);
+                    smg = AplosMessage.Updated;
+                }
+                #endregion data update
+
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(dsMaster);
+
+                return Json(new { Error = false, Data = data, Message = smg });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+        [HttpPost, Authorize]
+        public ActionResult DeleteOperationStatusColumnControl(string id)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(id))
+                    throw new Exception("Select entry first");
+
+                ConnectionManager.clsConnection con = new ConnectionManager.clsConnection();
+                con.BeginTransaction();
+                con.executeQuery("delete from [dbo].[OperationstatusColumnDisplay] where Id='" + SqlEsc(id) + "'");
+                con.CommitTransaction();
+
+                return Json(new { Error = false, Message = AplosMessage.Deleted }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        // Time columns arrive from the browser as "HH:mm" text; the DataTable needs a TimeSpan (DBNull when empty)
+        private static readonly string[] TimeColumns = new string[] { "StartTime" };
+
+        private static void ConvertTimeFields(Dictionary<string, object> data)
+        {
+            foreach (string col in TimeColumns)
+            {
+                object raw;
+                if (!data.TryGetValue(col, out raw))
+                    continue;
+
+                string txt = Convert.ToString(raw);
+                if (string.IsNullOrWhiteSpace(txt))
+                {
+                    data[col] = DBNull.Value;
+                    continue;
+                }
+
+                TimeSpan ts;
+                if (!TimeSpan.TryParse(txt, out ts))
+                    throw new Exception(col + " must be a valid time (HH:mm)");
+                data[col] = ts;
+            }
+        }
+
+        private static string SqlEsc(object value)
+        {
+            return Convert.ToString(value).Replace("'", "''");
+        }
+
+        // =====================================================================
+        //  ExportController: যেকোনো গ্রিডের ডাটা একটাই মেথডে পাঠালে Excel (.xlsx) ডাউনলোড হয়
+        //
+        //  - ৫টা ট্যাবের (Master, OS2.1, OS2.2, Production, WC) সব বাটন এই একই মেথড কল করবে।
+        //  - ক্লায়েন্ট যে রো ও কলাম পাঠাবে, ঠিক সেটাই Excel-এ যাবে (গ্রিডে যা দেখছেন তা-ই)।
+        //  - Syncfusion XlsIO ব্যবহার করা হয়েছে (আপনার আপলোড স্ক্রিনগুলোর মতো)।
+        //
+        //  লাগবে (using):
+        //    System, System.Collections.Generic, System.Data, System.Globalization, System.IO,
+        //    System.Linq, System.Text, System.Text.RegularExpressions, System.Web.Mvc,
+        //    System.Web.Script.Serialization (System.Web.Extensions রেফারেন্স), Syncfusion.XlsIO
+        //
+        //  আপনার অন্য কন্ট্রোলারগুলো কোনো base controller থেকে inherit করলে `: Controller` এর জায়গায় সেটা দিন।
+        //
+        //  বড় ডেটার জন্য web.config-এ সীমা বাড়ান (নিচের মান ২০০ MB):
+        //    <system.web>
+        //      <httpRuntime maxRequestLength="204800" executionTimeout="300" />
+        //    </system.web>
+        //    <system.webServer>
+        //      <security><requestFiltering>
+        //        <requestLimits maxAllowedContentLength="209715200" />
+        //      </requestFiltering></security>
+        //    </system.webServer>
+        // =====================================================================
+
+        public class ExportColumn
+        {
+            public string Field { get; set; }   // ডেটার প্রপার্টির নাম
+            public string Title { get; set; }   // Excel হেডারে যা দেখাবে (খালি থাকলে Field)
+        }
+
+        public class ExportRequest
+        {
+            public string FileName { get; set; }
+            public string SheetName { get; set; }
+            public List<ExportColumn> Columns { get; set; }              // না দিলে প্রথম রো-এর key থেকে হবে
+            public List<Dictionary<string, object>> Rows { get; set; }
+        }
+
+        private const string XlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        private const int MaxRows = 1000000;     // Excel-এর সীমা ১,০৪৮,৫৭৬
+        private const int MaxColumns = 500;
+        private const int MaxCellChars = 32000;  // Excel সেলের সীমা ৩২,৭৬৭
+
+        // ---------------------------------------------------------------
+        //  একটাই মেথড: POST JSON { fileName, sheetName, columns:[{field,title}], rows:[{...}] }
+        // ---------------------------------------------------------------
+        [HttpPost, Authorize]
+        public ActionResult ExportToExcel()
+        {
+            try
+            {
+                string json;
+                using (var sr = new StreamReader(Request.InputStream, Encoding.UTF8))
+                    json = sr.ReadToEnd();
+
+                var ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+                ExportRequest req = ser.Deserialize<ExportRequest>(json);
+
+                if (req == null || req.Rows == null || req.Rows.Count == 0)
+                    return ExportError(400, "Export করার মতো কোনো ডেটা পাওয়া যায়নি।");
+                if (req.Rows.Count > MaxRows)
+                    return ExportError(400, "রো সংখ্যা অনেক বেশি (সর্বোচ্চ " + MaxRows + ")। ফিল্টার করে আবার চেষ্টা করুন।");
+
+                // কলাম ঠিক করা: না দিলে প্রথম রো-এর key; "$" দিয়ে শুরু হওয়া ফিল্ড (যেমন $$hashKey) বাদ
+                var cols = (req.Columns ?? new List<ExportColumn>())
+                    .Where(c => c != null && !string.IsNullOrWhiteSpace(c.Field) && !c.Field.StartsWith("$"))
+                    .ToList();
+                if (cols.Count == 0)
+                    cols = req.Rows[0].Keys.Where(k => !k.StartsWith("$"))
+                              .Select(k => new ExportColumn { Field = k, Title = k }).ToList();
+                if (cols.Count == 0)
+                    return ExportError(400, "কোনো কলাম পাওয়া যায়নি।");
+                if (cols.Count > MaxColumns)
+                    cols = cols.Take(MaxColumns).ToList();
+
+                byte[] bytes = BuildWorkbook(req, cols);
+                string fileName = SafeFileName(req.FileName);
+                return File(bytes, XlsxContentType, fileName);
+            }
+            catch (Exception ex)
+            {
+                return ExportError(500, "Excel তৈরি করতে সমস্যা: " + ex.Message);
+            }
+        }
+
+        // ---------------------------------------------------------------
+        //  Excel বানানো
+        // ---------------------------------------------------------------
+        private byte[] BuildWorkbook(ExportRequest req, List<ExportColumn> cols)
+        {
+            // ১) প্রতিটা কলামের টাইপ ঠিক করে টাইপড DataTable বানানো (সংখ্যা সংখ্যা, তারিখ তারিখ, বাকি টেক্সট)
+            var dt = new DataTable();
+            var hasTime = new bool[cols.Count];
+            for (int c = 0; c < cols.Count; c++)
+            {
+                bool ht;
+                Type t = DetectType(req.Rows, cols[c].Field, out ht);
+                hasTime[c] = ht;
+                dt.Columns.Add("c" + c, t);   // সাধারণ নাম, যাতে ডুপ্লিকেট/বিশেষ অক্ষরে সমস্যা না হয়
+            }
+
+            dt.BeginLoadData();
+            foreach (var row in req.Rows)
+            {
+                var arr = new object[cols.Count];
+                for (int c = 0; c < cols.Count; c++)
+                {
+                    object v;
+                    row.TryGetValue(cols[c].Field, out v);
+                    arr[c] = ConvertValue(v, dt.Columns[c].DataType);
+                }
+                dt.Rows.Add(arr);
+            }
+            dt.EndLoadData();
+
+            // ২) Syncfusion XlsIO দিয়ে ফাইল
+            using (ExcelEngine excelEngine = new ExcelEngine())
+            {
+                IApplication application = excelEngine.Excel;
+                application.DefaultVersion = ExcelVersion.Excel2013;
+                IWorkbook workbook = application.Workbooks.Create(1);
+                IWorksheet sheet = workbook.Worksheets[0];
+                sheet.Name = SafeSheetName(req.SheetName);
+
+                int colCount = cols.Count;
+                int lastRow = dt.Rows.Count + 1;
+
+                // হেডার
+                for (int c = 0; c < colCount; c++)
+                {
+                    string title = string.IsNullOrWhiteSpace(cols[c].Title) ? cols[c].Field : cols[c].Title;
+                    sheet[1, c + 1].Text = title;
+                }
+                IRange header = sheet.Range[1, 1, 1, colCount];
+                header.CellStyle.Font.Bold = true;
+                header.CellStyle.Font.Color = ExcelKnownColors.White;
+                header.CellStyle.Color = System.Drawing.Color.FromArgb(27, 32, 56);
+                header.WrapText = true;
+                header.RowHeight = 23;
+
+                // ডেটা (টাইপসহ)
+                sheet.ImportDataTable(dt, false, 2, 1);
+
+                // তারিখের ফরম্যাট
+                for (int c = 0; c < colCount; c++)
+                {
+                    if (dt.Columns[c].DataType == typeof(DateTime))
+                        sheet.Range[2, c + 1, lastRow, c + 1].NumberFormat = hasTime[c] ? "dd-mmm-yyyy hh:mm" : "dd-mmm-yyyy";
+                }
+
+                // প্রথম রো ফ্রিজ + ফিল্টার + কলামের প্রস্থ (প্রথম ২০০ রো দেখে, সর্বোচ্চ ৫০)
+                sheet.Range["A2"].FreezePanes();
+                sheet.AutoFilters.FilterRange = sheet.Range[1, 1, lastRow, colCount];
+                sheet.Range[1, 1, Math.Min(lastRow, 200), colCount].AutofitColumns();
+                for (int c = 1; c <= colCount; c++)
+                {
+                    if (sheet.Range[1, c].ColumnWidth > 50) sheet.Range[1, c].ColumnWidth = 50;
+                    if (sheet.Range[1, c].ColumnWidth < 8) sheet.Range[1, c].ColumnWidth = 8;
+                }
+
+                using (var ms = new MemoryStream())
+                {
+                    workbook.SaveAs(ms);
+                    workbook.Close();
+                    return ms.ToArray();
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------
+        //  টাইপ ও মান
+        // ---------------------------------------------------------------
+        private static readonly Regex IsoDate = new Regex(
+            @"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$", RegexOptions.Compiled);
+        private static readonly Regex MsDate = new Regex(
+            @"^/Date\((-?\d+)([+-]\d{4})?\)/$", RegexOptions.Compiled);
+
+        private static bool IsNum(object v)
+        {
+            return v is byte || v is sbyte || v is short || v is ushort || v is int || v is uint ||
+                   v is long || v is ulong || v is decimal || v is double || v is float;
+        }
+
+        // "2026-12-14T00:00:00" বা "/Date(1234567890000)/" হলে তারিখ
+        private static bool TryParseDate(object v, out DateTime d)
+        {
+            d = default(DateTime);
+            var s = v as string;
+            if (s == null) return false;
+
+            if (IsoDate.IsMatch(s))
+            {
+                if (!DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out d)) return false;
+                if (d.Kind == DateTimeKind.Utc) d = d.ToLocalTime();
+                return true;
+            }
+
+            var m = MsDate.Match(s);
+            if (m.Success)
+            {
+                long ms;
+                if (!long.TryParse(m.Groups[1].Value, out ms)) return false;
+                d = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(ms).ToLocalTime();
+                return true;
+            }
+            return false;
+        }
+
+        private static Type DetectType(List<Dictionary<string, object>> rows, string field, out bool hasTime)
+        {
+            bool allNum = true, allDate = true, allBool = true, any = false;
+            hasTime = false;
+
+            foreach (var r in rows)
+            {
+                object v;
+                if (!r.TryGetValue(field, out v) || v == null) continue;
+                var s = v as string;
+                if (s != null && s.Length == 0) continue;
+
+                any = true;
+                if (!IsNum(v)) allNum = false;
+                if (!(v is bool)) allBool = false;
+
+                DateTime d;
+                if (TryParseDate(v, out d)) { if (d.TimeOfDay != TimeSpan.Zero) hasTime = true; }
+                else allDate = false;
+
+                if (!allNum && !allBool && !allDate) break;
+            }
+
+            if (!any) return typeof(string);
+            if (allNum) return typeof(double);
+            if (allBool) return typeof(bool);
+            if (allDate) return typeof(DateTime);
+            return typeof(string);
+        }
+
+        private static object ConvertValue(object v, Type t)
+        {
+            if (v == null) return DBNull.Value;
+            var s = v as string;
+            if (s != null && s.Length == 0 && t != typeof(string)) return DBNull.Value;
+
+            if (t == typeof(double)) return Convert.ToDouble(v, CultureInfo.InvariantCulture);
+            if (t == typeof(bool)) return (bool)v;
+            if (t == typeof(DateTime))
+            {
+                DateTime d;
+                return TryParseDate(v, out d) ? (object)d : DBNull.Value;
+            }
+
+            // টেক্সট কলাম
+            string text;
+            if (s != null) text = s;
+            else if (v is bool) text = ((bool)v) ? "Yes" : "No";
+            else if (v is IFormattable) text = ((IFormattable)v).ToString(null, CultureInfo.InvariantCulture);
+            else text = Convert.ToString(v, CultureInfo.InvariantCulture);
+
+            if (text != null && text.Length > MaxCellChars) text = text.Substring(0, MaxCellChars);
+            return text;
+        }
+
+        // ---------------------------------------------------------------
+        //  নাম ও এরর
+        // ---------------------------------------------------------------
+        private static string SafeFileName(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) name = "Export";
+            name = Regex.Replace(name.Trim(), @"[^\w\.\- ]", "_");
+            if (!name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)) name += ".xlsx";
+            return name;
+        }
+
+        private static string SafeSheetName(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) name = "Data";
+            name = Regex.Replace(name.Trim(), @"[\\/\?\*\[\]:]", "_");
+            return name.Length > 31 ? name.Substring(0, 31) : name;
+        }
+
+        private ActionResult ExportError(int status, string message)
+        {
+            Response.StatusCode = status;
+            Response.TrySkipIisCustomErrors = true;
+            return Json(new { Error = true, Message = message });
+        }
+      
+
+        #endregion
 
     }
 }

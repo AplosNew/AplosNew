@@ -2941,13 +2941,30 @@ namespace Library.Service.HumanResources
                                 {
                                     sheet1.Range[xlsRow, iDayStatus].CellStyle.Font.Color = ExcelKnownColors.Grey_80_percent;
 
-                                    sheet1.Range[xlsRow, iOutTime].Text = "";
-                                    sheet1.Range[xlsRow, iOutTime].HorizontalAlignment = ExcelHAlign.HAlignCenter;
-                                    sheet1.Range[xlsRow, iOutTime].VerticalAlignment = ExcelVAlign.VAlignCenter;
+                                    //sheet1.Range[xlsRow, iOutTime].Text = "";
+                                    //sheet1.Range[xlsRow, iOutTime].HorizontalAlignment = ExcelHAlign.HAlignCenter;
+                                    //sheet1.Range[xlsRow, iOutTime].VerticalAlignment = ExcelVAlign.VAlignCenter;
 
-                                    sheet1.Range[xlsRow, iInTime].Text = "";
-                                    sheet1.Range[xlsRow, iInTime].HorizontalAlignment = ExcelHAlign.HAlignCenter;
-                                    sheet1.Range[xlsRow, iInTime].VerticalAlignment = ExcelVAlign.VAlignCenter;
+                                    if (dvBioDvAC[i]["InTimeShow"].ToString() != "")
+                                    {
+                                        sheet1.Range[xlsRow, iInTime].NumberFormat = "hh:mm AM/PM";
+                                        sheet1.Range[xlsRow, iInTime].DateTime = Convert.ToDateTime(dvBioDvAC[i]["InTimeShow"].ToString());
+                                        sheet1.Range[xlsRow, iInTime].HorizontalAlignment = ExcelHAlign.HAlignCenter;
+                                        sheet1.Range[xlsRow, iInTime].VerticalAlignment = ExcelVAlign.VAlignCenter;
+
+                                    }
+
+                                    if (dvBioDvAC[i]["OutTimeShow"].ToString() != "")
+                                    {
+                                        sheet1.Range[xlsRow, iOutTime].NumberFormat = "hh:mm AM/PM";
+                                        sheet1.Range[xlsRow, iOutTime].DateTime = Convert.ToDateTime(dvBioDvAC[i]["OutTimeShow"].ToString());
+                                        sheet1.Range[xlsRow, iOutTime].HorizontalAlignment = ExcelHAlign.HAlignCenter;
+                                        sheet1.Range[xlsRow, iOutTime].VerticalAlignment = ExcelVAlign.VAlignCenter;
+
+                                    }
+                                    //sheet1.Range[xlsRow, iInTime].Text = "";
+                                    //sheet1.Range[xlsRow, iInTime].HorizontalAlignment = ExcelHAlign.HAlignCenter;
+                                    //sheet1.Range[xlsRow, iInTime].VerticalAlignment = ExcelVAlign.VAlignCenter;
 
                                     sheet1.Range[xlsRow, iLateBy].Text = "";
                                     sheet1.Range[xlsRow, iLateBy].HorizontalAlignment = ExcelHAlign.HAlignCenter;
@@ -30992,7 +31009,8 @@ Where efs.EmpSystemId='" + empSystemId + @"'";
                                 LEFT OUTER JOIN HKP.Designation edsg on edsg.id=PR.DesignationID
                                 left join HKP.DesignationGroup egdsg on egdsg.id=e.GivenDesignationId
                                 LEFT OUTER JOIN HKP.LegalDesignation  ld on ld.Id=e.LegalDesignationId
-                                where ep.Id='" + plantId + @"' and efs.EmpSystemId in (select EmpSystemId from [dbo].[EmployeeFinalSettlement])";
+                                where ep.Id='" + plantId + @"' and efs.EmpSystemId in (select EmpSystemId from [dbo].[EmployeeFinalSettlement])
+order by efs.FinalSettlementDate desc";
 
                 return _sqlRepository.GetDataCollection(cmdText);
             }

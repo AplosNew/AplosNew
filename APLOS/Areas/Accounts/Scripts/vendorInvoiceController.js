@@ -398,6 +398,14 @@ function vendorInvoiceController(cboService, commonMessage, $scope, $rootScope, 
                 ShowResult("Please select Approved By!", "failure");
                 return true;
             }
+            if ($scope.voucherNOIsManually == true && $scope.voucher.VoucherNo == null) {
+                ShowResult("Please Input Voucher No!", "failure");
+                return true;
+            }
+            if ($scope.Action === "Update" && $scope.voucher.VoucherNo == null) {
+                ShowResult("Please Input Voucher No!", "failure");
+                return true;
+            }
             if ($scope.voucher.PaymentSource === "GL") {
                 var vdetailDr = $filter("filter")($scope.voucherDetailList, { TrnType: "Dr" });
                 if (vdetailDr.length === 0) {
@@ -700,12 +708,13 @@ function vendorInvoiceController(cboService, commonMessage, $scope, $rootScope, 
     function clearVoucherDetail() {
         $scope.voucherDetail = {};
     }
-
+    $scope.voucherNOIsManually = false;
     $scope.getCboVoucherTypeAccountPayableList = function () {
         cboService.getCboVoucherTypeAccountPayableList(function (result) {
             $scope.voucherTypeList = result;
             if ($scope.voucherTypeList.length === 1) {
                 $scope.voucher.VoucherTypeId = $scope.voucherTypeList[0].Value;
+                $scope.voucherNOIsManually = $scope.voucherTypeList[0].IsManually;
                 $scope.voucher.PostingDate = $filter("dateFiltering")($scope.voucherTypeList[0].LastPostingDate);
                 $scope.voucher.DocDate = $scope.voucher.PostingDate;
                 $scope.getTaxCodeByTaxYear($scope.voucher.PostingDate);
@@ -3161,6 +3170,7 @@ function vendorInvoiceController(cboService, commonMessage, $scope, $rootScope, 
 
     $scope.voucher_PaymentTerm = {
         Id: null,
+        InvoiceId: null,
         InventoryReceiveId: null,
         PaymentTermId: null,
         BaseNoOfDays: null,
@@ -3175,15 +3185,16 @@ function vendorInvoiceController(cboService, commonMessage, $scope, $rootScope, 
         DocDate: null,
         DocRefNo: null,
         Narration: null,
-        Amount: null
+        Amount: null, CompanyCurrencyRate:null
     };
 
     $scope.confirmPaymentTermUpdate = function (data) {
         $scope.voucher_PaymentTerm = data;
-        angular.element(document.querySelector('#PaymentTermUpdatePopUp')).modal('show');
+        getJournalList(data.VoucherId);
+        angular.element(document.querySelector('#InboundInvoiceUpdatePopUp')).modal('show');
     };
     $scope.closePaymentTermUpdatePopUp = function () {
-        angular.element(document.querySelector("#PaymentTermUpdatePopUp")).modal("hide");
+        angular.element(document.querySelector("#InboundInvoiceUpdatePopUp")).modal("hide");
     };
     $scope.changePaymentTerm_Update = function (id) {
         if (!baseService.isUndefinedOrNull(id)) {
@@ -3280,4 +3291,38 @@ function vendorInvoiceController(cboService, commonMessage, $scope, $rootScope, 
         return true;
     }
 
+    $scope.updateInvoice = function () {
+        if ($scope.voucher_PaymentTerm.EntityId == null || $scope.voucher_PaymentTerm.EntityId == "" || $scope.voucher_PaymentTerm.EntityId == undefined) {
+            ShowResult("Please select Entity First!!", "failure");
+        }
+        $http({
+            method: "POST",
+            url: "accounts/Invoice/UpdateVendorInvoice",
+            data: {
+                "voucherVM": $scope.voucher_PaymentTerm,
+                "voucherDetailVMList": $scope.newJVList
+            },
+            dataType: "JSON"
+        }).then(function successCallback(response) {
+            if (response.data.Error === true) {
+                ShowResult(response.data.Message, "failure");
+            }
+            else {
+                ShowResult(response.data.Message, "success");
+                if ($scope.tdsId != null) {
+                    //$scope.confirmAutoTDSPost(tdsId, data);
+                    $scope.onClickadditionalTaxPop($scope.voucherdb);
+                }
+                $scope.getData();
+                $scope.Clear();
+                $scope.invoiceId = null;
+                $scope.type = null;
+                angular.element(document.querySelector('#JournalPopUp')).modal('hide');
+            }
+        }, function errorCallback(response) {
+            ShowResult(response.status.Message, "failure");
+        });
+        return true;
+    };
+   
 }

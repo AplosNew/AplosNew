@@ -3794,6 +3794,40 @@ select 'InvoiceRemarks' , Count(Id) Value from TRN.InvoiceRemarks where CloseSta
             }
         }
 
+        public void GetEmployeeByPlant(out List<Default2> DataList, string plantid)
+        {
+            clsConnectionManager objCon = null;
+            string strSQL = "";
+            DataList = new List<Default2>();
+
+            System.Data.DataSet dsRef;
+            try
+            {
+                strSQL = @"select CONCAT(EmployeeCode, '       ' , EmployeeName) as Name  , SystemId as Value from EmployeeInformation Where EmployeeStatus = 'Active' and EmployeeCode not in ('60000064' , '60002194','60002195')  and PlantId = '" + plantid + "'";
+                objCon = new clsConnectionManager();
+                objCon.BeginTransaction();
+                objCon.getDataSet(strSQL, out dsRef);
+                objCon.CommitTransaction();
+                for (int i = 0; i < dsRef.Tables[0].Rows.Count; i++)
+                {
+                    DataList.Add(new Default2
+                    {
+                        Value = dsRef.Tables[0].Rows[i]["Value"].ToString(),
+                        Name = dsRef.Tables[0].Rows[i]["Name"].ToString(),
+
+                    });
+                }
+            }
+            catch (System.Exception ex)
+            {
+                throw (ex);
+            }
+            finally
+            {
+                objCon = null;
+            }
+        }
+
         public void GetEmployeeSystem(out List<Default3> DataList)
         {
             clsConnectionManager objCon = null;
@@ -13120,6 +13154,42 @@ left join (Select pol.Id,pol.PackingLineItemId,pol.ProductCode,pol.PONo,pol.LotN
             }
         }
 
+        public void GetEmployeeByEntity(out List<Default2> DataList, string EntityId)
+        {
+            clsConnectionManager objCon = null;
+            string strSQL = "";
+            DataList = new List<Default2>();
+
+            System.Data.DataSet dsRef;
+            try
+            {
+                strSQL = @" Select Ei.Systemid Value , CONCAT(Ei.Employeecode , '  ', Ei.EmployeeName) Name from EmployeeInformation Ei 
+                            left join mst.manpowerbudget mpb on mpb.Id = Ei.Budgetcode 
+                            where mpb.EntityId = '" + EntityId + "'";
+                objCon = new clsConnectionManager();
+                objCon.BeginTransaction();
+                objCon.getDataSet(strSQL, out dsRef);
+                objCon.CommitTransaction();
+                for (int i = 0; i < dsRef.Tables[0].Rows.Count; i++)
+                {
+                    DataList.Add(new Default2
+                    {
+                        Value = dsRef.Tables[0].Rows[i]["Value"].ToString(),
+                        Name = dsRef.Tables[0].Rows[i]["Name"].ToString(),
+
+                    });
+                }
+            }
+            catch (System.Exception ex)
+            {
+                throw (ex);
+            }
+            finally
+            {
+                objCon = null;
+            }
+        }
+
         public void GetTransportEmployee(out List<Default2> DataList, string EmpSysId)
         {
             clsConnectionManager objCon = null;
@@ -14389,7 +14459,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
         #endregion Pratibha
 
 
-       
+
         public string CreateFeedback(IEnumerable<EmployeeFeedBackModel> DataToSave)
         {
 
@@ -14651,7 +14721,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                         clsGenID genid = new clsGenID();
                         genid.GenID(TableName, out _Id);
 
-                        dr["Id"] =  _Id;
+                        dr["Id"] = _Id;
                         dr["InspectionTypeEnteryLevelId"] = item.InspectionTypeEnteryLevelId;
                         dr["InspectionId"] = item.InspectionId;
                         dr["MasterOrderItemId"] = item.MasterOrderItemId;
@@ -14834,6 +14904,10 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                         dr["QualityInchargeId"] = item.QualityInchargeId;
                         dr["ProductionInchargeId"] = item.ProductionInchargeId;
                         dr["ReportingOfficerId"] = item.ReportingOfficerId;
+                        dr["LotNumber"] = item.LotNumber;
+                        dr["ActionBy"] = item.ActionBy;
+                        dr["ForwardBy"] = item.ForwardBy;
+                        dr["UserReference"] = item.UserReference;
                         dr["AQLLevel"] = item.AQLLevel;
                         dr["AQLLevelValue"] = item.AQLLevelValue;
                         dr["LotSize"] = item.LotSize;
@@ -14977,9 +15051,329 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
             }
         }
 
-       
 
-        #endregion 
+
+        public string SaveEmployeeIssueData(IEnumerable<EmployeeIssue> DataToSave)
+        {
+            try
+            {
+                if (DataToSave == null)
+                    throw new ArgumentNullException(
+                        nameof(DataToSave), "Employee issue data is null.");
+
+                List<EmployeeIssue> items = DataToSave.ToList();
+
+                if (items.Count == 0)
+                    return "";
+
+                DataSet dsMaster;
+                string TableName = "dbo.EmployeeIssues";
+
+                ConnectionManager.DAL.ConManager con =
+                    new ConnectionManager.DAL.ConManager("1");
+
+                con.OpenDataSetThroughAdapter(
+                    "select * from " + TableName + " where 1=2",
+                    out dsMaster,
+                    false,
+                    "1");
+
+                string _Id = "";
+
+                foreach (EmployeeIssue item in items)
+                {
+                    DataRow dr = dsMaster.Tables[0].NewRow();
+
+                    clsGenID genid = new clsGenID();
+                    genid.GenID(TableName, out _Id);
+
+                    dr["Id"] = _Id;
+                    dr["EmployeeId"] = item.EmployeeId ?? "";
+                    dr["IssueId"] = item.IssueId ?? "";
+                    dr["ResponsiblePersonId"] = item.ResponsiblePersonId ?? "";
+                    dr["Addedby"] = item.AddedBy ?? "";
+                    dr["Remarks"] = item.Remarks ?? "";
+                    dr["AddedDate"] = DateTime.Now;
+
+                    dr["Status"] = "Active";
+
+                    dsMaster.Tables[0].Rows.Add(dr);
+                }
+
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(dsMaster);
+
+                return _Id;
+            }
+            catch (Exception ex)
+            {
+                throw;
+            }
+        }
+
+
+        public string UpdateEmployeeIssueData(EmployeeIssue item)
+        {
+            try
+            {
+                if (item == null)
+                    throw new ArgumentNullException(nameof(item));
+
+                if (string.IsNullOrWhiteSpace(item.Id))
+                    throw new ArgumentException("Employee Issue Id is required.");
+
+                string TableName = "dbo.EmployeeIssues";
+
+                ConnectionManager.DAL.ConManager con =
+                    new ConnectionManager.DAL.ConManager("1");
+
+                DataSet dsMaster;
+
+                // Escape the Id before using it in the SQL query
+                string issueId = item.Id.Replace("'", "''");
+
+                string query = @"
+            SELECT *
+            FROM " + TableName + @"
+            WHERE Id = N'" + issueId + @"'";
+
+                con.OpenDataSetThroughAdapter(
+                    query,
+                    out dsMaster,
+                    false,
+                    "1");
+
+                if (dsMaster.Tables.Count == 0 ||
+                    dsMaster.Tables[0].Rows.Count == 0)
+                {
+                    return "";
+                }
+
+                DataRow dr = dsMaster.Tables[0].Rows[0];
+
+                // 1. Update Responsible Person
+                dr["ResponsiblePersonId"] =
+                    item.ResponsiblePersonId ?? "";
+
+                // 2. Update Status only when provided
+                if (!string.IsNullOrWhiteSpace(item.Status))
+                {
+                    string oldStatus =
+                        dr["Status"] == DBNull.Value
+                            ? ""
+                            : dr["Status"].ToString();
+
+                    string newStatus = item.Status.Trim();
+
+                    // Update audit fields only when status actually changes
+                    if (!string.Equals(
+                            oldStatus,
+                            newStatus,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        dr["Status"] = newStatus;
+
+                        dr["Updateby"] = item.UpdatedBy ?? "";
+
+                        dr["Updatedate"] = DateTime.Now;
+                    }
+                }
+
+                // Save updated data
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(dsMaster);
+
+                return item.Id;
+            }
+            catch (Exception)
+            {
+                throw;
+            }
+        }
+
+
+
+
+
+
+        public string SaveToolIssueControl(IEnumerable<ToolIssueControl> DataToSave)
+        {
+            try
+            {
+                if (DataToSave == null)
+                    throw new ArgumentNullException(
+                        nameof(DataToSave), "Tool data is null.");
+
+                List<ToolIssueControl> items = DataToSave.ToList();
+
+                if (items.Count == 0)
+                    return "";
+
+                DataSet dsMaster;
+
+                string TableName = "[dbo].[ToolIssueControl]";
+
+                ConnectionManager.DAL.ConManager con =
+                    new ConnectionManager.DAL.ConManager("1");
+
+                con.OpenDataSetThroughAdapter(
+                    "select * from " + TableName + " where 1=2",
+                    out dsMaster,
+                    false,
+                    "1");
+
+                string _Id = "";
+
+                foreach (ToolIssueControl item in items)
+                {
+                    DataRow dr = dsMaster.Tables[0].NewRow();
+
+                    clsGenID genid = new clsGenID();
+                    genid.GenID(TableName, out _Id);
+
+                    dr["Id"] = _Id;
+                    dr["ToolItemDetailId"] = item.ToolItemDetailId ?? "";
+                    dr["IssueDateTime"] = System.DateTime.Now.ToString();
+                    dr["ByIssueId"] = item.ByIssueId ?? "";
+                    dr["ToIssueId"] = item.ToIssueId ?? "";
+                    dr["Addedby"] = item.AddedBy ?? "";
+                    dr["Remarks"] = item.Remarks ?? "";
+                    dr["AddedDate"] = System.DateTime.Now.ToString();
+                    dr["AddedFromIP"] = ":01";
+
+                    dsMaster.Tables[0].Rows.Add(dr);
+                }
+
+                // 1. Save ToolIssueControl records
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(dsMaster);
+
+                // 2. Update ToolItemDetail IsAvalable = 0
+                foreach (ToolIssueControl item in items)
+                {
+                    if (string.IsNullOrWhiteSpace(item.ToolItemDetailId))
+                        continue;
+
+                    DataSet dsTool;
+
+                    string toolId = item.ToolItemDetailId.Replace("'", "''");
+
+                    string toolQuery = @"
+                SELECT *
+                FROM dbo.ToolItemDetail
+                WHERE Id = N'" + toolId + @"'";
+
+                    con.OpenDataSetThroughAdapter(
+                        toolQuery,
+                        out dsTool,
+                        false,
+                        "1");
+
+                    if (dsTool.Tables.Count > 0 &&
+                        dsTool.Tables[0].Rows.Count > 0)
+                    {
+                        DataRow toolRow = dsTool.Tables[0].Rows[0];
+
+                        toolRow["IsAvalable"] = 0;
+
+                        clsStaticInfo toolInfo = new clsStaticInfo();
+                        toolInfo.SaveDataSets(dsTool);
+                    }
+                }
+
+                return _Id;
+            }
+            catch (Exception)
+            {
+                throw;
+            }
+        }
+
+
+
+
+        public string PostUpdateToolIssueControl(IEnumerable<ToolIssueControl> DataToSave)
+        {
+            try
+            {
+                DataSet dsMaster;
+                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
+                if (DataToSave.Count() == 0)
+                    return "";
+                List<ToolIssueControl> items = DataToSave.ToList();
+
+                var itemss = DataToSave.ToList();
+
+                con.OpenDataSetThroughAdapter("select * from [dbo].[ToolIssueControl] where UpdatedBy is null and ToolItemDetailId='" + itemss[0].ToolItemDetailId + "'", out dsMaster, false, "1");
+
+                foreach (ToolIssueControl item in DataToSave)
+                {
+                    if (dsMaster.Tables[0].Rows.Count > 0)
+                    {
+                        DataRow dr = dsMaster.Tables[0].DefaultView[0].Row;
+
+                        // DataRow dr = dsMaster.Tables[0].DefaultView[0].Row;
+                        dr.BeginEdit();
+
+                        dr["UpdatedBy"] = item.UpdatedBy;
+                        dr["UpdatedDate"] = System.DateTime.Now.ToString();
+
+
+                        dr.EndEdit();
+
+                    }
+                }
+
+
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(dsMaster);
+
+                foreach (ToolIssueControl item in items)
+                {
+                    if (string.IsNullOrWhiteSpace(item.ToolItemDetailId))
+                        continue;
+
+                    DataSet dsTool;
+
+                    string toolId = item.ToolItemDetailId.Replace("'", "''");
+
+                    string toolQuery = @"
+                SELECT *
+                FROM dbo.ToolItemDetail
+                WHERE Id = N'" + toolId + @"'";
+
+                    con.OpenDataSetThroughAdapter(
+                        toolQuery,
+                        out dsTool,
+                        false,
+                        "1");
+
+                    if (dsTool.Tables.Count > 0 &&
+                        dsTool.Tables[0].Rows.Count > 0)
+                    {
+                        DataRow toolRow = dsTool.Tables[0].Rows[0];
+
+                        toolRow["IsAvalable"] = 1;
+
+                        clsStaticInfo toolInfo = new clsStaticInfo();
+                        toolInfo.SaveDataSets(dsTool);
+                    }
+                }
+
+                string MasterId = dsMaster.Tables[0].Rows[0]["Id"].ToString();
+
+                return MasterId;
+
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+
+
+        #endregion
 
     }
 
@@ -17082,6 +17476,10 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
         public string QualityInchargeId { get; set; }
         public string ProductionInchargeId { get; set; }
         public string ReportingOfficerId { get; set; }
+        public string LotNumber { get; set; }
+        public string ActionBy { get; set; }
+        public string ForwardBy { get; set; }
+        public string UserReference { get; set; }
         public string AQLLevel { get; set; }
         public string AQLLevelValue { get; set; }
         public string LotSize { get; set; }
@@ -17142,6 +17540,39 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
         public string UpdatedBy { get; set; }
         public string UpdatedDate { get; set; }
         public string UpdatedFromIP { get; set; }
+
+    }
+
+
+    public class EmployeeIssue
+    {
+        public string Id { get; set; }
+        public string EmployeeId { get; set; }
+        public string IssueId { get; set; }
+        public string ResponsiblePersonId { get; set; }
+        public string Status { get; set; }
+        public string Remarks { get; set; }
+        public string AddedBy { get; set; }
+        public string AddedDate { get; set; }
+        public string UpdatedBy { get; set; }
+        public string UpdatedDate { get; set; }
+
+    }
+
+    public class ToolIssueControl
+    {
+        public string Id { get; set; }
+        public string ToolItemDetailId { get; set; }
+        public string IssueDateTime { get; set; }
+        public string ByIssueId { get; set; }
+        public string ToIssueId { get; set; }
+        public string ReturnDateTime { get; set; }
+        public string Remarks { get; set; }
+        public string AddedBy { get; set; }
+        public string AddedDate { get; set; }
+        public string AddedFromIP { get; set; }
+        public string UpdatedBy { get; set; }
+        public string UpdatedDate { get; set; }
 
     }
 

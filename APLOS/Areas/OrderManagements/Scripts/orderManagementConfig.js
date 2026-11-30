@@ -305,6 +305,10 @@ function OrderManagementConfig($routeProvider, $locationProvider)
             templateUrl: 'OrderManagements/productionorder/Type2',
             controller: 'productionOrderType2Controller'
         })
+        .when('/pro-order-type3', {
+            templateUrl: 'OrderManagements/productionorder/Type3',
+            controller: 'productionOrderType3Controller'
+        })
         .when('/productionOrderSchedulingParametersType2', {
             templateUrl: 'OrderManagements/ProductionOrderSchedulingParametersType1/Type2',
             controller: 'productionOrderSchedulingParametersType2Controller'
@@ -321,5 +325,47 @@ function OrderManagementConfig($routeProvider, $locationProvider)
             templateUrl: 'OrderManagements/ProductionCalendar/Type2',
             controller: 'productionCalendarType2Controller'
         })
+        .when('/production-calendar-type3', {
+            templateUrl: 'OrderManagements/ProductionCalendar/Type3',
+            controller: 'productionCalendarType3Controller'
+        })
+        .when('/packing-definition', {
+            templateUrl: 'OrderManagements/ProductionOrder/SKURegistration',
+            controller: 'SKURegistrationController'
+        })
+        .when('/packingbooking', {
+            templateUrl: 'OrderManagements/ProductionOrder/PackingBooking',
+            controller: 'PackingBookingController'
+        })
+        .when('/packercat', {
+            templateUrl: 'OrderManagements/ProductionOrder/PackerCategory',
+            controller: 'PackerCategoryController'
+        })
+        .when('/pack-dispatch', {
+            templateUrl: 'OrderManagements/ProductionOrder/Dispatch',
+            controller: 'DispatchController'
+        })
+        .when('/carton-update', {
+            templateUrl: 'OrderManagements/ProductionOrder/CartonUpdate',
+            controller: 'CartonUpdateController'
+        })
+        .when('/sku-upload', {
+            templateUrl: 'OrderManagements/masterOrder/SKUUpload',
+            controller: 'SKUUploadController'
+        })
+        .when('/sku-rp', {
+            templateUrl: 'OrderManagements/masterOrder/SKURP',
+            controller: 'SKUResponsiblePersonController'
+        })
+
+        .when('/reason-master', {
+            templateUrl: 'OrderManagements/masterOrder/ReasonMaster',
+            controller: 'ReasonMasterController'
+        })
+        .when('/mat-trans', {
+            templateUrl: 'OrderManagements/masterOrder/MaterialTran',
+            controller: 'MaterialsTransferController'
+        })
+
         ;
 }

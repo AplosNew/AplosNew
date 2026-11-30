@@ -153,7 +153,7 @@ namespace Aplos.Areas.OrderManagements.Controllers
                                 so.SODesc,So.MasterOrderId,
                                 so.Customer,so.article,PRODPR.ProductionQtyAtPR 
                                    ,ISNULL(CASE WHEN ISNULL(T1.Qty,0)>0 THEN T1.Qty ELSE PO.PlannedQty END,0)-(ISNULL(PRODPR.ProductionQtyAtPR,0)-ISNULL(PRDQ.ProductionBookedQty,0)) AS ToBePlanQty
-                                  			
+                                  ,PlanningType2LSD = (SELECT TOP 1 FORMAT(DATEADD(DAY, T2.LSDLagDays, T2.LSD), 'dd-MMM-yyyy') FROM ProductionOrderSchedulingParametersType2 AS T2 WHERE T2.ProductionOrderID = PO.Id ORDER BY T2.LSD ASC)			
   
                             FROM [TRN].[ProductionOrder] AS PO
                             JOIN [ORG].[Entity] AS EN ON PO.EntityId = EN.Id
@@ -164,8 +164,9 @@ namespace Aplos.Areas.OrderManagements.Controllers
 												SELECT s.ProductionOrderId,s.ProcessId,SUM(s.Quantity) AS ProductionQtyAtPR,MIN(s.ProductionDate) AS ProductionStartDateAtPR
 											FROM  trn.ProductionSummary S 
 											--WHERE  CONVERT(DATETIME, format(s.ProductionDate,'dd-MMM-yyyy'))<'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"'
-											GROUP BY  s.ProductionOrderId,s.ProcessId
-							) AS PRODPR ON  PRODPR.ProductionOrderId=po.id AND PRODPR.ProcessId=(select ProcessId from trn.ProductionOrderProcessSet where IsBaseProcess=1 and ProductionOrderID=po.Id)
+											where s.ProcessId='"+baseprocessid+ @"'
+GROUP BY  s.ProductionOrderId,s.ProcessId
+							) AS PRODPR ON  PRODPR.ProductionOrderId=po.id AND PRODPR.ProcessId='" + baseprocessid + @"' --(select ProcessId from trn.ProductionOrderProcessSet where IsBaseProcess=1 and ProductionOrderID=po.Id)
 							 left outer join (SELECT pod.ProductionOrderId,
                                 sum(isnull(so.ProductionBookedQty,0)) ProductionBookedQty
                                  FROM trn.SalesOrder AS so
@@ -269,7 +270,136 @@ from trn.ProductionOrderDetail AS pod JOIN  trn.SalesOrder SO ON pod.SalesOrderI
                             LEFT OUTER JOIN hkp.ProductionStatus AS S ON s.Id=po.ProductionStatusId
                             WHERE isnull(s.username,'') IN ('" + PlanningStatus.ACTIVE.ToString() + @"','" + PlanningStatus.RUNNING.ToString() + @"') AND  PO.entityid='" + entityid + @"' and PO.Id IN (SELECT DISTINCT pops.ProductionOrderId
                             FROM trn.ProductionOrderProcessSet AS pops WHERE pops.ProcessId = '" + baseprocessid
-                            + @"') ) AS TEMP WHERE " + strkey + " ORDER BY ProductionPriority";
+                            + @"')
+UNION 
+SELECT  PO.Id,PO.EntityId, PO.Remarks,s.UserName AS ProductionStatus, EN.UserName AS EntityName, PS.UserName AS ProductionStatusName,
+                        ISNULL(PO.Qty,0) AS POQuantity,ISNULL(PO.PlannedQty,0) AS SOQuantity,ISNULL(SO.SOQuantity,0) AS SavedQuantity,t1.Color,FORMAT(t1.LSD,'dd-MMM-yyyy') AS LSD,FORMAT(t1.CommitmentDate,'dd-MMM-yyyy') AS CommitmentDate,t1.TargetPerDay
+                                ,T1.ProductionPriority ,so.Material, so.Product,t1.Qty,
+                                so.ProductCategory, so.FirstShipmentDate,
+                                so.LastShipmentDate, so.buyer, so.BuyerRefNo,
+                                so.OwnRefNo, so.StyleNo, so.OwnStyleNo, so.SONo,
+                                so.SODesc,So.MasterOrderId,
+                                so.Customer,so.article,PRODPR.ProductionQtyAtPR 
+                                   ,ISNULL(CASE WHEN ISNULL(T1.Qty,0)>0 THEN T1.Qty ELSE PO.PlannedQty END,0)-(ISNULL(PRODPR.ProductionQtyAtPR,0)-ISNULL(PRDQ.ProductionBookedQty,0)) AS ToBePlanQty
+                                  ,PlanningType2LSD = (SELECT TOP 1 FORMAT(DATEADD(DAY, T2.LSDLagDays, T2.LSD), 'dd-MMM-yyyy') FROM ProductionOrderSchedulingParametersType2 AS T2 WHERE T2.ProductionOrderID = PO.Id ORDER BY T2.LSD ASC)			
+  
+                            FROM [TRN].[ProductionOrder] AS PO
+                            JOIN [ORG].[Entity] AS EN ON PO.EntityId = EN.Id
+                            LEFT JOIN [HKP].[ProductionStatus] AS PS ON PO.EntityId = PS.Id
+                            INNER JOIN ProductionOrderSchedulingParametersType1 t1 ON t1.ProductionOrderID=po.Id
+
+                             LEFT OUTER JOIN (
+												SELECT s.ProductionOrderId,s.ProcessId,SUM(s.Quantity) AS ProductionQtyAtPR,MIN(s.ProductionDate) AS ProductionStartDateAtPR
+											FROM  trn.ProductionSummary S 
+											--WHERE  CONVERT(DATETIME, format(s.ProductionDate,'dd-MMM-yyyy'))<'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"'
+where s.ProcessId='" + baseprocessid + @"'											
+GROUP BY  s.ProductionOrderId,s.ProcessId
+							) AS PRODPR ON  PRODPR.ProductionOrderId=po.id AND PRODPR.ProcessId='" + baseprocessid + @"' --(select ProcessId from trn.ProductionOrderProcessSet where IsBaseProcess=1 and ProductionOrderID=po.Id)
+							 left outer join (SELECT pod.ProductionOrderId,
+                                sum(isnull(so.ProductionBookedQty,0)) ProductionBookedQty
+                                 FROM trn.SalesOrder AS so
+                                INNER JOIN trn.ProductionOrderDetail AS pod ON pod.SalesOrderId=so.Id
+
+                                GROUP BY pod.ProductionOrderId
+                            ) AS PRDQ ON PRDQ.ProductionOrderId=T1.ProductionOrderId
+                            LEFT OUTER  JOIN (select
+                                                    pod.ProductionOrderId, sum(so.Qty) AS SOQuantity, Min(so.DeliveryDate) FirstShipmentDate
+													,Max(so.DeliveryDate) LastShipmentDate,
+                                                    MasterOrderId=STUFF((select distinct ','+XMOI.MasterOrderId from 
+								                            trn.MasterOrderItem XMOI 	 
+								                            INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
+								                            INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							                            where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
+											 
+					                                BuyerRefNo =STUFF((select distinct ','+XMOI.BuyerReferenceNo from 
+																			trn.MasterOrder XMOI 	 
+								                                INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id	 
+								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id  
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
+
+                                                    OwnRefNo =STUFF((select distinct ','+XMOI.OwnReferenceNo from 
+																			trn.MasterOrder XMOI 	 
+								                                INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id	 
+								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id  
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
+
+													StyleNo=STUFF((select distinct ','+XMOI.BuyerReferenceNo from 
+																			trn.MasterOrderItem XMOI 	  
+								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id  
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
+	                                                
+                                                    OwnStyleNo=STUFF((select distinct ','+XMOI.OwnReferenceNo from 
+																			trn.MasterOrderItem XMOI 	  
+								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id  
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
+
+                                                    SONo=STUFF((select distinct ','+sox.Id from 
+								                                trn.MasterOrderItem XMOI 	 
+								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
+
+                                                    SODesc=STUFF((select distinct ','+sox.[Description] from 
+								                                trn.MasterOrderItem XMOI 	 
+								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
+
+                                                    buyer=STUFF((select distinct ','+XB.UserName from 
+	                                                    trn.SalesOrder XSO 
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
+		                                                    left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
+		                                                    left outer join [HKP].Buyer XB on XB.Id=XMO.BuyerId
+			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
+
+
+                                                    Customer=STUFF((select distinct ','+XP.UserName from 
+		                                                    trn.SalesOrder XSO 
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
+		                                                    left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
+		                                                    left outer join [HKP].[Party] Xp on XP.Id=XMO.PartyId
+			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+													,Material=STUFF((select distinct ', '+mm.UserName from 
+		                                                    trn.SalesOrder XSO 
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
+		                                                    left outer join mst.MaterialMaster mm on mm.id=XMOI.MaterialMasterId
+			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                                                     ,Article=STUFF((select distinct ', '+mm.StandardName from 
+		                                                    trn.SalesOrder XSO 
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
+		                                                    left outer join mst.MaterialMasterarticle mm on mm.id=XMOI.ArticleId
+			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+													,Product=STUFF((select distinct ', '+Pm.UserName from 
+		                                                    trn.SalesOrder XSO 
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
+		                                                    left outer join mst.MaterialMaster mm on mm.id=XMOI.MaterialMasterId
+															left outer join trn.ProductDefinition AS pd ON pd.MaterialMasterId=mm.Id
+                                                    left outer join [MST].[ProductMaster] PM on pm.id=pd.ProductMasterId
+			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+													,ProductCategory=STUFF((select distinct ', '+pc.UserName from 
+		                                                    trn.SalesOrder XSO 
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
+		                                                    left outer join mst.MaterialMaster mm on mm.id=XMOI.MaterialMasterId
+															left outer join trn.ProductDefinition AS pd ON pd.MaterialMasterId=mm.Id
+                                                    left outer join [MST].[ProductMaster] PM on pm.id=pd.ProductMasterId
+                                                    left outer join [HKP].[ProductCategory] PC on pc.Id=pm.ProductCategoryId
+			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+from trn.ProductionOrderDetail AS pod JOIN  trn.SalesOrder SO ON pod.SalesOrderId=so.Id group by pod.ProductionOrderId) AS SO ON so.ProductionOrderId=po.Id
+                            LEFT OUTER JOIN hkp.ProductionStatus AS S ON s.Id=po.ProductionStatusId
+                            WHERE isnull(s.username,'') IN ('" + PlanningStatus.ACTIVE.ToString() + @"','" + PlanningStatus.RUNNING.ToString() + @"') AND  PO.entityid IN(Select EntityId from TRN.ProductionOrder Where PlanningType1=1 AND PO.PlanningType2=1) and PO.Id IN (SELECT DISTINCT pops.ProductionOrderId
+                            FROM trn.ProductionOrderProcessSet AS pops WHERE pops.ProcessId = '" + baseprocessid
+                            + @"')
+) AS TEMP WHERE " + strkey + " ORDER BY ProductionPriority";
 
             return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
         }
@@ -414,11 +544,11 @@ from trn.ProductionOrderDetail AS pod JOIN  trn.SalesOrder SO ON pod.SalesOrderI
         }
 
         [HttpGet, Authorize]
-        public ActionResult GetProductionReference(string productionOrderId)
+        public ActionResult GetProductionReference(string productionOrderId, string processid)
         {
             Library.Planning.PlanningType1.PlanningType1Scheduler sch = new Library.Planning.PlanningType1.PlanningType1Scheduler();
 
-            return Json(_sqlRepository.GetDataCollection(sch.GetProductionReference(productionOrderId), null), JsonRequestBehavior.AllowGet);
+            return Json(_sqlRepository.GetDataCollection(sch.GetProductionReference(productionOrderId, processid), null), JsonRequestBehavior.AllowGet);
         }
 
         [HttpPost]
@@ -618,7 +748,7 @@ from trn.ProductionOrderDetail AS pod JOIN  trn.SalesOrder SO ON pod.SalesOrderI
                         WHERE po.Id NOT IN (SELECT ProductionOrderSchedulingParametersType1.ProductionOrderID
                       FROM ProductionOrderSchedulingParametersType1)
                             AND 
-isnull(S.username,'')<>'" + PlanningStatus.CLOSED.ToString() + @"' AND  po.entityid='" + entityid + @"' and PO.Id IN (SELECT DISTINCT pops.ProductionOrderId
+isnull(S.username,'')<>'" + PlanningStatus.CLOSED.ToString() + @"' AND  po.entityid='" + entityid + @"' AND PO.PlanningType1 = 1  Or PO.PlanningType2 = 1 and PO.Id IN (SELECT DISTINCT pops.ProductionOrderId
                             FROM trn.ProductionOrderProcessSet AS pops WHERE pops.ProcessId = '" + baseprocessid + @"')) AS TEMP where " + strKey;
 
             return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
@@ -1092,6 +1222,18 @@ isnull(S.username,'')<>'" + PlanningStatus.CLOSED.ToString() + @"' AND  po.entit
             return Json(_productionOrderService.GetWorkCenterList(entityidList, processid), JsonRequestBehavior.AllowGet);
         }
 
+
+        [HttpGet, Authorize]
+        public JsonResult GetType2WorkCenterList(string entityIds, string processid, string wcgId)
+        {
+            DataTable dt = _sqlRepository.GetDataTable(EntityList());
+            string[] entityidList = new string[dt.Rows.Count];
+            for (int i = 0; i < dt.Rows.Count; i++)
+                entityidList[i] = dt.Rows[i]["Id"].ToString();
+
+            return Json(_productionOrderService.GetType2WorkCenterList(entityidList, processid, wcgId), JsonRequestBehavior.AllowGet);
+        }
+
         [HttpGet, Authorize]
         public JsonResult GetWorkCenterNewList(string entityIds, string processid)
         {
@@ -1147,6 +1289,7 @@ isnull(S.username,'')<>'" + PlanningStatus.CLOSED.ToString() + @"' AND  po.entit
                                 WHERE PWCM.ProductionOrderId='" + productionOrderId + "' ORDER BY p.UserName,e.UserName,wcm.sequence";
             return Json(_sqlRepository.GetDataCollection(_sql), JsonRequestBehavior.AllowGet);
         }
+
         [HttpPost]
         public JsonResult Create(ProductionOrderSchedulingParametersType1 parameter, string ProductionStatusId, List<ProductionOrderWorkCenter> workcenterlist, List<RunningOrderWorkCenter> runningworkcenterlist)
         {
@@ -1291,7 +1434,7 @@ SELECT ept.EntityId FROM hkp.EntityProcessTag AS ept WHERE ept.ProcessId IN (SEL
 
                 sql = @"SELECT e.* FROM PlanningTypes AS pt 
 INNER JOIN [ORG].[Entity] E on E.id=pt.EntityId
-WHERE PT.PlanningType='PlanningType1' AND pt.CompanyGroupId='"+identity.CompanyGroupId+"'  AND pt.PlantId='"+identity.PlantId+"' And pt.BaseProcessId='"+processId+"'";
+WHERE PT.PlanningType='PlanningType1' AND pt.CompanyGroupId='" + identity.CompanyGroupId + "'  AND pt.PlantId='" + identity.PlantId + "' And pt.BaseProcessId='" + processId + "'";
 
 
 
@@ -2110,13 +2253,19 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
                 dtWorkCenter.DefaultView.RowFilter = null;
                 DataTable dvDistinctEntity = dtWorkCenter.DefaultView.ToTable(true, "EntityId");
 
-                Dictionary<string, DataTable> dicCalendar = dtProductionCalendar(System.DateTime.Now, 1500, processid, ProcessingEntities);
+                productionOrders = dtProductionParameters(ProcessingEntities, processid);
+
+                string EntityIdsString = string.Join(",", productionOrders.AsEnumerable()
+    .Select(r => "'" + r["EntityId"].ToString() + "'")
+    .Distinct()
+    .ToArray());
+
+                Dictionary<string, DataTable> dicCalendar = dtProductionCalendar(System.DateTime.Now, 1500, processid, EntityIdsString);
                 DataTable dtCalendar = new DataTable("Temp");
-                productionOrders = dtProductionParameters(ProcessingEntities);
                 for (int i = 0; i < productionOrders.Rows.Count; i++)
                 {
                     var poid = productionOrders.Rows[i]["ProductionOrderID"].ToString();
-                    if (poid == "2519")
+                    if (poid == "26594")
                     {
 
                     }
@@ -2125,8 +2274,10 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
                     sbLog = new StringBuilder();
                     SendNotification("Simulating production order#" + productionOrders.Rows[i]["ProductionOrderID"].ToString(), i, productionOrders.Rows.Count);
                     sbLog.AppendLine("Starting simulation for production order#" + productionOrders.Rows[i]["ProductionOrderID"].ToString());
-                    DateTime startDate = Convert.ToDateTime(Convert.ToDateTime(productionOrders.Rows[i]["LSD"].ToString()).ToString("dd-MMM-yyyy"));
-                    DateTime LSD = Convert.ToDateTime(Convert.ToDateTime(productionOrders.Rows[i]["LSD"].ToString()).ToString("dd-MMM-yyyy"));
+                   // DateTime startDate = Convert.ToDateTime(Convert.ToDateTime(productionOrders.Rows[i]["LSD"].ToString()).ToString("dd-MMM-yyyy"));
+                   // DateTime LSD = Convert.ToDateTime(Convert.ToDateTime(productionOrders.Rows[i]["LSD"].ToString()).ToString("dd-MMM-yyyy"));
+                    DateTime startDate = Convert.ToDateTime(productionOrders.Rows[i]["LSD"].ToString()).Date;
+                    DateTime LSD = Convert.ToDateTime(productionOrders.Rows[i]["LSD"].ToString()).Date;
                     double DaysToReachTheTarget = clsStaticInfo.dbl(productionOrders.Rows[i]["DayToReachTheTarget"].ToString());
                     DaysToBeAddedForLineChange = (int)DaysToReachTheTarget - 1;
 
@@ -2282,10 +2433,11 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
                                 {
                                     dtCalendar = dicCalendar[BestLine["EntityId"].ToString()];
 
-                                    dtCalendar.DefaultView.RowFilter = "WorkingDate>#" + Convert.ToDateTime(BestLine["LastProductionDate"].ToString()).ToString("dd-MMM-yyyy") + "#";
+                                    //dtCalendar.DefaultView.RowFilter = "WorkingDate>#" + Convert.ToDateTime(BestLine["LastProductionDate"].ToString()).ToString("dd-MMM-yyyy") + "#";
+                                    dtCalendar.DefaultView.RowFilter = "WorkingDate>#" + Convert.ToDateTime(BestLine["LastProductionDate"].ToString()).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + "#";
                                     if (dtCalendar.DefaultView.Count == 0)
                                     {
-                                        throw new Exception("Production calendar does not support date after " + Convert.ToDateTime(BestLine["LastProductionDate"].ToString()).ToString("dd-MMM-yyyy"));
+                                        throw new Exception("Production calendar does not support date after " + Convert.ToDateTime(BestLine["LastProductionDate"].ToString()).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
                                     }
 
                                 }
@@ -2295,7 +2447,7 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
                                     {
                                         dtCalendar = dicCalendar[dvDistinctEntity.Rows[ENT]["EntityId"].ToString()];
 
-                                        dtCalendar.DefaultView.RowFilter = "WorkingDate>#" + startDate + "#";
+                                        dtCalendar.DefaultView.RowFilter = "WorkingDate>#" + startDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + "#";
                                         if (dtCalendar.DefaultView.Count == 0)
                                         {
                                             throw new Exception("Production calendar does not support date after " + startDate);
@@ -2303,7 +2455,8 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
                                     }
                                     BestLine = drBestLine(tempdate, productionOrders.Rows[i]["MaterialMasterId"].ToString(), dtWorkCenter, LastProductionLineID);
                                     dtCalendar = dicCalendar[BestLine["EntityId"].ToString()];
-                                    dtCalendar.DefaultView.RowFilter = "WorkingDate>#" + startDate + "#";
+                                    dtCalendar.DefaultView.RowFilter = "WorkingDate>#" + startDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + "#";
+                                    
                                 }
 
                                 double tempQty = TotalOrderQuantity;
@@ -2371,8 +2524,8 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
 
 
                             // DateTime LSDForLine = startDate;
-                            dtCalendar.DefaultView.RowFilter = "WorkingDate>=#" + startDate.ToString("dd-MMM-yyyy") + "#";
-
+                            //dtCalendar.DefaultView.RowFilter = "WorkingDate>=#" + startDate.ToString("dd-MMM-yyyy") + "#";
+                            dtCalendar.DefaultView.RowFilter = "WorkingDate>=#" + startDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)+ "#";
 
                             if (productionOrders.Rows[i]["MaterialMasterId"].ToString() != BestLine["MaterialMasterId"].ToString())
                             {
@@ -2389,14 +2542,16 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
 
                         try
                         {
-                            LSDForLine = Convert.ToDateTime(dtCalendar.DefaultView[Index]["WorkingDate"].ToString());//there is no relationship but index number
+                            //LSDForLine = Convert.ToDateTime(dtCalendar.DefaultView[Index]["WorkingDate"].ToString());//there is no relationship but index number
+                            LSDForLine = (DateTime)dtCalendar.DefaultView[Index]["WorkingDate"];
 
                         }
                         catch (Exception ex)
                         {
                             string Error = string.Format("System cannot render calendar after {0} for production order#{1}",
-                               LSDForLine.ToString("dd-MMM-yyyy"),
-                                productionOrders.Rows[i]["ProductionOrderID"].ToString()).ToString();
+                               //LSDForLine.ToString("dd-MMM-yyyy"),
+                               LSDForLine.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                            productionOrders.Rows[i]["ProductionOrderID"].ToString()).ToString();
                             throw new Exception(Error);
                         }
 
@@ -2446,11 +2601,12 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
                         _ProductionBlock.Add(entry);
 
 
-                        BestLine["LastProductionDate"] = LSDForLine.ToString("dd-MMM-yyyy");
+                        //BestLine["LastProductionDate"] = LSDForLine.ToString("dd-MMM-yyyy");
+                        BestLine["LastProductionDate"] = LSDForLine.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
                         DataRow[] drSameLine = dtWorkCenter.Select("WorkCenterMasterId='" + BestLine["WorkCenterMasterId"].ToString() + "'");
                         foreach (DataRow drTempSameLine in drSameLine)
                         {
-                            drTempSameLine["LastProductionDate"] = LSDForLine.ToString("dd-MMM-yyyy");
+                            drTempSameLine["LastProductionDate"] = LSDForLine.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
                         }
 
                         TotalOrderQuantity = TotalOrderQuantity - entry.Quantity;
@@ -2537,7 +2693,7 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
             {
                 SendNotification(ex.ToString());
                 _lock.UnlockProcess();
-                string x = ex.Message;
+                string x = ex.Message + ex.StackTrace;
                 throw (ex);
             }
             finally
@@ -3481,7 +3637,122 @@ INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId) AS K ON k.Pro
         }
 
 
-        private DataTable dtProductionParameters(string entityid)
+        private DataTable dtType2AllAvailableWrokcenters(string entityid, string processid)
+        {
+
+            string sql = @"SELECT WC.* FROM  [SCS].[WorkCenterMaster] WC WHERE WC.EntityId IN(" + entityid + @") AND WC.ProcessId='" + processid + @"' AND WC.[Active]=1";
+            DataTable dtWorkCenter = _sqlRepository.GetDataTable(sql);
+
+
+
+            //final block for all workcenters with last production date
+            string workcenterlist = "''";
+            for (int i = 0; i < dtWorkCenter.Rows.Count; i++)
+                workcenterlist += ",'" + dtWorkCenter.Rows[i]["ID"].ToString() + "'";
+
+
+            //GETDATE()-1
+            sql = @"SELECT WC.Id AS WorkCenterMasterId,WC.EntityId,WC.UserName AS WorkCenter,WC.StandardTimePerDay,WC.NoOfWorkStation, p.MaterialMasterId,WC.ProcessID,
+                   -- FORMAT(ISNULL(p.ProductionDate,dateadd(DAY,-1, CONVERT(DATE, CASE WHEN ISNULL(e.StartDate,'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"')<='" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"' THEN '" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"' ELSE e.StartDate END))),'dd-MMM-yyyy') AS LastProductionDate,0 AS LastStyleRunningFor,
+                    FORMAT(dateadd(DAY,-1, CONVERT(DATE, CASE WHEN ISNULL(e.StartDate,'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"')<='" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"' THEN '" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"' ELSE e.StartDate END)),'dd-MMM-yyyy') AS LastProductionDate,0 AS LastStyleRunningFor,
+                           p.Quantity,0 AS CurrentPRQty--, p.ProductionHours
+                      FROM [SCS].[WorkCenterMaster] WC 
+                      INNER JOIN (SELECT WorkCenterMasterId,MAX(StartDate) AS StartDate FROM [SCS].[WorkCenterMasterEffectiveDate] GROUP BY WorkCenterMasterId) E ON e.WorkCenterMasterId=WC.Id
+                    LEFT OUTER JOIN 
+                    (
+		                    SELECT  * FROM (	
+					                    SELECT dense_rank() OVER (PARTITION BY t.WorkCenterMasterId ORDER BY t.ProductionDate DESC) AS RANK,
+					                    t.WorkCenterMasterId,t.ProductionDate,t.Quantity,t.MaterialMasterId
+					                    FROM (SELECT t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId,SUM(t.Quantity) AS Quantity,t.SubProductionOrderId
+					                      FROM trn.ProductionSummary t 
+					                    INNER JOIN [TRN].[ProductionOrder] P ON p.Id=t.ProductionOrderID
+					                    LEFT OUTER JOIN (SELECT DISTINCT pod.ProductionOrderId,mm.Id AS MaterialMasterId
+FROM trn.ProductionOrderDetail AS pod
+INNER JOIN(SELECT distinct pod.ProductionOrderId,(select top(1) SalesOrderId from trn.ProductionOrderDetail where ProductionOrderId=POD.ProductionOrderId) SOId
+FROM trn.ProductionOrderDetail POD) A ON A.ProductionOrderId=pod.ProductionOrderId
+INNER JOIN trn.SalesOrder AS so ON A.SOId=so.Id
+INNER JOIN trn.MasterOrderItem AS moi ON moi.Id=so.MasterOrderItemId
+INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId) AS K ON k.ProductionOrderId=p.Id
+                                    where t.ProductionDate<'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"'
+					                    GROUP BY t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId,t.SubProductionOrderId) AS T
+		                    ) AS K WHERE K.[RANK]=1
+                    ) AS P ON p.WorkCenterMasterId=wc.Id
+                    WHERE WC.[Active]=1 AND WC.Id IN (" + workcenterlist + ")";
+            dtWorkCenter = _sqlRepository.GetDataTable(sql);
+
+
+
+            string sqlLastRunningDays = @"SELECT *
+                    FROM ( SELECT dense_rank() OVER (PARTITION BY t.WorkCenterMasterId ORDER BY t.ProductionDate DESC) AS LW,
+					                    t.WorkCenterMasterId,t.ProductionDate,t.Quantity,0 AS CurrentPRQty, t.MaterialMasterId
+                           from (SELECT t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId,SUM(t.Quantity) AS Quantity,t.SubProductionOrderId
+					                      FROM trn.ProductionSummary t 
+					                    INNER JOIN [TRN].[ProductionOrder] P ON p.Id=t.ProductionOrderID
+					                    LEFT OUTER JOIN (SELECT DISTINCT pod.ProductionOrderId,mm.Id AS MaterialMasterId
+FROM trn.ProductionOrderDetail AS pod
+INNER JOIN(SELECT distinct pod.ProductionOrderId,(select top(1) SalesOrderId from trn.ProductionOrderDetail where ProductionOrderId=POD.ProductionOrderId) SOId
+FROM trn.ProductionOrderDetail POD) A ON A.ProductionOrderId=pod.ProductionOrderId
+INNER JOIN trn.SalesOrder AS so ON A.SOId=so.Id
+INNER JOIN trn.MasterOrderItem AS moi ON moi.Id=so.MasterOrderItemId
+INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId) AS K ON k.ProductionOrderId=p.Id
+                                        WHERE p.EntityId IN(" + entityid + @") AND t.ProductionDate<'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"'
+					                    GROUP BY t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId,t.SubProductionOrderId) AS T
+                        ) AS T  
+                    WHERE LW<=(SELECT MAX(T1.DayToReachTheTarget*10)
+                   FROM ProductionOrderSchedulingParametersType2 AS T1 
+                  INNER JOIN trn.ProductionOrder AS po ON t1.ProductionOrderID=po.Id WHERE po.EntityId IN(" + entityid + @")
+                    )";
+
+
+            DataTable dtWorkCenterProductionHistory = _sqlRepository.GetDataTable(sqlLastRunningDays);
+            DataView dvtemp = new DataView(dtWorkCenterProductionHistory);
+
+            Dictionary<string, int> distinctWorkCenter = new Dictionary<string, int>();
+
+            for (int i = 0; i < dtWorkCenterProductionHistory.Rows.Count; i++)
+            {
+
+                if (distinctWorkCenter.ContainsKey(dtWorkCenterProductionHistory.Rows[i]["WorkCenterMasterId"].ToString() + dtWorkCenterProductionHistory.Rows[i]["MaterialMasterId"].ToString()) == false)
+                {
+                    //if (dtWorkCenterProductionHistory.Rows[i]["WorkCenterMasterId"].ToString() == "7")
+                    //{
+
+                    //}
+
+                    dvtemp.RowFilter = "MaterialMasterId='" + dtWorkCenterProductionHistory.Rows[i]["MaterialMasterId"].ToString() + "' AND WorkCenterMasterId='" + dtWorkCenterProductionHistory.Rows[i]["WorkCenterMasterId"].ToString() + "'";
+                    string materialmasterid = dtWorkCenterProductionHistory.Rows[i]["MaterialMasterId"].ToString();
+                    int ReverseCountDays = 0;
+                    int PreviousRowSerial = 0;
+                    for (int R = 0; R < dvtemp.Count; R++)
+                    {
+                        PreviousRowSerial++;
+                        if (clsStaticInfo.dbl(dvtemp[R]["LW"].ToString()) == PreviousRowSerial)
+                        {
+                            if (materialmasterid == dtWorkCenterProductionHistory.Rows[i]["MaterialMasterId"].ToString())
+                                ReverseCountDays++;
+                            else
+                                break;
+                        }
+                    }
+
+
+                    dtWorkCenter.DefaultView.RowFilter = "MaterialMasterId='" + dtWorkCenterProductionHistory.Rows[i]["MaterialMasterId"].ToString() + "' AND WorkCenterMasterId='" + dtWorkCenterProductionHistory.Rows[i]["WorkCenterMasterId"].ToString() + "'";
+                    if (dtWorkCenter.DefaultView.Count > 0)
+                        dtWorkCenter.DefaultView[0].Row["LastStyleRunningFor"] = ReverseCountDays;
+
+
+                    distinctWorkCenter.Add(dtWorkCenterProductionHistory.Rows[i]["WorkCenterMasterId"].ToString() + dtWorkCenterProductionHistory.Rows[i]["MaterialMasterId"].ToString(), ReverseCountDays);
+                }
+
+            }
+
+
+
+
+            return dtWorkCenter;
+        }
+
+        private DataTable dtProductionParameters(string entityid, string processid)
         {
 
             var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
@@ -3541,9 +3812,10 @@ INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId
 							LEFT OUTER JOIN (
 												SELECT s.ProductionOrderId,s.ProcessId,SUM(s.Quantity) AS ProductionQtyAtPR,MIN(s.ProductionDate) AS ProductionStartDateAtPR
 											FROM  trn.ProductionSummary S 
-											WHERE  CONVERT(DATETIME, format(s.ProductionDate,'dd-MMM-yyyy'))<'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"'
+											--WHERE  CONVERT(DATETIME, format(s.ProductionDate,'dd-MMM-yyyy'))<'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"'
+                                            WHERE  CONVERT(DATE, s.ProductionDate) < '" + System.DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + @"'
 											GROUP BY  s.ProductionOrderId,s.ProcessId
-							) AS PRODPR ON  PRODPR.ProductionOrderId=po.id AND PRODPR.ProcessId=(select ProcessId from trn.ProductionOrderProcessSet where IsBaseProcess=1 and ProductionOrderID=po.Id)
+							) AS PRODPR ON  PRODPR.ProductionOrderId=po.id AND PRODPR.ProcessId=(select ProcessId from trn.ProductionOrderProcessSet where ProcessId='"+processid+@"' and ProductionOrderID=po.Id)
 							
                             left outer join (SELECT pod.ProductionOrderId,
                                 sum(isnull(so.ProductionBookedQty,0)) ProductionBookedQty
@@ -3555,8 +3827,51 @@ INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId
 							
 
                             WHERE 
-                       po.EntityId IN(" + entityid + @")  AND ps.UserName IN ('" + PlanningStatus.ACTIVE.ToString() + @"','" + PlanningStatus.RUNNING.ToString() + @"')
-                            ORDER BY ps.UserName DESC, t1.ProductionPriority ASC";
+                       po.EntityId IN(" + entityid + @") AND ps.UserName IN ('" + PlanningStatus.ACTIVE.ToString() + @"','" + PlanningStatus.RUNNING.ToString() + @"')
+                            UNION 
+SELECT  PO.EntityId, PO.Remarks,s.UserName AS ProductionStatus, EN.UserName AS EntityName, PS.UserName AS ProductionStatusName,mm.MaterialMasterId,
+                            --ISNULL(PO.PlannedQty,0)-ISNULL(PRODPR.ProductionQtyAtPR,0) AS SOQuantity,ISNULL(PRODPR.ProductionQtyAtPR,0) AS ProductionQty,
+                            ISNULL(CASE WHEN ISNULL(T1.Qty,0)>0 THEN T1.Qty ELSE PO.PlannedQty END,0)-(ISNULL(PRODPR.ProductionQtyAtPR,0)-ISNULL(PRDQ.ProductionBookedQty,0)) AS SOQuantity,ISNULL(PRODPR.ProductionQtyAtPR,0) AS ProductionQty,
+                           t1.*
+                                                            FROM [TRN].[ProductionOrder] AS PO
+                                                        JOIN [ORG].[Entity] AS EN ON PO.EntityId = EN.Id
+                                                        INNER JOIN (
+														SELECT DISTINCT pod.ProductionOrderId,mm.Id AS MaterialMasterId
+FROM trn.ProductionOrderDetail AS pod
+INNER JOIN(SELECT distinct pod.ProductionOrderId,(select top(1) SalesOrderId from trn.ProductionOrderDetail where ProductionOrderId=POD.ProductionOrderId) SOId
+FROM trn.ProductionOrderDetail POD) A ON A.ProductionOrderId=pod.ProductionOrderId
+INNER JOIN trn.SalesOrder AS so ON A.SOId=so.Id
+INNER JOIN trn.MasterOrderItem AS moi ON moi.Id=so.MasterOrderItemId
+INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId
+							) AS MM ON mm.ProductionOrderId=po.Id
+                            LEFT JOIN [HKP].[ProductionStatus] AS PS ON PO.ProductionStatusId = PS.Id
+                            INNER JOIN ProductionOrderSchedulingParametersType1 t1 ON t1.ProductionOrderID=po.Id
+                            LEFT OUTER  JOIN (SELECT pod.ProductionOrderId,SUM(so.Qty) AS Qty
+                                                FROM trn.SalesOrder AS so
+                            INNER JOIN trn.ProductionOrderDetail AS pod ON pod.SalesOrderId=so.Id GROUP BY pod.ProductionOrderId) AS SO ON so.ProductionOrderId=po.Id
+                            LEFT OUTER JOIN hkp.ProductionStatus AS S ON s.Id=po.ProductionStatusId
+                           
+							--production at PR Level
+							LEFT OUTER JOIN (
+												SELECT s.ProductionOrderId,s.ProcessId,SUM(s.Quantity) AS ProductionQtyAtPR,MIN(s.ProductionDate) AS ProductionStartDateAtPR
+											FROM  trn.ProductionSummary S 
+											--WHERE  CONVERT(DATETIME, format(s.ProductionDate,'dd-MMM-yyyy'))<'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"'
+                                            WHERE  CONVERT(DATE, s.ProductionDate) < '" + System.DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + @"'
+											GROUP BY  s.ProductionOrderId,s.ProcessId
+							) AS PRODPR ON  PRODPR.ProductionOrderId=po.id AND PRODPR.ProcessId=(select ProcessId from trn.ProductionOrderProcessSet where ProcessId='" + processid + @"' and ProductionOrderID=po.Id)
+							
+                            left outer join (SELECT pod.ProductionOrderId,
+                                sum(isnull(so.ProductionBookedQty,0)) ProductionBookedQty
+                                 FROM trn.SalesOrder AS so
+                                INNER JOIN trn.ProductionOrderDetail AS pod ON pod.SalesOrderId=so.Id
+
+                                GROUP BY pod.ProductionOrderId
+                            ) AS PRDQ ON PRDQ.ProductionOrderId=T1.ProductionOrderId
+							
+
+                            WHERE 
+                       po.EntityId IN(Select EntityId from TRN.ProductionOrder Where PlanningType1=1 AND PO.PlanningType2=1) AND ps.UserName IN ('" + PlanningStatus.ACTIVE.ToString() + @"','" + PlanningStatus.RUNNING.ToString() + @"')
+ORDER BY ps.UserName DESC, t1.ProductionPriority ASC";
             DataTable _dtProductionParameters = _sqlRepository.GetDataTable(sql);
 
             return _dtProductionParameters;
@@ -3569,7 +3884,8 @@ INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId
 dense_rank() OVER (PARTITION BY ppc.EntityID ORDER BY EntityID,ppc.WorkingDate)
 AS rnk,ppc.*
                                      FROM ProductionPlanningCalendar AS ppc 
-                            WHERE ppc.WorkingDate>='" + startDate.ToString("dd-MMM-yyyy") + @"' AND ppc.WorkingHours>0 
+                           -- WHERE ppc.WorkingDate>='" + startDate.ToString("dd-MMM-yyyy") + @"' AND ppc.WorkingHours>0 
+                            WHERE ppc.WorkingDate>='" + startDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + @"' AND ppc.WorkingHours>0 
                             AND ppc.ProcessID='" + processid + @"' AND ppc.EntityID IN(" + entityid + @")) as ppc WHERE rnk<=" + noOfWorkingDays + @"
                             ORDER BY  ppc.EntityID, ppc.WorkingDate ASC";
             DataTable _dtProductionParameters = _sqlRepository.GetDataTable(sql);
@@ -3596,7 +3912,41 @@ AS rnk,ppc.*
 
         }
 
+        private Dictionary<string, DataTable> dtProductionType2Calendar(DateTime startDate, int noOfWorkingDays, string processid, string entityid)
+        {
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
 
+            string sql = @"select * from (SELECT 
+dense_rank() OVER (PARTITION BY ppc.EntityID ORDER BY EntityID,ppc.WorkingDate)
+AS rnk,ppc.*
+                                     FROM ProductionPlanningType2Calendar AS ppc 
+                            --WHERE ppc.WorkingDate>='" + startDate.ToString("dd-MMM-yyyy") + @"' AND ppc.WorkingHours>0 
+                            WHERE ppc.WorkingDate>='" + startDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + @"' AND ppc.WorkingHours>0 
+                            AND ppc.ProcessID='" + processid + @"' AND ppc.EntityID IN(" + entityid + @")) as ppc WHERE rnk<=" + noOfWorkingDays + @"
+                            ORDER BY  ppc.EntityID, ppc.WorkingDate ASC ";
+            DataTable _dtProductionParameters = _sqlRepository.GetDataTable(sql);
+            if (_dtProductionParameters.Rows.Count == 0)
+                throw new Exception("No calendar was defined for selected entity");
+
+            Dictionary<string, DataTable> dicCalendar = new Dictionary<string, DataTable>();
+            DataTable dt = _dtProductionParameters.Clone();
+            string _entityId = "";
+            for (int i = 0; i < _dtProductionParameters.Rows.Count; i++)
+            {
+                if (_entityId != _dtProductionParameters.Rows[i]["EntityID"].ToString())
+                {
+                    dt = _dtProductionParameters.Clone();
+                    dicCalendar.Add(_dtProductionParameters.Rows[i]["EntityID"].ToString(), dt);
+                }
+                dt.ImportRow(_dtProductionParameters.Rows[i]);
+
+                _entityId = _dtProductionParameters.Rows[i]["EntityID"].ToString();
+            }
+
+            return dicCalendar;
+
+
+        }
 
         #region Production Plan Simulation Visualization
         int maxDaysToShow = 30;
@@ -3616,23 +3966,57 @@ AS rnk,ppc.*
        K.isStyleChange, K.planningStatus, K.[Description], K.[Subject],
        K.StartTime,CASE WHEN K.seq>1 THEN FORMAT( CONVERT(DATE,K.ProductionDate),'MMM dd yyyy hh:mm:ss tt') ELSE  K.EndTime END AS EndTime,
         CASE WHEN K.seq>1 THEN CONVERT(BIT,0) ELSE CONVERT(BIT,1) END AS AllDay, K.Recurrence, K.AppTaskId, K.ParentId,
-       K.FailedToCommitmentDate FROM (SELECT 1 AS FilterData,  DENSE_RANK() OVER (PARTITION BY 
+       K.FailedToCommitmentDate,K.StyleNo,k.Customer,k.SO,k.LineItemReference,k.SODescription,k.OtherWorkCenter
+	   FROM (
+	   SELECT 1 AS FilterData,  DENSE_RANK() OVER (PARTITION BY 
                                                          PT.WorkCenterMasterId,
-                                                         PT.ProductionDate ORDER BY PT.ID) AS seq, pt.Id,e.UserName AS Entity,pt.WorkCenterMasterId,wc.UserName AS WorkCenter,pt.ProductionOrderID,pt.Quantity,t1.Color,
+                                                         PT.ProductionDate ORDER BY PT.ID) AS seq, pt.Id,e.UserName AS Entity
+														 ,pt.WorkCenterMasterId,wc.UserName AS WorkCenter,pt.ProductionOrderID,pt.Quantity,t1.Color,
                             FORMAT(pt.ProductionDate,'dd-MMM-yyyy') AS ProductionDate,PT.isBuildUp,PT.isStyleChange,
                       CASE WHEN ISNULL(FC.Id,'')='' THEN upper(ps.UserName) ELSE 'FREEZE' END AS planningStatus,
-                            --CONCAT('Pord. Ord#',pt.ProductionOrderID,' Quantity:',CONVERT(INT,pt.Quantity),' Material:',mm.UserName) AS [Description],
-                            --CONCAT('Pord. Ord#',pt.ProductionOrderID,' Quantity:',CONVERT(INT,pt.Quantity),' Material:',mm.UserName) AS [Subject],
-                            --pt.ProductionOrderID AS [Description],
-                            --pt.ProductionOrderID AS [Subject],
+                           
                             ' ' AS [Description],
                             ' ' AS [Subject],
                             FORMAT(pt.ProductionDate,'MMM dd yyyy hh:mm:ss tt') AS StartTime,
                             FORMAT(pt.ProductionDate,'MMM dd yyyy')+' 11:59:59 PM' AS EndTime,
                              CONVERT(BIT,0) AS AllDay,CONVERT(BIT,0) AS Recurrence, pt.Id AS AppTaskId,pt.ID AS ParentId, 
                             convert(bit,case when fail.LastPlanDate> t1.CommitmentDate then 1 else 0 end) as FailedToCommitmentDate
---'UTC +06:00' AS [EndTimeZone],'UTC +06:00' AS [StartTimeZone]
-                            --Mon Jun 22 2019 23:59:00
+							,
+	   StyleNo=STUFF((select distinct ','+XMOI.BuyerReferenceNo from
+trn.MasterOrderItem XMOI
+INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id
+INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id
+where podx.ProductionOrderId=pt.ProductionOrderId for xml path('') ), 1, 1, ''),
+
+Customer=STUFF((select distinct ','+P.UserName from
+trn.MasterOrder XMO
+LEFT JOIN trn.MasterOrderItem XMOI ON XMOI.MasterOrderId=XMO.Id
+LEFT JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id
+LEFT JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id
+LEFT JOIN HKP.Party P ON P.Id=XMO.PartyId
+where podx.ProductionOrderId=pt.ProductionOrderId for xml path('') ), 1, 1, ''),
+
+SO=STUFF((select distinct ','+sox.Id from
+ trn.SalesOrder AS sox 
+LEFT JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id
+where podx.ProductionOrderId=pt.ProductionOrderId for xml path('') ), 1, 1, ''),
+
+LineItemReference=STUFF((select distinct ','+sox.LineItemReference from
+ trn.SalesOrder AS sox 
+LEFT JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id
+where podx.ProductionOrderId=pt.ProductionOrderId for xml path('') ), 1, 1, ''),
+
+SODescription=STUFF((select distinct ','+sox.[Description] from
+ trn.SalesOrder AS sox 
+LEFT JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id
+where podx.ProductionOrderId=pt.ProductionOrderId for xml path('') ), 1, 1, ''),
+
+OtherWorkCenter=STUFF((select distinct ','+wcx.UserName from
+ [SCS].[WorkCenterMaster] AS wcx 
+LEFT JOIN ProductionPlanningType1 AS ptx ON ptx.WorkCenterMasterId=wcx.Id
+where ptx.ProductionOrderId=pt.ProductionOrderId and pt.WorkCenterMasterId<>ptx.WorkCenterMasterId for xml path('') ), 1, 1, '')
+
+
                               FROM ProductionPlanningType1 AS PT
                             LEFT OUTER JOIN [TRN].[ProductionOrder] P ON p.Id=pt.ProductionOrderID
                             LEFT OUTER JOIN ProductionOrderSchedulingParametersType1 AS T1 ON t1.ProductionOrderID=pt.ProductionOrderID
@@ -3868,6 +4252,22 @@ isnull(po.ProductionStatusId,'') IN (" + parameters["ProductionStatusId"] + @")
         public JsonResult GetNewScheduleData(string entityid, string processid, int year, int month, int day)
         {
             //CONVERT(INT, pt.WorkCenterMasterId)
+
+            string _sql = @"Select * from dbo.PlanningTypes Where PlanningType='PlanningType2'";
+
+            DataTable dt = _sqlRepository.GetDataTable(_sql);
+            if (dt.Rows.Count > 0)
+            {
+                if (string.IsNullOrEmpty(processid)|| processid=="null")
+                {
+                    processid = dt.Rows[0]["BaseProcessId"].ToString(); 
+                }
+                if (string.IsNullOrEmpty(entityid) || entityid == "null")
+                {
+                    entityid = dt.Rows[0]["EntityId"].ToString(); 
+                }
+            }
+
             month = month + 1;
 
             DateTime startDate = new DateTime(year, month, day);
@@ -3896,17 +4296,17 @@ isnull(po.ProductionStatusId,'') IN (" + parameters["ProductionStatusId"] + @")
                             convert(bit,case when fail.LastPlanDate> t1.CommitmentDate then 1 else 0 end) as FailedToCommitmentDate
 --'UTC +06:00' AS [EndTimeZone],'UTC +06:00' AS [StartTimeZone]
                             --Mon Jun 22 2019 23:59:00
-                              FROM ProductionPlanningType1 AS PT
-                            LEFT OUTER JOIN [TRN].[ProductionOrder] P ON p.Id=pt.ProductionOrderID
-                            LEFT OUTER JOIN ProductionOrderSchedulingParametersType1 AS T1 ON t1.ProductionOrderID=pt.ProductionOrderID
+                              FROM ProductionPlanningType2 AS PT
+                            LEFT OUTER JOIN ProductionOrderSchedulingParametersType2 AS T1 ON t1.ID=pt.ProductionOrderID
+                            LEFT OUTER JOIN [TRN].[ProductionOrder] P ON p.Id=T1.ProductionOrderID
                             LEFT OUTER JOIN [SCS].[WorkCenterMaster] WC ON wc.Id=pt.WorkCenterMasterId
                             LEFT OUTER JOIN [MST].[MaterialMaster] MM ON mm.Id=pt.MaterialMasterId
                             LEFT OUTER JOIN hkp.ProductionStatus AS ps ON ps.Id=P.ProductionStatusId
-                            LEFT OUTER JOIN trn.FreezeConfigPlanningType1 AS FC ON fc.EntityId=pt.EntityID AND fc.FreezeDate 
-											BETWEEN (SELECT MIN(ProductionDate) FROM ProductionPlanningType1 WHERE ProductionOrderID=pt.ProductionOrderID)
-											AND (SELECT MAX(ProductionDate) FROM ProductionPlanningType1 WHERE ProductionOrderID=pt.ProductionOrderID)
+                            LEFT OUTER JOIN trn.FreezeConfigPlanningType2 AS FC ON fc.EntityId=pt.EntityID AND fc.FreezeDate 
+											BETWEEN (SELECT MIN(ProductionDate) FROM ProductionPlanningType2 WHERE ProductionOrderID=pt.ProductionOrderID)
+											AND (SELECT MAX(ProductionDate) FROM ProductionPlanningType2 WHERE ProductionOrderID=pt.ProductionOrderID)
                             
-                            LEFT OUTER JOIN (select ProductionOrderID,Max(ProductionDate) AS LastPlanDate  from ProductionPlanningType1 group by productionOrderID) 
+                            LEFT OUTER JOIN (select ProductionOrderID,Max(ProductionDate) AS LastPlanDate  from ProductionPlanningType2 group by productionOrderID) 
 							AS FAIL on fail.ProductionOrderID=pt.ProductionOrderID
                             INNER JOIN org.Entity AS e ON e.Id=p.EntityId
                             WHERE pt.ProductionDate between '" + startDate.ToString("dd-MMM-yyyy") + @"' and '" + endDate.ToString("dd-MMM-yyyy") + @"' AND WC.EntityID IN(" + entityid + @") AND WC.processid='" + processid + @"'
@@ -3943,7 +4343,7 @@ ORDER BY k.Entity,K.WorkCenterMasterId,CONVERT(DATE, K.ProductionDate) ";
             DataTable _dtWC = _sqlRepository.GetDataTable(sqlWC);
 
 
-            string sqlFreeze = "select * from  trn.FreezeConfigPlanningType1 WHERE EntityId IN(" + entityid + ") ";
+            string sqlFreeze = "select * from  trn.FreezeConfigPlanningType2 WHERE EntityId IN(" + entityid + ") ";
 
             DateTime freezedate = System.DateTime.Now.AddYears(-100);
             DataTable dtFreeze = _sqlRepository.GetDataTable(sqlFreeze);
@@ -3964,7 +4364,7 @@ ORDER BY k.Entity,K.WorkCenterMasterId,CONVERT(DATE, K.ProductionDate) ";
 
 
             string sqlWORKDAYDATA = @"SELECT distinct FORMAT(ppc.WorkingDate, 'dddd') AS WorkingDays
-                                    FROM ProductionPlanningCalendar AS ppc WHERE ISNULL(ppc.WorkingHours,0)>0 AND ppc.EntityID IN(" + entityid + ")";
+                                    FROM ProductionPlanningType2Calendar AS ppc WHERE ISNULL(ppc.WorkingHours,0)>0 AND ppc.EntityID IN(" + entityid + ")";
 
             DataTable dtWorkDays = _sqlRepository.GetDataTable(sqlWORKDAYDATA);
             List<string> days = new List<string>();
@@ -4008,25 +4408,25 @@ ORDER BY k.Entity,K.WorkCenterMasterId,CONVERT(DATE, K.ProductionDate) ";
                             convert(bit,case when fail.LastPlanDate> t1.CommitmentDate then 1 else 0 end) as FailedToCommitmentDate
 --'UTC +06:00' AS [EndTimeZone],'UTC +06:00' AS [StartTimeZone]
                             --Mon Jun 22 2019 23:59:00
-                              FROM ProductionPlanningType1 AS PT
-                            LEFT OUTER JOIN [TRN].[ProductionOrder] P ON p.Id=pt.ProductionOrderID
-                            LEFT OUTER JOIN ProductionOrderSchedulingParametersType1 AS T1 ON t1.ProductionOrderID=pt.ProductionOrderID
+                                FROM ProductionPlanningType2 AS PT
+LEFT OUTER JOIN ProductionOrderSchedulingParametersType2 AS T1 ON t1.ID=pt.ProductionOrderID
+LEFT OUTER JOIN [TRN].[ProductionOrder] P ON p.Id=T1.ProductionOrderID
                             LEFT OUTER JOIN [SCS].[WorkCenterMaster] WC ON wc.Id=pt.WorkCenterMasterId
                             LEFT OUTER JOIN [MST].[MaterialMaster] MM ON mm.Id=pt.MaterialMasterId
                             LEFT OUTER JOIN hkp.ProductionStatus AS ps ON ps.Id=P.ProductionStatusId
-                            LEFT OUTER JOIN trn.FreezeConfigPlanningType1 AS FC ON fc.EntityId=pt.EntityID AND fc.FreezeDate 
-											BETWEEN (SELECT MIN(ProductionDate) FROM ProductionPlanningType1 WHERE ProductionOrderID=pt.ProductionOrderID)
-											AND (SELECT MAX(ProductionDate) FROM ProductionPlanningType1 WHERE ProductionOrderID=pt.ProductionOrderID)
+                            LEFT OUTER JOIN trn.FreezeConfigPlanningType2 AS FC ON fc.EntityId=pt.EntityID AND fc.FreezeDate 
+											BETWEEN (SELECT MIN(ProductionDate) FROM ProductionPlanningType2 WHERE ProductionOrderID=pt.ProductionOrderID)
+											AND (SELECT MAX(ProductionDate) FROM ProductionPlanningType2 WHERE ProductionOrderID=pt.ProductionOrderID)
                             
-                            LEFT OUTER JOIN (select ProductionOrderID,Max(ProductionDate) AS LastPlanDate  from ProductionPlanningType1 group by productionOrderID) 
+                            LEFT OUTER JOIN (select ProductionOrderID,Max(ProductionDate) AS LastPlanDate  from ProductionPlanningType2 group by productionOrderID) 
 							AS FAIL on fail.ProductionOrderID=pt.ProductionOrderID
                             INNER JOIN org.Entity AS e ON e.Id=p.EntityId
                             ) AS K 
                             
 left outer join (select distinct po.Id AS ProductionOrderId,p1.WorkCenterMasterId
-from trn.ProductionOrder PO
-				inner join ProductionOrderSchedulingParametersType1 T1 on t1.ProductionOrderID=po.Id
-				INNER join ProductionPlanningType1 p1 on p1.ProductionOrderID=t1.ProductionOrderID and ProcessID=(select ProcessId from trn.ProductionOrderProcessSet where IsBaseProcess=1 and ProductionOrderID=po.Id)
+from ProductionOrderSchedulingParametersType2 T1 
+				inner join trn.ProductionOrder PO on t1.ProductionOrderID=po.Id
+				INNER join ProductionPlanningType2 p1 on p1.ProductionOrderID=t1.ID and ProcessID=(select ProcessId from trn.ProductionOrderProcessSet where IsBaseProcess=1 and ProductionOrderID=po.Id)
 	
 				left outer join scs.WorkCenterMaster WC on wc.id=p1.WorkCenterMasterId
 			
@@ -4071,7 +4471,7 @@ isnull(po.ProductionStatusId,'') IN (" + parameters["ProductionStatusId"] + @")
 
 
 
-                            LEFT OUTER JOIN (select ProductionOrderID,Max(ProductionDate) AS LastPlanDate  from ProductionPlanningType1 group by productionOrderID) 
+                            LEFT OUTER JOIN (select ProductionOrderID,Max(ProductionDate) AS LastPlanDate  from ProductionPlanningType2 group by productionOrderID) 
 							AS FAIL on fail.ProductionOrderID=K.ProductionOrderID
                             INNER JOIN org.Entity AS e ON e.Id=K.EntityId
                             WHERE CONVERT(DATE,K.ProductionDate) between '" + startDate.ToString("dd-MMM-yyyy") + @"' and '" + endDate.ToString("dd-MMM-yyyy") + @"' AND K.EntityID IN(" + entityid + @") AND K.processid='" + processid + @"'
@@ -4087,7 +4487,7 @@ isnull(po.ProductionStatusId,'') IN (" + parameters["ProductionStatusId"] + @")
             DataTable _dtWC = _sqlRepository.GetDataTable(sqlWC);
 
 
-            string sqlFreeze = "select * from  trn.FreezeConfigPlanningType1 WHERE EntityId IN('" + entityid + @")";
+            string sqlFreeze = "select * from  trn.FreezeConfigPlanningType2 WHERE EntityId IN('" + entityid + @")";
 
             DateTime freezedate = System.DateTime.Now.AddYears(-100);
             DataTable dtFreeze = _sqlRepository.GetDataTable(sqlFreeze);
@@ -4108,7 +4508,7 @@ isnull(po.ProductionStatusId,'') IN (" + parameters["ProductionStatusId"] + @")
 
 
             string sqlWORKDAYDATA = @"SELECT distinct FORMAT(ppc.WorkingDate, 'dddd') AS WorkingDays
-                                    FROM ProductionPlanningCalendar AS ppc WHERE ISNULL(ppc.WorkingHours,0)>0 AND ppc.EntityID IN('" + entityid + @")";
+                                    FROM ProductionPlanningType2Calendar AS ppc WHERE ISNULL(ppc.WorkingHours,0)>0 AND ppc.EntityID IN('" + entityid + @")";
 
             DataTable dtWorkDays = _sqlRepository.GetDataTable(sqlWORKDAYDATA);
             List<string> days = new List<string>();
@@ -4239,7 +4639,7 @@ isnull(po.ProductionStatusId,'') IN (" + parameters["ProductionStatusId"] + @")
 							LEFT OUTER JOIN ProductionOrderSchedulingParametersType1 AS po ON po.ProductionOrderID = t1.ProductionOrderID
                             LEFT OUTER JOIN  [SCS].[WorkCenterMaster] WC ON t1.WorkCenterMasterId=wc.Id
                             left join org.entity e on e.id=wc.entityid
-                            WHERE t1.ProductionOrderID='" + ProductionOrderId + @"' --AND ProductionDate>=GETDATE()
+                            WHERE t1.ProductionOrderID='" + ProductionOrderId + @"' AND t1.ProcessId='"+ processid + @"' --AND ProductionDate>=GETDATE()
                             GROUP BY  WC.Sequence,e.username,t1.ProductionOrderID, po.Lsd,po.CommitmentDate, t1.WorkCenterMasterId, wc.UserName
                             order by WC.Sequence
                             ";
@@ -4272,7 +4672,7 @@ isnull(po.ProductionStatusId,'') IN (" + parameters["ProductionStatusId"] + @")
                                                 FROM trn.SalesOrder AS so
                             INNER JOIN trn.ProductionOrderDetail AS pod ON pod.SalesOrderId=so.Id GROUP BY pod.ProductionOrderId) 
                             AS SO ON so.ProductionOrderId=T1.ProductionOrderId
-                            WHERE t1.ID='" + planrowid + @"' 
+                            WHERE t1.ID='" + planrowid + @"'  AND t1.ProcessId='" + processid + @"' 
                             order by WC.Sequence";
 
 
@@ -4467,7 +4867,7 @@ LEFT OUTER JOIN (SELECT p.ProductionOrderID,FORMAT(MIN(p.ProductionDate),'dd-MMM
             return Json(_sqlRepository.GetDataCollection(sql), JsonRequestBehavior.AllowGet);
         }
         [HttpGet, Authorize]
-        public JsonResult GetProductionGraphPRWise(string orderid)
+        public JsonResult GetProductionGraphPRWise(string orderid,string processid)
         {
             string sql = @"SELECT FORMAT(t1.ProductionDate,'dd/MMM') AS ProductionDate,sum(T1.Quantity) AS Quantity,isnull(trg.Quantity,0) AS TargetQty
 				    FROM trn.ProductionSummary T1 
@@ -4477,7 +4877,7 @@ LEFT OUTER JOIN (SELECT p.ProductionOrderID,FORMAT(MIN(p.ProductionDate),'dd-MMM
                     	GROUP BY ProductionOrderID,TargetDate
                     )  AS TRG ON trg.ProductionOrderID=t1.ProductionOrderId AND t1.ProductionDate=trg.ProductionDate
 
-                    WHERE T1.ProductionOrderID='" + orderid + @"' AND t1.ProcessId=(select ProcessId from trn.ProductionOrderProcessSet where IsBaseProcess=1 and ProductionOrderID='" + orderid + @"')
+                    WHERE T1.ProductionOrderID='" + orderid + @"' AND t1.ProcessId='"+ processid + @"'--(select ProcessId from trn.ProductionOrderProcessSet where IsBaseProcess=1 and ProductionOrderID='" + orderid + @"')
                     GROUP BY t1.ProductionDate,trg.Quantity  ORDER BY T1.ProductionDate ASC";
 
             return Json(_sqlRepository.GetDataCollection(sql), JsonRequestBehavior.AllowGet);
@@ -4514,7 +4914,57 @@ LEFT OUTER JOIN (SELECT p.ProductionOrderID,FORMAT(MIN(p.ProductionDate),'dd-MMM
                                         isnull(ps.Id,'') AS ProductionStatusId, isnull(ps.UserName,'') AS ProductionStatus
                                         from trn.ProductionOrder PO
 				                                inner join ProductionOrderSchedulingParametersType1 T1 on t1.ProductionOrderID=po.Id
-				                                INNER join ProductionPlanningType1 p1 on p1.ProductionOrderID=t1.ProductionOrderID and ProcessID=(select ProcessId from trn.ProductionOrderProcessSet where IsBaseProcess=1 and ProductionOrderID=po.Id)
+				                                left join ProductionPlanningType1 p1 on p1.ProductionOrderID=t1.ProductionOrderID and ProcessID=(select ProcessId from trn.ProductionOrderProcessSet where IsBaseProcess=1 and ProductionOrderID=po.Id)
+	
+				                                left outer join scs.WorkCenterMaster WC on wc.id=p1.WorkCenterMasterId
+				                                LEFT OUTER JOIN EmployeeInformation AS ACCI ON ACCI.SystemId=wc.AccountInCharge
+				                                LEFT OUTER JOIN EmployeeInformation AS ACCH ON ACCH.SystemId=wc.AccountHolder
+
+				                                INNER JOIN trn.ProductionOrderDetail AS pod ON pod.ProductionOrderId=PO.Id
+				                                LEFT OUTER JOIN trn.SalesOrder SO ON so.Id=pod.SalesOrderId
+				                                left outer join trn.MasterOrderItem MOI on moi.Id=so.MasterOrderItemId
+				                                left outer join mst.MaterialMaster mm on mm.id=p1.MaterialMasterId
+				                                LEFT OUTER JOIN MST.MaterialMasterArticle MMR ON mmr.Id=moi.ArticleId
+ 
+				                                left outer join trn.ProductDefinition AS pd ON pd.MaterialMasterId=mm.Id
+				                                left outer join [MST].[ProductMaster] PM on pm.id=pd.ProductMasterId
+				                                left outer join [HKP].[ProductCategory] PC on pc.Id=pm.ProductCategoryId
+
+				                                left outer join trn.MasterOrder MO on mo.Id=moi.MasterOrderId
+				                                left outer join [HKP].Buyer B on B.Id=MO.BuyerId
+				                                left outer join [HKP].[Party] p on P.Id=MO.PartyId
+
+				                                left outer join org.Entity E on e.Id=p1.EntityID
+				                                LEFT OUTER JOIN org.Unit AS u ON u.Id=e.UnitId
+				                                left outer join org.Plant PLN on pln.Id=PO.PlantId
+				                                LEFT OUTER JOIN hkp.ProductionStatus AS ps ON ps.Id=po.ProductionStatusId
+				
+                                WHERE po.PlantId='" + identity.PlantId + @"'
+                                ) AS KK";
+
+
+
+
+
+            return Json(_sqlRepository.GetDataCollection(sql), JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost, Authorize]
+        public JsonResult LoadType2FilterSQL()
+        {
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+            string sql = @" SELECT * FROM (
+                                        SELECT DISTINCT 
+                                        isnull(po.Id,'') ProductOrderId,isnull(mo.Id,'')AS MasterOrderNo,isnull(mo.BuyerReferenceNo,'') AS BuyerOrderNo,isnull(moi.BuyerReferenceNo,'') AS BuyerItemNo,
+                                        wc.Sequence, isnull(wc.Id,'') AS WorkCenterId,isnull(wc.UserName,'') AS WorkCenter,isnull(e.Id,'') AS EntityId,isnull(e.UserName,'') Entity,
+                                        isnull(pm.Id,'') ProductMasterId,isnull(pm.UserName,'') ProductMaster,isnull(pc.Id,'') ProductCategoryId,isnull(pc.UserName,'') ProductCategory,
+                                        isnull(mm.Id,'') MaterialMasterId,isnull(mm.UserName ,'')MaterialMaster,isnull(MMr.Id,'') ArticleId,isnull(mmr.ShortName,'') Article,isnull(b.Id,'') BuyerId,isnull(b.UserName,'') Buyer,
+                                        isnull(p.Id,'') CustomerId,isnull(p.UserName,'') Customer,
+                                        isnull(acci.SystemId,'') AccountInchargeId, isnull(ACCI.EmployeeName,'') AS AccountIncharge,isnull(acch.SystemId,'') AccountHolderId, isnull(acch.EmployeeName,'') AS AccountHolder,
+                                        isnull(ps.Id,'') AS ProductionStatusId, isnull(ps.UserName,'') AS ProductionStatus
+                                        from ProductionOrderSchedulingParametersType1 T1 
+				                                inner join trn.ProductionOrder PO on t1.ProductionOrderID=po.Id
+				                                INNER join ProductionPlanningType2 p1 on p1.ProductionOrderID=t1.ID and ProcessID=(select ProcessId from trn.ProductionOrderProcessSet where IsBaseProcess=1 and ProductionOrderID=po.Id)
 	
 				                                left outer join scs.WorkCenterMaster WC on wc.id=p1.WorkCenterMasterId
 				                                LEFT OUTER JOIN EmployeeInformation AS ACCI ON ACCI.SystemId=wc.AccountInCharge
@@ -5692,6 +6142,302 @@ LEFT OUTER JOIN (SELECT p.ProductionOrderID,FORMAT(MIN(p.ProductionDate),'dd-MMM
         #endregion PriorityUpdate
 
         #region Type2
+
+        [HttpPost, Authorize]
+        public JsonResult GetType2ProductionPlanningData(string planrowid, string ProductionOrderId, string processid)
+        {
+            string SelectedProductionOrder = ProductionOrderId;
+            //CONVERT(INT, pt.WorkCenterMasterId)
+            if (string.IsNullOrEmpty(planrowid) == false)
+            {
+                DataTable dt = _sqlRepository.GetDataTable("select top 1 ProductionOrderID from ProductionPlanningType2  where id = '" + planrowid + @"'");
+                if (dt.Rows.Count > 0)
+                    ProductionOrderId = dt.Rows[0]["ProductionOrderID"].ToString();
+            }
+
+            string sqlWCDATA = @"SELECT  WC.Sequence, t1.ProductionOrderID, t1.WorkCenterMasterId, wc.UserName AS WorkCenter,e.username as Entity,
+							FORMAT(po.Lsd,'dd-MMM-yyyy') AS LSD,
+                            FORMAT(po.CommitmentDate,'dd-MMM-yyyy') AS CommitmentDate,
+							DATEDIFF(DAY,po.LSD,MIN(t1.ProductionDate)) AS DIFF,
+							case when DATEDIFF(DAY,po.CommitmentDate,MAX(t1.ProductionDate))>0 THEN  DATEDIFF(DAY,po.CommitmentDate,MAX(t1.ProductionDate)) ELSE NULL END AS DelayedProductionDaysOnCommitmentDate,
+                            FORMAT(MIN(t1.ProductionDate),'dd-MMM-yyyy') AS FromDate,
+                            FORMAT(MAX(t1.ProductionDate),'dd-MMM-yyyy') AS ToDate,
+                            SUM(t1.Quantity) AS PlannedQuantity
+
+                            FROM ProductionPlanningType2 T1
+                            LEFT OUTER JOIN ProductionOrderSchedulingParametersType2 AS po ON po.ID = t1.ProductionOrderID
+                            LEFT OUTER JOIN  [SCS].[WorkCenterMaster] WC ON t1.WorkCenterMasterId=wc.Id
+                            left join org.entity e on e.id=wc.entityid
+                            WHERE t1.ProductionOrderID='" + ProductionOrderId + @"' --AND ProductionDate>=GETDATE()
+                            GROUP BY  WC.Sequence,e.username,t1.ProductionOrderID, po.Lsd,po.CommitmentDate, t1.WorkCenterMasterId, wc.UserName
+                            order by WC.Sequence
+                            ";
+
+
+            string sqlPRODDATA = @"SELECT  WC.Sequence,t1.SubProductionOrderId ProductionOrderID,t1.WorkCenterMasterId, wc.UserName AS WorkCenter,e.username as Entity,
+                            FORMAT(MIN(t1.ProductionDate),'dd-MMM-yyyy') AS FromDate,
+                            FORMAT(MAX(t1.ProductionDate),'dd-MMM-yyyy') AS ToDate,
+                            SUM(t1.Quantity) AS ProductionQuantity
+
+                            FROM 
+                            trn.ProductionSummary T1
+                            LEFT OUTER JOIN  [SCS].[WorkCenterMaster] WC ON t1.WorkCenterMasterId=wc.Id
+                            left join org.entity e on e.id=wc.entityid
+                            WHERE t1.SubProductionOrderId='" + ProductionOrderId + @"' AND WC.ProcessId='" + processid + @"' 
+                            GROUP BY e.username, WC.Sequence,t1.SubProductionOrderId,t1.WorkCenterMasterId, wc.UserName
+                            order by WC.Sequence
+                            ";
+
+            string sqlRowData = @"select WC.Sequence,T1.Id, mm.UserName AS Material,t1.WorkCenterMasterId,T1.ProductionOrderId,WC.entityid,wc.UserName AS WorkCenter,
+                                PM.UserName AS ProductName,PD.ProductMasterId,T1.Quantity,T1.ProductionHours,e.username as Entity,
+                                FORMAT(t1.ProductionDate,'dd-MMM-yyyy') AS ProductionDate,SO.Qty AS TotalQuantity,mm.[Image] AS MaterialImage
+                            FROM ProductionPlanningType1 T1
+                            LEFT OUTER JOIN  [SCS].[WorkCenterMaster] WC ON t1.WorkCenterMasterId=wc.Id
+                            left join org.entity e on e.id=wc.entityid
+                            LEFT OUTER JOIN mst.MaterialMaster AS mm ON mm.Id=t1.MaterialMasterId
+                            LEFT OUTER JOIN [TRN].[ProductDefinition] PD ON mm.Id=pd.MaterialMasterId
+                            LEFT OUTER JOIN [MST].[ProductMaster] PM on pm.ID=PD.ProductMasterId
+                            LEFT OUTER  JOIN (SELECT pod.ProductionOrderId,SUM(so.Qty) AS Qty
+                                                FROM trn.SalesOrder AS so
+                            INNER JOIN trn.ProductionOrderDetail AS pod ON pod.SalesOrderId=so.Id GROUP BY pod.ProductionOrderId) 
+                            AS SO ON so.ProductionOrderId=T1.ProductionOrderId
+                            WHERE t1.ID='" + planrowid + @"' 
+                            order by WC.Sequence";
+
+
+
+            string sqlPRDATA = @"select T1.*,upper(ps.username) AS PlanningStatus,PO.PicFileName from ProductionOrderSchedulingParametersType1 T1
+                                inner join trn.productionorder po on po.id=t1.productionorderID
+                                 LEFT OUTER JOIN hkp.ProductionStatus AS ps ON ps.Id=po.ProductionStatusId
+                            where ProductionOrderID = '" + ProductionOrderId + @"'";
+
+            string sqlSTYLEDATA = @"SELECT distinct moi.BuyerReferenceNo
+                                      FROM trn.ProductionOrderDetail AS pod
+                                    LEFT OUTER JOIN trn.SalesOrder AS so ON so.Id=pod.SalesOrderId
+                                    LEFT OUTER JOIN trn.MasterOrderItem AS moi ON moi.Id=so.MasterOrderItemId
+                                    WHERE isnull(moi.BuyerReferenceNo,'')<>''
+                                    AND pod.ProductionOrderId='" + ProductionOrderId + @"'";
+
+            Library.Planning.PlanningType1.PlanningType1Scheduler scheduler = new Library.Planning.PlanningType1.PlanningType1Scheduler();
+            string SameDayPlanningData = scheduler.GetSameDayPlanningSummary(planrowid, SelectedProductionOrder);
+
+            return Json(new
+            {
+                WCDATA = _sqlRepository.GetDataCollection(sqlWCDATA),
+                WPRODDATA = _sqlRepository.GetDataCollection(sqlPRODDATA),
+                WSTYLEDATA = _sqlRepository.GetDataCollection(sqlSTYLEDATA),
+                SAMEDAYDATA = _sqlRepository.GetDataCollection(SameDayPlanningData),
+
+                ROWDATA = _sqlRepository.GetDataCollection(sqlRowData),
+                PRDATA = _sqlRepository.GetDataCollection(sqlPRDATA)
+            }, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpGet, Authorize]
+        public ActionResult getType2ProductMasterParametersDisplay(string productionOrderID, string entityid)
+        {
+
+
+            string sql = @"SELECT pm.Id,pm.UserName AS ProductName,pc.UserName AS ProductCategory,puc.UserName AS ProductSubCategory, 
+                            pme.NoOfWorkStation, pme.EfficencyPercentage AS Efficiency,pme.StandardWorkingHours PlanWorkingHoursPerDay, pme.SPT,
+                            MLD.[Value] AS MinimumLineDays,
+                            PM.FirstdayOutPut AS FirstDayOutPut,PM.IncrementValue,PM.DaysToReachTheTarget AS DayToReachTheTarget,
+                                CASE WHEN ISNULL(PD.IsFixed,'')='FIXED' THEN 'FIXED' ELSE 'PERCENTAGE' END AS IncrementType
+                                    FROM [TRN].[ProductDefinition] PD
+                                LEFT OUTER JOIN [MST].[ProductMaster] PM ON pm.Id=pd.ProductMasterId
+                                LEFT OUTER JOIN [HKP].[ProductCategory] PC ON pc.Id=pm.ProductCategoryId
+                                    LEFT OUTER JOIN [HKP].[ProductSubCategory] PUC ON PUC.Id=pm.ProductSubCategoryId
+                                LEFT OUTER JOIN [TRN].[ProductMasterEfficency] PME ON pme.ProductMasterId=pm.Id AND pme.EfficencyName='Planning'
+                                LEFT OUTER JOIN dbo.EntityConfig con ON 1=1 and con.EntityId='" + entityid + @"' AND con.StandardName='" + EntityConfigParameter.StandardWorkingHoursPerDay + @"'
+                                   LEFT OUTER JOIN dbo.EntityConfig MLD ON 1=1 and MLD.EntityId='" + entityid + @"' AND MLD.StandardName='" + EntityConfigParameter.MinimumLineDays + @"'
+                         WHERE PD.MaterialMasterId IN (SELECT DISTINCT moi.MaterialMasterId FROM [dbo].[ProductionOrderSchedulingParametersType2] T2
+INNER JOIN [TRN].[ProductionOrder] PD ON PD.Id=T2.ProductionOrderID
+INNER JOIN [TRN].[ProductionOrderDetail] D ON D.ProductionOrderId=PD.Id
+INNER JOIN trn.SalesOrder AS so ON so.Id=d.SalesOrderId
+INNER JOIN trn.MasterOrderItem AS moi ON moi.Id=so.MasterOrderItemId
+WHERE T2.Id='" + productionOrderID + @"'
+                                    )";
+
+            string sqlProduction = @"SELECT t1.*,t2.FirstInputDate,so.Qty AS SOQuantity
+  FROM [ProductionOrderSchedulingParametersType1] T1
+LEFT OUTER  JOIN (SELECT pod.ProductionOrderId,SUM(so.Qty) AS Qty
+                                                FROM trn.SalesOrder AS so
+                            INNER JOIN trn.ProductionOrderDetail AS pod ON pod.SalesOrderId=so.Id GROUP BY pod.ProductionOrderId) AS SO ON so.ProductionOrderId=T1.ProductionOrderID
+LEFT OUTER JOIN (SELECT p.ProductionOrderID,FORMAT(MIN(p.ProductionDate),'dd-MMM-yyyy') AS FirstInputDate
+                   FROM trn.ProductionSummary AS p GROUP BY p.ProductionOrderID) AS T2 ON t1.ProductionOrderID=t2.ProductionOrderID  where t1.ProductionOrderID='" + productionOrderID + "'";
+
+            string sqlPRODUCTPARAMSWorkCenterList = @"SELECT wc.* FROM   [SCS].[WorkCenterMasterProductPriority] PP
+                                INNER JOIN scs.WorkCenterMaster AS WC ON wc.id=pp.WorkCenterMasterId
+                                WHERE pp.ProductMasterId IN (
+	
+                                    SELECT DISTINCT pd.ProductMasterId FROM [TRN].[ProductionOrderDetail] D
+                                    INNER JOIN trn.SalesOrder AS so ON so.Id=d.SalesOrderId
+                                    INNER JOIN trn.MasterOrderItem AS moi ON moi.Id=so.MasterOrderItemId
+                                    INNER JOIN [TRN].[ProductDefinition] PD ON moi.MaterialMasterId=pd.MaterialMasterId
+                                    WHERE d.ProductionOrderId='" + productionOrderID + @"'
+                                    ) AND WC.EntityId='" + entityid + @"'
+                                ORDER BY pp.[Priority]";
+
+            string sqlPRODUCTIONPARAMSWorkCenterList = @"SELECT ws.* FROM [TRN].[ProductionOrderWorkCenter] W
+                        INNER JOIN [SCS].[WorkCenterMaster] WS ON ws.Id=w.WorkCenterMasterId WHERE W.ProductionOrderId='" + productionOrderID + "'";
+
+            return Json(new
+            {
+                PRODUCTPARAMS = _sqlRepository.GetDataCollection(sql),
+                PRODUCTIONPARAMS = _sqlRepository.GetDataCollection(sqlProduction),
+                PRODUCTPARAMSWorkCenterList = _sqlRepository.GetDataCollection(sqlPRODUCTPARAMSWorkCenterList),
+                PRODUCTIONPARAMSWorkCenterList = _sqlRepository.GetDataCollection(sqlPRODUCTIONPARAMSWorkCenterList)
+            }, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost, Authorize]
+        public ActionResult SaveType2FileList(List<Dictionary<string, object>> data)
+        {
+            try
+            {
+                Library.Planning.PlanningType1.PlanningType1Scheduler sch = new Library.Planning.PlanningType1.PlanningType1Scheduler();
+
+                ConnectionManager.DAL.ConManager objCon = new ConnectionManager.DAL.ConManager("1");
+                var sqlx = "Select * From ProductionOrderSchedulingParametersType2";
+                objCon.OpenDataSetThroughAdapter(sqlx, out DataSet dsRef, false, false, "", "1");
+
+                for (int i = 0; i < data.Count; i++)
+                {
+                    dsRef.Tables[0].DefaultView.RowFilter = @"ID='" + data[i]["ProductionId"].ToString() + "'";
+                    DataRow dr = dsRef.Tables[0].DefaultView[0].Row;
+                    if (dr["ProductionPriority"].ToString() != data[i]["ProductionPriority"].ToString())
+                    {
+                        dr.BeginEdit();
+                        dr["ProductionPriority"] = clsStaticInfo.dbl(data[i]["ProductionPriority"].ToString());
+                        dr["UpdatedDate"] = Convert.ToDateTime(DateTime.Now);
+                        dr.EndEdit();
+                    }
+
+                }
+
+                clsStaticInfo obj = new clsStaticInfo();
+                obj.SaveDataSets(dsRef);
+                return Json(new { Error = false, Data = data, Message = AplosMessage.Success });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+      
+        [HttpGet, Authorize]
+        public ActionResult GetType2SampleReports(ReportFormat reportFormat, string Entity)
+        {
+
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+            string date = DateTime.Now.Date.ToString("dd-MMM");//.Substring(0, DateTime.Now.Date.ToString().Length - 12);
+            var reportFileName = "ProrityReport-" + date;
+            var workbook = GetType2PriorityReport(Entity);
+            switch (reportFormat)
+            {
+                case ReportFormat.Pdf:
+                    return RenderReportAsPdf(workbook, reportFileName);
+
+                case ReportFormat.Excel:
+                    return RenderReportAsExcel(workbook, reportFileName);
+
+                default:
+                    return RenderReportAsExcel(workbook, reportFileName);
+            }
+        }
+
+        private IWorkbook GetType2PriorityReport(string Entity)
+        {
+
+            var excelEngine = new ExcelEngine();
+            var report = new ReportUtility();
+            var workbook = report.GetWorkbook(ref excelEngine, 3);
+            workbook.Version = ExcelVersion.Excel2016;
+
+            var sheet = workbook.Worksheets[0];
+
+            var sheet2 = workbook.Worksheets[1];
+            Library.Planning.PlanningType1.PlanningType1Scheduler sch = new Library.Planning.PlanningType1.PlanningType1Scheduler();
+            /// Sheet 1 
+            DataTable data = sch.getType2CurrentPriority(Entity);
+
+            sheet.Name = "Current-Priority";
+
+
+
+            int ROW = 1;
+            int endCol = 1;
+            int COL = 1;
+
+            #region Headers
+
+            report.SetHeaderText(ref sheet, ROW, COL, "ProductionId", 8, ExcelHAlign.HAlignLeft);
+            int ColProdId = COL;
+            COL++;
+
+            report.SetHeaderText(ref sheet, ROW, COL, "Status", 8, ExcelHAlign.HAlignLeft);
+            int ColStat = COL;
+            COL++;
+
+            report.SetHeaderText(ref sheet, ROW, COL, "ProductionPriority", 8, ExcelHAlign.HAlignLeft);
+            int ColPr = COL;
+            COL++;
+
+            endCol = COL;
+            #endregion Headers
+            ROW++;
+            var startRow = 0;
+            var endRow = 0;
+            int RowIndex = ROW;
+            startRow = ROW;
+            for (int i = 0; i < data.Rows.Count; i++)
+            {
+                //sheet[ROW, ColEmpSystemId].Text = data.Rows[i]["EmpSystemId"].ToString();
+                sheet[ROW, ColProdId].Text = data.Rows[i]["ProductionId"].ToString();
+                sheet[ROW, ColStat].Text = data.Rows[i]["Status"].ToString();
+                sheet[ROW, ColPr].Text = data.Rows[i]["ProductionPriority"].ToString();
+
+                sheet.Range[ROW, 1, ROW, endCol].BorderInside(ExcelLineStyle.Hair);
+                sheet.Range[ROW, 1, ROW, endCol].BorderAround(ExcelLineStyle.Hair);
+
+                ROW++;
+
+            }
+            endRow = ROW - 1;
+
+
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+
+
+            report.PageSetup(ref sheet, 5, ExcelPageOrientation.Landscape);
+            report.PageSetup(ref sheet2, 5, ExcelPageOrientation.Landscape);
+            return workbook;
+        }
+
+        [HttpPost, Authorize]
+        public ActionResult ImportType2Data()
+        {
+            string path;
+
+            try
+            {
+                var file = Request.Files["file"];
+                //string plantId = Request.Files["plantId"].ToString();
+                var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+                SaveFile(out path);
+                var data = ReadData(path);
+
+                var json = Json(data, JsonRequestBehavior.AllowGet);
+                json.MaxJsonLength = int.MaxValue;
+                return json;
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
         [Authorize]
         public ActionResult GetType2List(string baseprocessid, string entityid, string column, string value)
         {
@@ -5714,7 +6460,7 @@ LEFT OUTER JOIN (SELECT p.ProductionOrderID,FORMAT(MIN(p.ProductionDate),'dd-MMM
                                    ,ISNULL(CASE WHEN ISNULL(T1.Qty,0)>0 THEN T1.Qty ELSE PO.PlannedQty END,0)-(ISNULL(PRODPR.ProductionQtyAtPR,0)-ISNULL(PRDQ.ProductionBookedQty,0)) AS ToBePlanQty
                                   			
   
-                            FROM [TRN].[ProductionOrderType2] AS PO
+                            FROM [TRN].[ProductionOrder] AS PO
                             JOIN [ORG].[Entity] AS EN ON PO.EntityId = EN.Id
                             LEFT JOIN [HKP].[ProductionStatus] AS PS ON PO.EntityId = PS.Id
                             INNER JOIN ProductionOrderSchedulingParametersType2 t1 ON t1.ProductionOrderID=po.Id
@@ -5728,7 +6474,7 @@ LEFT OUTER JOIN (SELECT p.ProductionOrderID,FORMAT(MIN(p.ProductionDate),'dd-MMM
 							 left outer join (SELECT pod.ProductionOrderId,
                                 sum(isnull(so.ProductionBookedQty,0)) ProductionBookedQty
                                  FROM trn.SalesOrder AS so
-                                INNER JOIN trn.ProductionOrderType2Detail AS pod ON pod.SalesOrderId=so.Id
+                                INNER JOIN trn.ProductionOrderDetail AS pod ON pod.SalesOrderId=so.Id
 
                                 GROUP BY pod.ProductionOrderId
                             ) AS PRDQ ON PRDQ.ProductionOrderId=T1.ProductionOrderId
@@ -5738,50 +6484,50 @@ LEFT OUTER JOIN (SELECT p.ProductionOrderID,FORMAT(MIN(p.ProductionDate),'dd-MMM
                                                     MasterOrderId=STUFF((select distinct ','+XMOI.MasterOrderId from 
 								                            trn.MasterOrderItem XMOI 	 
 								                            INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
-								                            INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                            INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                            where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
 											 
 					                                BuyerRefNo =STUFF((select distinct ','+XMOI.BuyerReferenceNo from 
 																			trn.MasterOrder XMOI 	 
 								                                INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id	 
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
 
                                                     OwnRefNo =STUFF((select distinct ','+XMOI.OwnReferenceNo from 
 																			trn.MasterOrder XMOI 	 
 								                                INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id	 
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
 
 													StyleNo=STUFF((select distinct ','+XMOI.BuyerReferenceNo from 
 																			trn.MasterOrderItem XMOI 	  
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
 	                                                
                                                     OwnStyleNo=STUFF((select distinct ','+XMOI.OwnReferenceNo from 
 																			trn.MasterOrderItem XMOI 	  
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
 
                                                     SONo=STUFF((select distinct ','+sox.Id from 
 								                                trn.MasterOrderItem XMOI 	 
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
 
                                                     SODesc=STUFF((select distinct ','+sox.[Description] from 
 								                                trn.MasterOrderItem XMOI 	 
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
 
                                                     buyer=STUFF((select distinct ','+XB.UserName from 
 	                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
 		                                                    left outer join [HKP].Buyer XB on XB.Id=XMO.BuyerId
@@ -5790,26 +6536,26 @@ LEFT OUTER JOIN (SELECT p.ProductionOrderID,FORMAT(MIN(p.ProductionDate),'dd-MMM
 
                                                     Customer=STUFF((select distinct ','+XP.UserName from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
 		                                                    left outer join [HKP].[Party] Xp on XP.Id=XMO.PartyId
 			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
 													,Material=STUFF((select distinct ', '+mm.UserName from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join mst.MaterialMaster mm on mm.id=XMOI.MaterialMasterId
 			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
                                                      ,Article=STUFF((select distinct ', '+mm.StandardName from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join mst.MaterialMasterarticle mm on mm.id=XMOI.ArticleId
 			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
 													,Product=STUFF((select distinct ', '+Pm.UserName from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join mst.MaterialMaster mm on mm.id=XMOI.MaterialMasterId
 															left outer join trn.ProductDefinition AS pd ON pd.MaterialMasterId=mm.Id
@@ -5817,14 +6563,14 @@ LEFT OUTER JOIN (SELECT p.ProductionOrderID,FORMAT(MIN(p.ProductionDate),'dd-MMM
 			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
 													,ProductCategory=STUFF((select distinct ', '+pc.UserName from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join mst.MaterialMaster mm on mm.id=XMOI.MaterialMasterId
 															left outer join trn.ProductDefinition AS pd ON pd.MaterialMasterId=mm.Id
                                                     left outer join [MST].[ProductMaster] PM on pm.id=pd.ProductMasterId
                                                     left outer join [HKP].[ProductCategory] PC on pc.Id=pm.ProductCategoryId
 			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
-from trn.ProductionOrderType2Detail AS pod JOIN  trn.SalesOrder SO ON pod.SalesOrderId=so.Id group by pod.ProductionOrderId) AS SO ON so.ProductionOrderId=po.Id
+from trn.ProductionOrderDetail AS pod JOIN  trn.SalesOrder SO ON pod.SalesOrderId=so.Id group by pod.ProductionOrderId) AS SO ON so.ProductionOrderId=po.Id
                             LEFT OUTER JOIN hkp.ProductionStatus AS S ON s.Id=po.ProductionStatusId
                             WHERE isnull(s.username,'') IN ('" + PlanningStatus.ACTIVE.ToString() + @"','" + PlanningStatus.RUNNING.ToString() + @"') AND  PO.entityid IN(" + entityId + @") and PO.PlanningTypeProcessId ='" + baseprocessid + @"' ) AS TEMP WHERE " + strkey + " ORDER BY ProductionPriority";
 
@@ -5843,31 +6589,31 @@ from trn.ProductionOrderType2Detail AS pod JOIN  trn.SalesOrder SO ON pod.SalesO
             string sql = @"select * from (
                         SELECT 'INCLUDE' AS WCPreferenceType,1 AS RunningOrderBlockSize, PO.Id, PO.EntityId, PO.Remarks,s.UserName AS ProductionStatus, 
 EN.UserName AS EntityName, S.UserName AS ProductionStatusName,isnull(PO.Qty,0) AS POQuantity,ISNULL(PO.PlannedQty,0) AS SOQuantity,SO.*
-                                FROM [TRN].[ProductionOrderType2] AS PO
+                                FROM [TRN].[ProductionOrder] AS PO
                             JOIN [ORG].[Entity] AS EN ON PO.EntityId = EN.Id
                             LEFT OUTER  JOIN (select
                                                     pod.ProductionOrderId
                                                    ,Material=STUFF((select distinct ', '+mm.UserName from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join mst.MaterialMaster mm on mm.id=XMOI.MaterialMasterId
                                                     where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
                                                     ,NoOfArticle=(select COUNT(mm.StandardName) from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join mst.MaterialMasterarticle mm on mm.id=XMOI.ArticleId
 			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId)
                                                     ,Article=STUFF((select distinct ', '+mm.StandardName from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join mst.MaterialMasterarticle mm on mm.id=XMOI.ArticleId
 			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
 												   ,Product=STUFF((select distinct ', '+Pm.UserName from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join mst.MaterialMaster mm on mm.id=XMOI.MaterialMasterId
 															left outer join trn.ProductDefinition AS pd ON pd.MaterialMasterId=mm.Id
@@ -5876,7 +6622,7 @@ EN.UserName AS EntityName, S.UserName AS ProductionStatusName,isnull(PO.Qty,0) A
 
 												   ,ProductCategory=STUFF((select distinct ', '+pc.UserName from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join mst.MaterialMaster mm on mm.id=XMOI.MaterialMasterId
 															left outer join trn.ProductDefinition AS pd ON pd.MaterialMasterId=mm.Id
@@ -5886,7 +6632,7 @@ EN.UserName AS EntityName, S.UserName AS ProductionStatusName,isnull(PO.Qty,0) A
 												   
 												   ,ProductMasterId=STUFF((select distinct ', '+pm.id from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join mst.MaterialMaster mm on mm.id=XMOI.MaterialMasterId
 															left outer join trn.ProductDefinition AS pd ON pd.MaterialMasterId=mm.Id
@@ -5899,57 +6645,57 @@ EN.UserName AS EntityName, S.UserName AS ProductionStatusName,isnull(PO.Qty,0) A
                                                     --,SUM((isnull(SO.qty, 0) * (1 + (isnull(moi.ExtraOrderPercentage, 0) / 100))) * (100 / (100 - isnull(moi.OrderWastagePercentage, 0)))) AS PlannedQty
 													,PlannedQty=(Select SUM((isnull(XSO.qty, 0) * (1 + (isnull(xmoi.ExtraOrderPercentage, 0) / 100))) * (100 / (100 - isnull(xmoi.OrderWastagePercentage, 0))))
 															from trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 															 where pod.ProductionOrderId=Xpod.ProductionOrderId)
 
                                                     ,MasterOrderId=STUFF((select distinct ','+XMOI.MasterOrderId from 
 								                            trn.MasterOrderItem XMOI 	 
 								                            INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
-								                            INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                            INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                            where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
 											 
 					                                BuyerRefNo =STUFF((select distinct ','+XMOI.BuyerReferenceNo from 
 																			trn.MasterOrder XMOI 	 
 								                                INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id	 
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
 
                                                     OwnRefNo =STUFF((select distinct ','+XMOI.OwnReferenceNo from 
 																			trn.MasterOrder XMOI 	 
 								                                INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id	 
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
 
 													StyleNo=STUFF((select distinct ','+XMOI.BuyerReferenceNo from 
 																			trn.MasterOrderItem XMOI 	  
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
 	                                                
                                                     OwnStyleNo=STUFF((select distinct ','+XMOI.OwnReferenceNo from 
 																			trn.MasterOrderItem XMOI 	  
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
 
                                                     SONo=STUFF((select distinct ','+sox.Id from 
 								                                trn.MasterOrderItem XMOI 	 
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
 
                                                     SODesc=STUFF((select distinct ','+sox.[Description] from 
 								                                trn.MasterOrderItem XMOI 	 
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
 
                                                     buyer=STUFF((select distinct ','+XB.UserName from 
 	                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
 		                                                    left outer join [HKP].Buyer XB on XB.Id=XMO.BuyerId
@@ -5958,13 +6704,13 @@ EN.UserName AS EntityName, S.UserName AS ProductionStatusName,isnull(PO.Qty,0) A
 
                                                     Customer=STUFF((select distinct ','+XP.UserName from 
 		                                                    trn.SalesOrder XSO 
-		                                                    JOIN trn.ProductionOrderType2Detail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
 		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
 		                                                    left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
 		                                                    left outer join [HKP].[Party] Xp on XP.Id=XMO.PartyId
 			                                                    where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
                                                      
-from trn.ProductionOrderType2Detail AS pod JOIN  trn.SalesOrder SO ON pod.SalesOrderId=so.Id group by pod.ProductionOrderId) AS SO ON so.ProductionOrderId=po.Id
+from trn.ProductionOrderDetail AS pod JOIN  trn.SalesOrder SO ON pod.SalesOrderId=so.Id group by pod.ProductionOrderId) AS SO ON so.ProductionOrderId=po.Id
                             LEFT OUTER JOIN hkp.ProductionStatus AS S ON s.Id=po.ProductionStatusId
                         WHERE po.Id NOT IN (SELECT ProductionOrderSchedulingParametersType2.ProductionOrderID
                       FROM ProductionOrderSchedulingParametersType2)
@@ -5979,7 +6725,16 @@ isnull(S.username,'')<>'" + PlanningStatus.CLOSED.ToString() + @"' AND  po.entit
         {
 
             Library.Planning.PlanningType1.PlanningType1Scheduler sch = new Library.Planning.PlanningType1.PlanningType1Scheduler();
+            string _sql = @"Select * from dbo.PlanningTypes Where PlanningType='PlanningType2'";
 
+            DataTable dt = _sqlRepository.GetDataTable(_sql);
+            if (dt.Rows.Count > 0)
+            {
+                if (string.IsNullOrEmpty(EntityId)|| EntityId=="null")
+                {
+                    EntityId = dt.Rows[0]["EntityId"].ToString();
+                }
+            }
             return Json(_sqlRepository.GetDataCollection(sch.GetAllWorkcenterWisePlanningType2Summary(EntityId), null), JsonRequestBehavior.AllowGet);
         }
 
@@ -6030,7 +6785,7 @@ isnull(S.username,'')<>'" + PlanningStatus.CLOSED.ToString() + @"' AND  po.entit
         }
 
         [HttpPost, Authorize]
-        public JsonResult LoadType2FilterSQL()
+        public JsonResult LoadType2NewFilterSQL()
         {
             var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
             string sql = @" SELECT * FROM (
@@ -6042,15 +6797,15 @@ isnull(S.username,'')<>'" + PlanningStatus.CLOSED.ToString() + @"' AND  po.entit
                                         isnull(p.Id,'') CustomerId,isnull(p.UserName,'') Customer,
                                         isnull(acci.SystemId,'') AccountInchargeId, isnull(ACCI.EmployeeName,'') AS AccountIncharge,isnull(acch.SystemId,'') AccountHolderId, isnull(acch.EmployeeName,'') AS AccountHolder,
                                         isnull(ps.Id,'') AS ProductionStatusId, isnull(ps.UserName,'') AS ProductionStatus
-                                        from trn.ProductionOrderType2 PO
+                                        from trn.ProductionOrder PO
 				                                inner join ProductionOrderSchedulingParametersType2 T1 on t1.ProductionOrderID=po.Id
-				                                INNER join ProductionPlanningType2 p1 on p1.ProductionOrderID=t1.ProductionOrderID and ProcessID=(select ProcessId from trn.ProductionOrderType2ProcessSet where IsBaseProcess=1 and ProductionOrderID=po.Id)
+				                                INNER join ProductionPlanningType2 p1 on p1.ProductionOrderID=t1.ID and ProcessID=(select ProcessId from trn.ProductionOrderProcessSet where IsBaseProcess=1 and ProductionOrderID=po.Id)
 	
 				                                left outer join scs.WorkCenterMaster WC on wc.id=p1.WorkCenterMasterId
 				                                LEFT OUTER JOIN EmployeeInformation AS ACCI ON ACCI.SystemId=wc.AccountInCharge
 				                                LEFT OUTER JOIN EmployeeInformation AS ACCH ON ACCH.SystemId=wc.AccountHolder
 
-				                                INNER JOIN trn.ProductionOrderType2Detail AS pod ON pod.ProductionOrderId=PO.Id
+				                                INNER JOIN trn.ProductionOrderDetail AS pod ON pod.ProductionOrderId=PO.Id
 				                                LEFT OUTER JOIN trn.SalesOrder SO ON so.Id=pod.SalesOrderId
 				                                left outer join trn.MasterOrderItem MOI on moi.Id=so.MasterOrderItemId
 				                                left outer join mst.MaterialMaster mm on mm.id=p1.MaterialMasterId
@@ -6084,16 +6839,16 @@ isnull(S.username,'')<>'" + PlanningStatus.CLOSED.ToString() + @"' AND  po.entit
                             pme.NoOfWorkStation, pme.EfficencyPercentage AS Efficiency,pme.StandardWorkingHours PlanWorkingHoursPerDay, pme.SPT,
                             MLD.[Value] AS MinimumLineDays,format((SELECT min(SO.MainRawMaterialInhouseDate) AS MainRawMaterialInhouseDate
                                         FROM trn.SalesOrder AS so
-                                        INNER JOIN trn.ProductionOrderType2Detail AS pod ON pod.SalesOrderId=so.Id where pod.ProductionOrderId='" + productionOrderID + @"'),'dd-MMM-yyyy') AS MainRawMaterialInhouseDate,
+                                        INNER JOIN trn.ProductionOrderDetail AS pod ON pod.SalesOrderId=so.Id where pod.ProductionOrderId='" + productionOrderID + @"'),'dd-MMM-yyyy') AS MainRawMaterialInhouseDate,
                                    format( (SELECT min(SO.OtherRawMaterialInhouseDate) AS OtherRawMaterialInhouseDate
                                         FROM trn.SalesOrder AS so
-                                        INNER JOIN trn.ProductionOrderType2Detail AS pod ON pod.SalesOrderId=so.Id where pod.ProductionOrderId='" + productionOrderID + @"'),'dd-MMM-yyyy') AS OtherRawMaterialInhouseDate,
+                                        INNER JOIN trn.ProductionOrderDetail AS pod ON pod.SalesOrderId=so.Id where pod.ProductionOrderId='" + productionOrderID + @"'),'dd-MMM-yyyy') AS OtherRawMaterialInhouseDate,
                                    format( (SELECT min(SO.LSD) AS LSD
                                         FROM trn.SalesOrder AS so
-                                        INNER JOIN trn.ProductionOrderType2Detail AS pod ON pod.SalesOrderId=so.Id where pod.ProductionOrderId='" + productionOrderID + @"'),'dd-MMM-yyyy') AS LSD,
+                                        INNER JOIN trn.ProductionOrderDetail AS pod ON pod.SalesOrderId=so.Id where pod.ProductionOrderId='" + productionOrderID + @"'),'dd-MMM-yyyy') AS LSD,
                                      format((SELECT MAX(SO.CommitmentDate) AS CommitmentDate
                                                         FROM trn.SalesOrder AS so
-                                        INNER JOIN trn.ProductionOrderType2Detail AS pod ON pod.SalesOrderId=so.Id where pod.ProductionOrderId='" + productionOrderID + @"'),'dd-MMM-yyyy') AS CommitmentDate,
+                                        INNER JOIN trn.ProductionOrderDetail AS pod ON pod.SalesOrderId=so.Id where pod.ProductionOrderId='" + productionOrderID + @"'),'dd-MMM-yyyy') AS CommitmentDate,
                                                                     PM.FirstdayOutPut AS FirstDayOutPut,PM.IncrementValue,PM.DaysToReachTheTarget AS DayToReachTheTarget,
                                 CASE WHEN ISNULL(PD.IsFixed,'')='FIXED' THEN 'FIXED' ELSE 'PERCENTAGE' END AS IncrementType
                                     FROM [TRN].[ProductDefinition] PD
@@ -6113,44 +6868,44 @@ isnull(S.username,'')<>'" + PlanningStatus.CLOSED.ToString() + @"' AND  po.entit
 																			trn.MasterOrder XMOI 	 
 								                                INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id	 
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
                                                     BuyerRefNo =STUFF((select distinct ','+XMOI.BuyerReferenceNo from 
 																			trn.MasterOrder XMOI 	 
 								                                INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id	 
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
 
                                                     OwnRefNo =STUFF((select distinct ','+XMOI.OwnReferenceNo from 
 																			trn.MasterOrder XMOI 	 
 								                                INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id	 
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
 
 													StyleNo=STUFF((select distinct ','+XMOI.BuyerReferenceNo from 
 																			trn.MasterOrderItem XMOI 	  
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
 	                                                
                                                     OwnStyleNo=STUFF((select distinct ','+XMOI.OwnReferenceNo from 
 																			trn.MasterOrderItem XMOI 	  
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), 
 
                                                     SONo=STUFF((select distinct ','+sox.Id from 
 								                                trn.MasterOrderItem XMOI 	 
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
 
                                                     SODesc=STUFF((select distinct ','+sox.[Description] from 
 								                                trn.MasterOrderItem XMOI 	 
 								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=xmoi.Id  
-								                                INNER JOIN trn.ProductionOrderType2Detail AS podx ON podx.SalesOrderId=sox.Id                                                
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
 							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''),
 
                                                     buyer=STUFF((select distinct ','+XB.UserName from 
@@ -6173,7 +6928,7 @@ isnull(S.username,'')<>'" + PlanningStatus.CLOSED.ToString() + @"' AND  po.entit
  
  
                                                      trn.SalesOrder SO 
-                                                      JOIN trn.ProductionOrderType2Detail AS pod ON pod.SalesOrderId=so.Id
+                                                      JOIN trn.ProductionOrderDetail AS pod ON pod.SalesOrderId=so.Id
                                                     left outer join trn.MasterOrderItem MOI on moi.Id=so.MasterOrderItemId
                                                     left outer join mst.MaterialMaster mm on mm.id=MOI.MaterialMasterId
                                                     left outer join trn.ProductDefinition AS pd ON pd.MaterialMasterId=mm.Id
@@ -6184,7 +6939,7 @@ isnull(S.username,'')<>'" + PlanningStatus.CLOSED.ToString() + @"' AND  po.entit
                                                     group by pod.ProductionOrderId,mm.userName,ma.StandardName,PM.UserName,pc.UserName) AS SSS
                         WHERE PD.MaterialMasterId IN (
 	
-                                    SELECT DISTINCT moi.MaterialMasterId FROM [TRN].[ProductionOrderType2Detail] D
+                                    SELECT DISTINCT moi.MaterialMasterId FROM [TRN].[ProductionOrderDetail] D
                                     INNER JOIN trn.SalesOrder AS so ON so.Id=d.SalesOrderId
                                     INNER JOIN trn.MasterOrderItem AS moi ON moi.Id=so.MasterOrderItemId
                                     WHERE d.ProductionOrderId='" + productionOrderID + @"'
@@ -6201,7 +6956,50 @@ isnull(S.username,'')<>'" + PlanningStatus.CLOSED.ToString() + @"' AND  po.entit
             return Json(new { MainData = _sqlRepository.GetDataCollection(sql), BulletinData = _sqlRepository.GetDataCollection(sqlBulletinData) }, JsonRequestBehavior.AllowGet);
         }
 
-        [HttpGet]
+        [Authorize, HttpGet]
+        public async Task<ActionResult> SubProductionPlanSimulation()
+        {
+            string entityid = null; string processid = null;
+            return await Task.Factory.StartNew(() =>
+            {
+                try
+                {
+
+                    string EntityIds = "";
+                    string _sql = @"Select * from dbo.PlanningTypes Where PlanningType='PlanningType2'";
+
+                    DataTable dt = _sqlRepository.GetDataTable(_sql);
+                    if (dt.Rows.Count > 0)
+                    {
+                        processid = dt.Rows[0]["BaseProcessId"].ToString();
+                        entityid = dt.Rows[0]["EntityId"].ToString();
+                        EntityIds = "" + entityid + "";
+                    }
+                    for (int i = 0; i < dt.Rows.Count; i++)
+                    {
+
+                        EntityIds += ",'" + dt.Rows[i]["EntityId"].ToString() + "'";
+                    }
+                    ProductionPlanType2SimulationAlgorithm(entityid, EntityIds, processid);
+                }
+                catch (Exception ex)
+                {
+                    return Json(new
+                    {
+                        Error = true,
+                        Message = ex.Message
+                    }, JsonRequestBehavior.AllowGet);
+                }
+                finally
+                {
+
+                }
+
+                return Json(new { Error = false, Message = "Success" }, JsonRequestBehavior.AllowGet);
+            });
+        }
+
+        [Authorize, HttpGet]
         public async Task<ActionResult> ProductionType2PlanSimulation(string entityid, string processid)
         {
             return await Task.Factory.StartNew(() =>
@@ -6213,9 +7011,10 @@ isnull(S.username,'')<>'" + PlanningStatus.CLOSED.ToString() + @"' AND  po.entit
                     string _sql = @"SELECT distinct WCM.EntityId
                                   from (SELECT distinct W.ProductionOrderId,W.WorkCenterMasterId FROM trn.ProductionOrderType2WorkCenter AS W
                                 UNION
-                                SELECT distinct W.ProductionOrderId,W.WorkCenterMasterId FROM trn.RunningOrderWorkCenter AS W
+                                SELECT distinct W.ProductionOrderId,W.WorkCenterMasterId FROM trn.RunningOrderType2WorkCenter AS W
                                 ) AS W
-                                JOIN trn.ProductionOrderType2 AS po ON po.Id=w.ProductionOrderId
+                                join [dbo].[ProductionOrderSchedulingParametersType2] spo on spo.ID=W.ProductionOrderId
+JOIN trn.ProductionOrder AS po ON po.Id=spo.ProductionOrderId
                                 join scs.WorkCenterMaster AS wcm ON wcm.Id=w.WorkCenterMasterId
                                 INNER JOIN hkp.ProductionStatus AS ps ON ps.Id = po.ProductionStatusId
                                 WHERE  (po.EntityId IN(" + entityid + @") OR WCM.EntityId IN(" + entityid + @")) 
@@ -6223,14 +7022,16 @@ isnull(S.username,'')<>'" + PlanningStatus.CLOSED.ToString() + @"' AND  po.entit
 UNION
 SELECT distinct po.EntityId FROM 
 trn.ProductionOrderType2WorkCenter W
-JOIN trn.ProductionOrderType2 AS po ON W.ProductionOrderId=po.Id
+join [dbo].[ProductionOrderSchedulingParametersType2] spo on spo.ID=W.ProductionOrderId
+JOIN trn.ProductionOrder AS po ON po.Id=spo.ProductionOrderId
 JOIN scs.WorkCenterMaster AS wcm ON wcm.Id=w.WorkCenterMasterId
 INNER JOIN hkp.ProductionStatus AS ps ON ps.Id = po.ProductionStatusId
 WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningStatus.CLOSED.ToString() + @"')
 UNION
 SELECT distinct po.EntityId FROM 
-trn.RunningOrderWorkCenter W
-JOIN trn.ProductionOrderType2 AS po ON W.ProductionOrderId=po.Id
+trn.RunningOrderType2WorkCenter W
+join [dbo].[ProductionOrderSchedulingParametersType2] spo on spo.ID=W.ProductionOrderId
+JOIN trn.ProductionOrder AS po ON po.Id=spo.ProductionOrderId
 JOIN scs.WorkCenterMaster AS wcm ON wcm.Id=w.WorkCenterMasterId
 INNER JOIN hkp.ProductionStatus AS ps ON ps.Id = po.ProductionStatusId
 WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningStatus.CLOSED.ToString() + @"')";
@@ -6263,7 +7064,7 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
         public void ProductionPlanType2SimulationAlgorithm(string entityid, string ProcessingEntities, string processid)
         {
             var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
-            Library.General.Setups.ProcessLock _lock = new Library.General.Setups.ProcessLock(identity.Name, Library.General.Setups.ProcessLockId.PlanningType1, entityid);
+            Library.General.Setups.ProcessLock _lock = new Library.General.Setups.ProcessLock(identity.Name, Library.General.Setups.ProcessLockId.PlanningType2, entityid);
             _lock.LockProcess();
             try
             {
@@ -6291,15 +7092,16 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
                 Dictionary<string, DataTable> dicWorkCenterRunningHours = WorkCenterRunningHours();
 
                 //first close all production order having all sales order closed
-                _sqlRepository.ExecuteSqlCommand(@"UPDATE  trn.ProductionOrderType2 SET ProductionStatusId = (SELECT TOP 1 Id FROM hkp.ProductionStatus AS ps WHERE ps.StandardName='Closed')
-                                                FROM trn.ProductionOrderType2 PO 
+                _sqlRepository.ExecuteSqlCommand(@"UPDATE  trn.ProductionOrder SET ProductionStatusId = (SELECT TOP 1 Id FROM hkp.ProductionStatus AS ps WHERE ps.StandardName='Closed')
+                                                FROM trn.ProductionOrder PO 
 
                                                 WHERE PO.Id IN (
-			                                                SELECT PO.Id AS ProductionOrderId FROM trn.ProductionOrderType2 AS po 
+			                                                SELECT PO.Id AS ProductionOrderId FROM [dbo].[ProductionOrderSchedulingParametersType2] spo 
+INNER JOIN trn.ProductionOrder AS po ON po.Id=spo.ProductionOrderId
 			                                                INNER JOIN hkp.ProductionStatus ps ON ps.Id=po.ProductionStatusId
-			                                                LEFT OUTER JOIN trn.ProductionOrderType2Detail AS pod ON pod.ProductionOrderId=po.Id
+			                                                LEFT OUTER JOIN trn.ProductionOrderDetail AS pod ON pod.ProductionOrderId=po.Id
 			                                                AND pod.Id = (
-			                                                SELECT TOP 1 pod.Id FROM trn.ProductionOrderType2Detail AS pod
+			                                                SELECT TOP 1 pod.Id FROM trn.ProductionOrderDetail AS pod
 			                                                INNER JOIN trn.SalesOrder AS so ON so.id=pod.SalesOrderId 
 			                                                INNER JOIN hkp.OrderStatus AS os ON os.Id=so.OrderStatusId
 			                                                WHERE os.Id='" + Library.Model.Enums.OrderStatusEnum.Active.ToString() + @"' AND pod.ProductionOrderId=po.Id)
@@ -6307,15 +7109,17 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
                                                 )");
 
                 _sqlRepository.ExecuteSqlCommand(@"DELETE FROM ProductionPlanningType2 WHERE ProductionOrderID IN (
-                                                SELECT po.Id FROM trn.ProductionOrder AS po
-                                                INNER JOIN ProductionPlanningType2 AS ppt ON ppt.ProductionOrderID=po.Id
+                                               SELECT po.Id FROM [dbo].[ProductionOrderSchedulingParametersType2] spo
+                                                INNER JOIN trn.ProductionOrder AS po ON po.id=spo.ProductionOrderID
+                                                INNER JOIN ProductionPlanningType2 AS ppt ON ppt.ProductionOrderID=spo.ID
                                                 INNER JOIN hkp.ProductionStatus AS ps ON po.ProductionStatusId=ps.Id
                                                 WHERE ps.UserName='" + Library.Model.Enums.OrderStatusEnum.Closed.ToString() + @"'
                                                 )");
 
-                string runningsql = @"SELECT DISTINCT po.Id FROM trn.ProductionOrderType2 AS po
+                string runningsql = @"SELECT DISTINCT spo.Id FROM [dbo].[ProductionOrderSchedulingParametersType2] spo
+                                    INNER JOIN trn.ProductionOrder AS po ON po.id=spo.ProductionOrderID
                                     LEFT OUTER JOIN hkp.ProductionStatus AS ps ON ps.Id=po.ProductionStatusId
-                                    LEFT OUTER JOIN trn.RunningOrderWorkCenter AS r ON po.Id=r.ProductionOrderId
+                                    LEFT OUTER JOIN trn.RunningOrderType2WorkCenter AS r ON spo.Id=r.ProductionOrderId
                                     WHERE ISNULL(r.Id,'')='' AND ps.UserName='running' AND po.EntityId IN (" + ProcessingEntities + @")";
                 DataTable dtCheck = _sqlRepository.GetDataTable(runningsql);
                 if (dtCheck.Rows.Count > 0)
@@ -6336,7 +7140,7 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
 
                 Dictionary<string, double> DicBalanceWorkcenterHours = new Dictionary<string, double>();
 
-                DataTable dtWorkCenter = dtAllAvailableWrokcenters(ProcessingEntities, processid);
+                DataTable dtWorkCenter = dtType2AllAvailableWrokcenters(ProcessingEntities, processid);
                 dtWorkCenter.Columns.Add("CURRENT_APPLICABLE");
                 dtWorkCenter.Columns.Add("ACTUAL_APPLICABLE");
                 dtWorkCenter.Columns.Add("AlreadyBooked", typeof(double));
@@ -6344,7 +7148,7 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
                 dtWorkCenter.DefaultView.RowFilter = null;
                 DataTable dvDistinctEntity = dtWorkCenter.DefaultView.ToTable(true, "EntityId");
 
-                Dictionary<string, DataTable> dicCalendar = dtProductionCalendar(System.DateTime.Now, 1500, processid, ProcessingEntities);
+                Dictionary<string, DataTable> dicCalendar = dtProductionType2Calendar(System.DateTime.Now, 1500, processid, ProcessingEntities);
                 DataTable dtCalendar = new DataTable("Temp");
                 DataTable productionOrders = dtProductionType2Parameters(ProcessingEntities);
                 for (int i = 0; i < productionOrders.Rows.Count; i++)
@@ -6353,14 +7157,14 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
                     dtCalendar = dicCalendar[productionOrders.Rows[i]["EntityId"].ToString()];
 
                     sbLog = new StringBuilder();
-                    SendNotification("Simulating production order#" + productionOrders.Rows[i]["ProductionOrderID"].ToString(), i, productionOrders.Rows.Count);
-                    sbLog.AppendLine("Starting simulation for production order#" + productionOrders.Rows[i]["ProductionOrderID"].ToString());
+                    SendNotification("Simulating production order#" + productionOrders.Rows[i]["ID"].ToString(), i, productionOrders.Rows.Count);
+                    sbLog.AppendLine("Starting simulation for production order#" + productionOrders.Rows[i]["ID"].ToString());
                     DateTime startDate = Convert.ToDateTime(Convert.ToDateTime(productionOrders.Rows[i]["LSD"].ToString()).ToString("dd-MMM-yyyy"));
                     DateTime LSD = Convert.ToDateTime(Convert.ToDateTime(productionOrders.Rows[i]["LSD"].ToString()).ToString("dd-MMM-yyyy"));
                     double DaysToReachTheTarget = clsStaticInfo.dbl(productionOrders.Rows[i]["DayToReachTheTarget"].ToString());
                     DaysToBeAddedForLineChange = (int)DaysToReachTheTarget - 1;
 
-                    DataTable dtCurrentWorkCenter = dtType2AvailableWrokcenters(productionOrders.Rows[i]["ProductionOrderID"].ToString(), productionOrders.Rows[i]["ProductionStatusName"].ToString(), processid);
+                    DataTable dtCurrentWorkCenter = dtType2AvailableWrokcenters(productionOrders.Rows[i]["ID"].ToString(), productionOrders.Rows[i]["ProductionStatusName"].ToString(), processid);
 
                     StringCollection strColMultipleProductionInSingleLine = new StringCollection();
                     if (dtCurrentWorkCenter.Rows.Count == 0)
@@ -6512,7 +7316,9 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
                                 {
                                     dtCalendar = dicCalendar[BestLine["EntityId"].ToString()];
 
-                                    dtCalendar.DefaultView.RowFilter = "WorkingDate>#" + Convert.ToDateTime(BestLine["LastProductionDate"].ToString()).ToString("dd-MMM-yyyy") + "#";
+                                    //dtCalendar.DefaultView.RowFilter = "WorkingDate>#" + Convert.ToDateTime(BestLine["LastProductionDate"].ToString()).ToString("dd-MMM-yyyy") + "#";
+                                    dtCalendar.DefaultView.RowFilter = "WorkingDate>#" + Convert.ToDateTime(BestLine["LastProductionDate"].ToString()).ToString("dd-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
                                     if (dtCalendar.DefaultView.Count == 0)
                                     {
                                         throw new Exception("Production calendar does not support date after " + Convert.ToDateTime(BestLine["LastProductionDate"].ToString()).ToString("dd-MMM-yyyy"));
@@ -6635,7 +7441,7 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
                         entry.MaterialMasterId = productionOrders.Rows[i]["MaterialMasterId"].ToString();
                         entry.EntityId = BestLine["EntityId"].ToString();//productionOrders.Rows[i]["EntityId"].ToString();
                         entry.ProcessID = BestLine["ProcessID"].ToString();
-                        entry.ProductionOrderId = productionOrders.Rows[i]["ProductionOrderId"].ToString();
+                        entry.ProductionOrderId = productionOrders.Rows[i]["ID"].ToString();
 
                         entry.ProductionHours = clsStaticInfo.dbl(dtCalendar.DefaultView[Index]["WorkingHours"].ToString()) + clsStaticInfo.dbl(dtCalendar.DefaultView[Index]["OTHours"].ToString());// clsStaticInfo.dbl(productionOrders.Rows[i]["PlanWorkingHoursPerDay"].ToString());
                         if (bplib.clsWebLib.GetBoolData(productionOrders.Rows[i]["ConsiderHourFromWorkCenter"].ToString()) == true)
@@ -6736,7 +7542,7 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
                     }
 
                     //saving final PR data
-                    saveProductionPlanType2(_ProductionBlock, productionOrders.Rows[i]["ProductionOrderID"].ToString(), entityid, processid);
+                    saveProductionPlanType2(_ProductionBlock, productionOrders.Rows[i]["ID"].ToString(), entityid, processid);
                 }
                 SendNotification("Distributing production quantity in sales orders and calculating expected completion date");
                 Library.OrderManagement.Production.ExpectedSOWiseDateService expectedSO = new Library.OrderManagement.Production.ExpectedSOWiseDateService();
@@ -6766,15 +7572,15 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
 
             ConnectionManager.clsConnection connection = new ConnectionManager.clsConnection();
             connection.BeginTransaction();
-            connection.executeQuery(@"update  trn.ProductionOrderType2  SET Qty = k.OrderQty,PlannedQty =k.PlannedQty
-                                        FROM trn.ProductionOrderType2 AS po
+            connection.executeQuery(@"update  trn.ProductionOrder  SET Qty = k.OrderQty,PlannedQty =k.PlannedQty
+                                        FROM trn.ProductionOrder AS po
                                         INNER JOIN (
                                         select pod.ProductionOrderId,
                                         SUM(CEILING((isnull(SO.qty,0)*(1+( isnull(moi.ExtraOrderPercentage,0)/100)))*(100/(100-isnull(moi.OrderWastagePercentage,0))))) AS PlannedQty,
                                         --SUM(CEILING((so.Qty*(1+(moi.ExtraOrderPercentage/100)))*(1+(moi.OrderWastagePercentage/100)))) AS PlannedQty,
                                                                     sum(SO.Qty) AS OrderQty 
 
-					                                        from trn.ProductionOrderType2Detail POD 
+					                                        from trn.ProductionOrderDetail POD 
                                                                     left outer join trn.SalesOrder SO on so.id=pod.SalesOrderId
                                                                     left outer join trn.MasterOrderItem MOI on moi.Id=so.MasterOrderItemId
                                                                     INNER JOIN hkp.OrderStatus AS os ON os.Id=so.OrderStatusId
@@ -6787,7 +7593,8 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
             connection = new ConnectionManager.clsConnection();
             connection.BeginTransaction();
             connection.executeQuery(@"delete FROM ProductionPlanningType2 WHERE ProductionOrderID IN (
-                                SELECT po.Id FROM trn.ProductionOrderType2 AS po
+                                              SELECT T2.Id FROM ProductionOrderSchedulingParametersType2 AS T2 
+                                INNER JOIN trn.ProductionOrder AS po ON T2.ProductionOrderID=po.Id
                                 INNER JOIN hkp.ProductionStatus AS ps ON ps.Id = po.ProductionStatusId
                                 WHERE ps.UserName NOT IN ('" + PlanningStatus.ACTIVE.ToString() + @"','" + PlanningStatus.RUNNING.ToString() + @"')
                                 )");
@@ -6795,15 +7602,16 @@ WHERE WCM.EntityId IN(" + entityid + @") AND ps.UserName NOT IN ('" + PlanningSt
 
             string sql = @"SELECT  PO.EntityId, PO.Remarks,s.UserName AS ProductionStatus, EN.UserName AS EntityName, PS.UserName AS ProductionStatusName,mm.MaterialMasterId,
                             --ISNULL(PO.PlannedQty,0)-ISNULL(PRODPR.ProductionQtyAtPR,0) AS SOQuantity,ISNULL(PRODPR.ProductionQtyAtPR,0) AS ProductionQty,
-                            ISNULL(CASE WHEN ISNULL(T1.Qty,0)>0 THEN T1.Qty ELSE PO.PlannedQty END,0)-(ISNULL(PRODPR.ProductionQtyAtPR,0)-ISNULL(PRDQ.ProductionBookedQty,0)) AS SOQuantity,ISNULL(PRODPR.ProductionQtyAtPR,0) AS ProductionQty,
+                            ISNULL(CASE WHEN ISNULL(T1.Qty,0)>0 THEN T1.Qty ELSE PO.PlannedQty END,0)-(ISNULL(PRODPR.ProductionQtyAtPR,0)-ISNULL(PRDQ.ProductionBookedQty,0)) AS SOQuantity
+                            ,ISNULL(PRODPR.ProductionQtyAtPR,0) AS ProductionQty,
                            t1.*
-                                                            FROM [TRN].[ProductionOrderType2] AS PO
+                                                            FROM [TRN].[ProductionOrder] AS PO
                                                         JOIN [ORG].[Entity] AS EN ON PO.EntityId = EN.Id
                                                         INNER JOIN (
 														SELECT DISTINCT pod.ProductionOrderId,mm.Id AS MaterialMasterId
-FROM trn.ProductionOrderType2Detail AS pod
-INNER JOIN(SELECT distinct pod.ProductionOrderId,(select top(1) SalesOrderId from trn.ProductionOrderType2Detail where ProductionOrderId=POD.ProductionOrderId) SOId
-FROM trn.ProductionOrderType2Detail POD) A ON A.ProductionOrderId=pod.ProductionOrderId
+FROM trn.ProductionOrderDetail AS pod
+INNER JOIN(SELECT distinct pod.ProductionOrderId,(select top(1) SalesOrderId from trn.ProductionOrderDetail where ProductionOrderId=POD.ProductionOrderId) SOId
+FROM trn.ProductionOrderDetail POD) A ON A.ProductionOrderId=pod.ProductionOrderId
 INNER JOIN trn.SalesOrder AS so ON A.SOId=so.Id
 INNER JOIN trn.MasterOrderItem AS moi ON moi.Id=so.MasterOrderItemId
 INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId
@@ -6812,29 +7620,29 @@ INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId
                             INNER JOIN ProductionOrderSchedulingParametersType2 t1 ON t1.ProductionOrderID=po.Id
                             LEFT OUTER  JOIN (SELECT pod.ProductionOrderId,SUM(so.Qty) AS Qty
                                                 FROM trn.SalesOrder AS so
-                            INNER JOIN trn.ProductionOrderType2Detail AS pod ON pod.SalesOrderId=so.Id GROUP BY pod.ProductionOrderId) AS SO ON so.ProductionOrderId=po.Id
+                            INNER JOIN trn.ProductionOrderDetail AS pod ON pod.SalesOrderId=so.Id GROUP BY pod.ProductionOrderId) AS SO ON so.ProductionOrderId=po.Id
                             LEFT OUTER JOIN hkp.ProductionStatus AS S ON s.Id=po.ProductionStatusId
                            
 							--production at PR Level
 							LEFT OUTER JOIN (
-												SELECT s.ProductionOrderId,s.ProcessId,SUM(s.Quantity) AS ProductionQtyAtPR,MIN(s.ProductionDate) AS ProductionStartDateAtPR
+												SELECT s.ProductionOrderId,s.ProcessId,SUM(s.Quantity) AS ProductionQtyAtPR,MIN(s.ProductionDate) AS ProductionStartDateAtPR,s.SubProductionOrderId
 											FROM  trn.ProductionSummary S 
 											WHERE  CONVERT(DATETIME, format(s.ProductionDate,'dd-MMM-yyyy'))<'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"'
-											GROUP BY  s.ProductionOrderId,s.ProcessId
+											GROUP BY  s.ProductionOrderId,s.SubProductionOrderId,s.ProcessId
 							) AS PRODPR ON  PRODPR.ProductionOrderId=po.id AND PRODPR.ProcessId=(select ProcessId from trn.ProductionOrderProcessSet where IsBaseProcess=1 and ProductionOrderID=po.Id)
-							
+							AND PRODPR.SubProductionOrderId=t1.ID
                             left outer join (SELECT pod.ProductionOrderId,
                                 sum(isnull(so.ProductionBookedQty,0)) ProductionBookedQty
                                  FROM trn.SalesOrder AS so
-                                INNER JOIN trn.ProductionOrderType2Detail AS pod ON pod.SalesOrderId=so.Id
+                                INNER JOIN trn.ProductionOrderDetail AS pod ON pod.SalesOrderId=so.Id
 
                                 GROUP BY pod.ProductionOrderId
                             ) AS PRDQ ON PRDQ.ProductionOrderId=T1.ProductionOrderId
 							
 
-                            WHERE 
-                            po.EntityId IN(" + entityid + @")  AND ps.UserName IN ('" + PlanningStatus.ACTIVE.ToString() + @"','" + PlanningStatus.RUNNING.ToString() + @"')
+                            WHERE  po.EntityId IN(" + entityid + @")  AND ps.UserName IN ('" + PlanningStatus.ACTIVE.ToString() + @"','" + PlanningStatus.RUNNING.ToString() + @"')
                             ORDER BY ps.UserName DESC, t1.ProductionPriority ASC";
+
             DataTable _dtProductionParameters = _sqlRepository.GetDataTable(sql);
 
             return _dtProductionParameters;
@@ -6856,9 +7664,9 @@ INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId
             if (dtWorkCenter.Rows.Count == 0)
             {
 
-                sql = @"SELECT ws.*,isnull(W.isResidualApplicable,0) AS isResidualApplicable FROM [TRN].[RunningOrderWorkCenter] W
+                sql = @"SELECT ws.*,isnull(W.isResidualApplicable,0) AS isResidualApplicable FROM [TRN].[RunningOrderType2WorkCenter] W
                         INNER JOIN [SCS].[WorkCenterMaster] WS ON ws.Id=w.WorkCenterMasterId
-                        INNER JOIN ProductionOrderSchedulingParametersType2 AS T ON t.ProductionOrderID=w.ProductionOrderId
+                        INNER JOIN ProductionOrderSchedulingParametersType2 AS T ON t.ID=w.ProductionOrderId
                         INNER JOIN trn.ProductionOrder po ON po.Id=t.ProductionOrderID
                         LEFT OUTER JOIN hkp.ProductionStatus AS ps ON ps.Id=po.ProductionStatusId
                 WHERE  ps.UserName='" + PlanningStatus.RUNNING.ToString() + @"' AND W.ProductionOrderId='" + productionOrderID + "' AND WS.ProcessID='" + processid + "'";
@@ -6872,20 +7680,19 @@ INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId
                 DataTable dsExcludeWorkCenter = null;
                 sql = @"SELECT ws.*,convert(bit,0) as isResidualApplicable FROM [TRN].[ProductionOrderType2WorkCenter] W
                         INNER JOIN [SCS].[WorkCenterMaster] WS ON ws.Id=w.WorkCenterMasterId
-                        INNER JOIN ProductionOrderSchedulingParametersType2 AS t ON t.ProductionOrderID=w.ProductionOrderId
+                        INNER JOIN ProductionOrderSchedulingParametersType2 AS t ON t.ID=w.ProductionOrderId
                 WHERE t.WCPreferenceType='EXCLUDE' AND W.ProductionOrderId='" + productionOrderID + "' AND WS.ProcessID='" + processid + "'";
                 dsExcludeWorkCenter = _sqlRepository.GetDataTable(sql);
                 if (dsExcludeWorkCenter.Rows.Count > 0)
                 {
                     sql = @"SELECT WC.*,convert(bit,0) as isResidualApplicable FROM  [SCS].[WorkCenterMaster] WC 
-
                                 WHERE wc.[Active]=1 and  WC.ProcessId ='" + processid + @"' AND WC.EntityId IN (
-                                SELECT DISTINCT d.EntityId FROM [TRN].ProductionOrder D
-                               
-                                WHERE d.Id='" + productionOrderID + @"'
+                               SELECT DISTINCT d.EntityId FROM [TRN].ProductionOrder D  
+INNER JOIN ProductionOrderSchedulingParametersType2 AS t ON t.ProductionOrderID=D.Id                              
+                                WHERE t.Id='" + productionOrderID + @"'
                                 ) AND WC.Id NOT IN (SELECT ws.Id FROM [TRN].[ProductionOrderType2WorkCenter] W
                         INNER JOIN [SCS].[WorkCenterMaster] WS ON ws.Id=w.WorkCenterMasterId
-                        INNER JOIN ProductionOrderSchedulingParametersType2 AS t ON t.ProductionOrderID=w.ProductionOrderId
+                        INNER JOIN ProductionOrderSchedulingParametersType2 AS t ON t.ID=w.ProductionOrderId
                 WHERE t.WCPreferenceType='EXCLUDE' AND W.ProductionOrderId='" + productionOrderID + "' AND WS.ProcessID='" + processid + @"')
                                 ";
                     dtWorkCenter = _sqlRepository.GetDataTable(sql);
@@ -6896,7 +7703,7 @@ INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId
                     {
                         sql = @"SELECT ws.*,convert(bit,0) as isResidualApplicable FROM [TRN].[ProductionOrderType2WorkCenter] W
                         INNER JOIN [SCS].[WorkCenterMaster] WS ON ws.Id=w.WorkCenterMasterId
-                        INNER JOIN ProductionOrderSchedulingParametersType2 AS t ON t.ProductionOrderID=w.ProductionOrderId
+                        INNER JOIN ProductionOrderSchedulingParametersType2 AS t ON t.ID=w.ProductionOrderId
                 WHERE t.WCPreferenceType='INCLUDE' AND W.ProductionOrderId='" + productionOrderID + "' AND WS.ProcessID='" + processid + "'";
                         dtWorkCenter = _sqlRepository.GetDataTable(sql);
                     }
@@ -6904,21 +7711,14 @@ INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId
                     if (dtWorkCenter.Rows.Count == 0)
                     {
                         sbLog.AppendLine("No workcenter preference was defined in production order\r\nSearching in product preference...");
-                        sql = @"SELECT WC.*,convert(bit,0) as isResidualApplicable FROM [SCS].[WorkCenterMasterProductPriority] WP 
-                                INNER JOIN [SCS].[WorkCenterMaster] WC ON wc.Id=wp.WorkCenterMasterId
-
-                                WHERE WP.ProductMasterId IN (
-                                SELECT DISTINCT pd.ProductMasterId FROM [TRN].[ProductionOrderType2Detail] D
-                                INNER JOIN trn.SalesOrder AS so ON so.Id=d.SalesOrderId
-                                INNER JOIN trn.MasterOrderItem AS moi ON moi.Id=so.MasterOrderItemId
-                                INNER JOIN trn.ProductDefinition AS pd ON pd.MaterialMasterId=moi.MaterialMasterId
-
-                                WHERE d.ProductionOrderId='" + productionOrderID + @"'
+                        sql = @"SELECT WC.*,convert(bit,0) as isResidualApplicable FROM  [SCS].[WorkCenterMaster] WC 
+                                WHERE WC.Id IN (
+                                Select WorkCenterMasterId from HKP.WorkCenterWiseGroup WHERE WorkCenterGroupId
+                                IN(Select WorkCenterGroupId from dbo.ProductionOrderSchedulingParametersType2 WHERE ID='" + productionOrderID + @"')
                                 ) AND WC.ProcessID='" + processid + @"' AND WC.EntityId IN (
                                 SELECT DISTINCT d.EntityId FROM [TRN].ProductionOrder D
-                                WHERE d.Id='" + productionOrderID + @"'
-                                ) 
-                                ORDER BY WP.Priority ASC";
+                                INNER JOIN dbo.ProductionOrderSchedulingParametersType2 T2 ON T2.ProductionOrderID=D.Id
+                                WHERE T2.Id='" + productionOrderID + @"') ";
                         dtWorkCenter = _sqlRepository.GetDataTable(sql);
 
                     }
@@ -6932,12 +7732,10 @@ INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId
                     {
                         sbLog.AppendLine("No workcenter preference was defined in product configuration");
                         sql = @"SELECT WC.*,convert(bit,0) as isResidualApplicable FROM  [SCS].[WorkCenterMaster] WC 
-
                                 WHERE wc.[Active]=1 and WC.ProcessId ='" + processid + @"' AND WC.EntityId IN (
                                 SELECT DISTINCT d.EntityId FROM [TRN].ProductionOrder D
-                               
-                                WHERE d.Id='" + productionOrderID + @"'
-                                ) 
+                               INNER JOIN dbo.ProductionOrderSchedulingParametersType2 T2 ON T2.ProductionOrderID=D.Id
+                                WHERE T2.Id='" + productionOrderID + @"') 
                                 ";
                         dtWorkCenter = _sqlRepository.GetDataTable(sql);
 
@@ -6964,27 +7762,27 @@ INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId
                     FORMAT(ISNULL(p.ProductionDate,dateadd(DAY,-1, CONVERT(DATE, CASE WHEN ISNULL(e.StartDate,'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"')<='" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"' THEN '" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"' ELSE e.StartDate END))),'dd-MMM-yyyy') AS LastProductionDate,0 AS LastStyleRunningFor,
                            p.Quantity--, p.ProductionHours
                       FROM [SCS].[WorkCenterMaster] WC 
-                        left outer join trn.RunningOrderWorkCenter RWC on RWC.WorkCenterMasterId=WC.ID and RWC.ProductionOrderId='" + productionOrderID + @"'
-                         left outer join (SELECT t.WorkCenterMasterId,t.ProductionOrderId,SUM(t.Quantity) AS Quantity
+                        left outer join trn.RunningOrderType2WorkCenter RWC on RWC.WorkCenterMasterId=WC.ID and RWC.ProductionOrderId='" + productionOrderID + @"'
+                         left outer join (SELECT t.WorkCenterMasterId,t.ProductionOrderId,SUM(t.Quantity) AS Quantity,t.SubProductionOrderId
 					                      FROM trn.ProductionSummary t
                                          WHERE t.ProductionDate<'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"'
-                                         GROUP BY  t.WorkCenterMasterId,t.ProductionOrderId ) AS PRD oN prd.ProductionOrderId=RWC.ProductionOrderId and PRD.WorkCenterMasterId=RWC.WorkCenterMasterId       
+                                         GROUP BY  t.WorkCenterMasterId,t.ProductionOrderId,t.SubProductionOrderId ) AS PRD oN prd.SubProductionOrderId=RWC.ProductionOrderId and PRD.WorkCenterMasterId=RWC.WorkCenterMasterId       
 
 INNER JOIN (SELECT WorkCenterMasterId,MAX(StartDate) AS StartDate FROM [SCS].[WorkCenterMasterEffectiveDate] GROUP BY WorkCenterMasterId) E ON e.WorkCenterMasterId=WC.Id
                     LEFT OUTER JOIN 
                     (
 		                 SELECT  * FROM ( SELECT dense_rank() OVER (PARTITION BY t.WorkCenterMasterId ORDER BY t.ProductionDate DESC) AS RANK,
 					                    t.WorkCenterMasterId,t.ProductionDate,t.Quantity,t.MaterialMasterId
-					                    FROM (SELECT t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId,SUM(t.Quantity) AS Quantity
+					                    FROM (SELECT t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId,SUM(t.Quantity) AS Quantity,t.SubProductionOrderId
 					                      FROM trn.ProductionSummary t 
-					                    INNER JOIN [TRN].[ProductionOrderType2] P ON p.Id=t.ProductionOrderID
+					                    INNER JOIN [TRN].[ProductionOrder] P ON p.Id=t.ProductionOrderID
 					                    LEFT OUTER JOIN (SELECT DISTINCT pod.ProductionOrderId,mm.Id AS MaterialMasterId
-					                                       FROM trn.ProductionOrderType2Detail AS pod
+					                                       FROM trn.ProductionOrderDetail AS pod
 														INNER JOIN trn.SalesOrder AS so ON pod.SalesOrderId=so.Id
 														INNER JOIN trn.MasterOrderItem AS moi ON moi.Id=so.MasterOrderItemId
 														INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId) AS K ON k.ProductionOrderId=p.Id
                                         where  t.ProductionDate<'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"'					                   
-                                        GROUP BY t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId) AS T
+                                        GROUP BY t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId,t.SubProductionOrderId) AS T
 		                    ) AS K WHERE K.[RANK]=1
                     ) AS P ON p.WorkCenterMasterId=wc.Id
                     WHERE WC.[Active]=1 AND WC.Id IN (" + workcenterlist + ")";
@@ -6999,26 +7797,26 @@ INNER JOIN (SELECT WorkCenterMasterId,MAX(StartDate) AS StartDate FROM [SCS].[Wo
                            p.Quantity--, p.ProductionHours
                       FROM [SCS].[WorkCenterMaster] WC 
                         left outer join trn.ProductionOrderType2WorkCenter RWC on RWC.WorkCenterMasterId=WC.ID and RWC.ProductionOrderId='" + productionOrderID + @"'
-                         left outer join (SELECT t.WorkCenterMasterId,t.ProductionOrderId,SUM(t.Quantity) AS Quantity
+                         left outer join (SELECT t.WorkCenterMasterId,t.ProductionOrderId,SUM(t.Quantity) AS Quantity,t.SubProductionOrderId
 					                      FROM trn.ProductionSummary t
                                          WHERE t.ProductionDate<'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"'
-                                         GROUP BY  t.WorkCenterMasterId,t.ProductionOrderId ) AS PRD oN prd.ProductionOrderId=RWC.ProductionOrderId and PRD.WorkCenterMasterId=RWC.WorkCenterMasterId       
+                                         GROUP BY  t.WorkCenterMasterId,t.ProductionOrderId,t.SubProductionOrderId) AS PRD oN prd.SubProductionOrderId=RWC.ProductionOrderId and PRD.WorkCenterMasterId=RWC.WorkCenterMasterId       
 
                             INNER JOIN (SELECT WorkCenterMasterId,MAX(StartDate) AS StartDate FROM [SCS].[WorkCenterMasterEffectiveDate] GROUP BY WorkCenterMasterId) E ON e.WorkCenterMasterId=WC.Id
                     LEFT OUTER JOIN 
                     (
 		                 SELECT  * FROM ( SELECT dense_rank() OVER (PARTITION BY t.WorkCenterMasterId ORDER BY t.ProductionDate DESC) AS RANK,
 					                    t.WorkCenterMasterId,t.ProductionDate,t.Quantity,t.MaterialMasterId
-					                    FROM (SELECT t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId,SUM(t.Quantity) AS Quantity
+					                    FROM (SELECT t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId,SUM(t.Quantity) AS Quantity,t.SubProductionOrderId
 					                      FROM trn.ProductionSummary t 
-					                    INNER JOIN [TRN].[ProductionOrderType2] P ON p.Id=t.ProductionOrderID
+					                    INNER JOIN [TRN].[ProductionOrder] P ON p.Id=t.ProductionOrderID
 					                    LEFT OUTER JOIN (SELECT DISTINCT pod.ProductionOrderId,mm.Id AS MaterialMasterId
-					                                       FROM trn.ProductionOrderType2Detail AS pod
+					                                       FROM trn.ProductionOrderDetail AS pod
 														INNER JOIN trn.SalesOrder AS so ON pod.SalesOrderId=so.Id
 														INNER JOIN trn.MasterOrderItem AS moi ON moi.Id=so.MasterOrderItemId
 														INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId) AS K ON k.ProductionOrderId=p.Id
                                         where  t.ProductionDate<'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"'					                   
-                                        GROUP BY t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId) AS T
+                                        GROUP BY t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId,t.SubProductionOrderId) AS T
 		                    ) AS K WHERE K.[RANK]=1
                     ) AS P ON p.WorkCenterMasterId=wc.Id
                     WHERE WC.[Active]=1 AND WC.Id IN (" + workcenterlist + ")";
@@ -7028,20 +7826,20 @@ INNER JOIN (SELECT WorkCenterMasterId,MAX(StartDate) AS StartDate FROM [SCS].[Wo
             string sqlLastRunningDays = @"SELECT *
                     FROM ( SELECT dense_rank() OVER (PARTITION BY t.WorkCenterMasterId ORDER BY t.ProductionDate DESC) AS LW,
 					                    t.WorkCenterMasterId,t.ProductionDate,t.Quantity, t.MaterialMasterId
-                           from (SELECT t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId,SUM(t.Quantity) AS Quantity
+                           from (SELECT t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId,SUM(t.Quantity) AS Quantity,t.SubProductionOrderId
 					                      FROM trn.ProductionSummary t 
-					                    INNER JOIN [TRN].[ProductionOrderType2] P ON p.Id=t.ProductionOrderID
+					                    INNER JOIN [TRN].[ProductionOrder] P ON p.Id=t.ProductionOrderID
 					                    LEFT OUTER JOIN (SELECT DISTINCT pod.ProductionOrderId,mm.Id AS MaterialMasterId
-					                                       FROM trn.ProductionOrderType2Detail AS pod
+					                                       FROM trn.ProductionOrderDetail AS pod
 														INNER JOIN trn.SalesOrder AS so ON pod.SalesOrderId=so.Id
 														INNER JOIN trn.MasterOrderItem AS moi ON moi.Id=so.MasterOrderItemId
 														INNER JOIN mst.MaterialMaster AS mm ON mm.Id=moi.MaterialMasterId) AS K ON k.ProductionOrderId=p.Id
                                         WHERE p.Id='" + productionOrderID + @"' AND t.ProductionDate<'" + System.DateTime.Now.ToString("dd-MMM-yyyy") + @"'
-					                    GROUP BY t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId) AS T
+					                    GROUP BY t.WorkCenterMasterId,t.ProductionDate,k.MaterialMasterId,t.SubProductionOrderId) AS T
                         ) AS T  
                     WHERE LW<=(SELECT MAX(T1.DayToReachTheTarget)
                    FROM ProductionOrderSchedulingParametersType2 AS T1 
-                  INNER JOIN trn.ProductionOrderType2 AS po ON t1.ProductionOrderID=po.Id WHERE po.Id='" + productionOrderID + @"' )";
+                  INNER JOIN trn.ProductionOrder AS po ON t1.ProductionOrderID=po.Id WHERE t1.Id='" + productionOrderID + @"' )";
 
 
             DataTable dtWorkCenterProductionHistory = _sqlRepository.GetDataTable(sqlLastRunningDays);
@@ -7125,6 +7923,7 @@ INNER JOIN (SELECT WorkCenterMasterId,MAX(StartDate) AS StartDate FROM [SCS].[Wo
             clsStaticInfo clsStatic = new clsStaticInfo();
             clsStatic.SaveDataSets(dsMaster);
         }
+
 
         #endregion
 

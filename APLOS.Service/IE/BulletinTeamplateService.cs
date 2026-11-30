@@ -763,8 +763,7 @@ namespace Library.Service.IEnumerable
                            WHERE OV.CompanyGroupId = '" + companyGroupId + @"' AND OV.Id IN(Select OperationVariationId FROM dbo.OperationVariationProductMaster Where ProductMasterId='" + productMasterId + @"')
                            --AND OV.Id NOT IN (SELECT BTD.OperationVariationId FROM [MST].[BulletinTemplateDetail] BTD
 					       --LEFT JOIN [MST].[BulletinTemplateMaster] BTM ON BTM.Id=BTD.BulletinTemplateMasterId
-					       --Where BTM.BulletinTemplateId='" + bulletinTemplateId + @"') 
-                            ORDER BY OV.UserName";
+					       --Where BTM.BulletinTemplateId='" + bulletinTemplateId + @"')";
                 return _sqlRepository.GetDataCollection(sql);
             }
             catch (Exception ex)
