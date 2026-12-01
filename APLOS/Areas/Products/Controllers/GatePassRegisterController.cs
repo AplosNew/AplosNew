@@ -541,7 +541,7 @@ namespace Aplos.Areas.Products.Controllers
             return Json(GetSequence(), JsonRequestBehavior.AllowGet);
         }
 
-        [HttpPost, Authorize]
+        [HttpPost]
         public JsonResult Create(Dictionary<string, object> data)
         {
             try
@@ -587,7 +587,7 @@ namespace Aplos.Areas.Products.Controllers
             }
         }
 
-        [HttpPost, Authorize]
+        [HttpPost]
         public ActionResult Delete(string id)
         {
             try

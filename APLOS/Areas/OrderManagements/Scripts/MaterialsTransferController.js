@@ -157,6 +157,97 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         $scope.ModelNew = angular.copy($scope.Model);
     };
 
+
+    $scope.filters = [];
+    $scope.SalesOrderStatusloadfilters = function () {
+        $http({
+            method: 'GET',
+            url: 'OrderManagements/MasterOrder/GetSalesOrderFilterData',
+            dataType: 'JSON'
+        }).then(function successCallback(response) {
+            $scope.filters = response.data;
+            var columnList = [
+                { field: 'SOStatus', width: 20, headerText: "SOStatus", type: "string" },
+                { field: 'Customer', width: 20, headerText: "Customer", type: "string" },
+                { field: 'BuyerItemRefNo', width: 20, headerText: "BuyerItemRefNo", type: "string" },
+                { field: 'Description', width: 20, headerText: "Description", type: "string" },
+                { field: 'SONo', width: 20, headerText: "SONo", type: "string" },
+                { field: 'LineItemReference', width: 20, headerText: "LineItemReference", type: "string" }
+
+            ];
+            $("#filters").ejGrid({
+                dataSource: $scope.filters,
+                minWidth: 450, minHeight: 400,
+                allowFiltering: true, allowPaging: true, enableTouch: true, responsive: true, allowTextWrap: true, allowScrolling: true,
+                filterSettings: { filterType: "excel" },
+                columns: columnList
+            });
+
+            var gridObj = $("#filters").data("ejGrid");
+            gridObj.refreshContent(true);
+            gridObj.refreshTemplate();
+            $("#filters").children('.e-pager.e-js.e-pager').hide();
+            $("#filters").children('.e-gridcontent.e-droppable.e-js').hide();
+            $("#filters").children('.e-gridcontent').hide();
+        });
+    }
+    $scope.SalesOrderStatusloadfilters();
+
+    $scope.parameters = [];
+    $scope.filterComplete = function () {
+
+        var g = $("#filters").data("ejGrid");
+        var fl = g.getFilteredRecords();
+        if (fl.length == 0) {
+            fl = $scope.filters;
+        }
+
+        var parameters = [];
+
+        parameters.push({ "Key": "SONo", "Value": getString(fl, "SOId") });
+        parameters.push({ "Key": "SOStatus", "Value": getString(fl, "OrderStatus") });
+
+        $scope.parameters = parameters;
+    }
+
+    var getString = function (data, column) {
+        var string = "''";
+        var collection = [];
+
+        for (var i = 0; i < data.length; i++) {
+            if (collection.includes(data[i][column]) == false) {
+                string += ",'" + data[i][column] + "'";
+                collection.push(data[i][column]);
+            }
+        }
+        return string;
+    }
+
+
+    //Destroy The Grid Before ReBuilding And Clearing of the Filters
+    $scope.clearFilters = function () {
+
+        var gridObj = $("#filters").data("ejGrid");
+        gridObj.clearFiltering();
+    }
+
+   
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     // ------------------------------------------------------------------
     // 3. SALES ORDER LINE ITEM GRID  (result of GO)
     // ------------------------------------------------------------------
