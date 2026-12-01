@@ -2418,43 +2418,223 @@ namespace Library.Service.Banks
    them without guessing from text.
    ===================================================================== */
 
+        //public IWorkbook GetMontlyExpensesAndAssetWorkBook(out string reportFileName, string companyGroupId, string companyId, string plantId, string plantName, DateTime fromDate, DateTime toDate)
+        //{
+        //    var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+
+        //    ExcelEngine excelEngine = new ExcelEngine();
+        //    //Instantiate the Excel application object
+        //    IApplication application = excelEngine.Excel;
+
+        //    //Set the default application version
+        //    application.DefaultVersion = ExcelVersion.Excel2013;
+
+        //    //Load the existing Excel workbook into IWorkbook
+        //    IWorkbook workbook = application.Workbooks.Create(1);
+
+        //    //Get the first worksheet in the workbook into IWorksheet
+        //    IWorksheet worksheet = workbook.Worksheets[0];
+
+        //    DataTable dtPayments = GetPaymentsStatementData(companyGroupId, companyId, plantId, fromDate, toDate);
+
+        //    worksheet.Name = "EXPENDITURE STATEMENT";
+        //    reportFileName = "EXPENDITURE STATEMENT " + toDate.ToString("dd-MMM-yyyy");
+
+        //    //if (dtPayments.Rows.Count == 0)
+        //    //    throw new Exception("No data found");
+
+        //    int COL = 1; int ROW = 5;
+        //    int startCol = COL;
+
+        //    worksheet.Range[ROW - 1, 3].Text = "Posting Date:  From " + Convert.ToDateTime(fromDate).ToString("dd-MMM-yyyy") + " To " + Convert.ToDateTime(toDate).ToString("dd-MMM-yyyy");
+
+        //    /* ---- Header row: one Excel column per DataTable column, in the order
+        //       the proc returned them. colIndexByName lets the detail loop below
+        //       write into the right cell without knowing the category names ahead
+        //       of time. ---- */
+        //    Dictionary<string, int> colIndexByName = new Dictionary<string, int>();
+
+        //    foreach (DataColumn dc in dtPayments.Columns)
+        //    {
+        //        worksheet[ROW, COL].Text = dc.ColumnName;
+        //        worksheet[ROW, COL].CellStyle.Font.Bold = true;
+
+        //        if (dc.ColumnName == "SL #")
+        //        {
+        //            worksheet[ROW, COL].ColumnWidth = 6;
+        //            worksheet[ROW, COL].HorizontalAlignment = ExcelHAlign.HAlignRight;
+        //        }
+        //        else if (dc.ColumnName == "ACCOUNTS HEAD")
+        //        {
+        //            worksheet[ROW, COL].ColumnWidth = 35;
+        //        }
+        //        else
+        //        {
+        //            // dynamic category column, or TOTAL - both are amount columns
+        //            worksheet[ROW, COL].ColumnWidth = 16;
+        //            worksheet[ROW, COL].HorizontalAlignment = ExcelHAlign.HAlignRight;
+        //        }
+
+        //        colIndexByName[dc.ColumnName] = COL;
+        //        COL++;
+        //    }
+
+        //    int endCol = COL - 1;
+        //    worksheet.Range[ROW, 1, ROW, endCol].BorderAround(ExcelLineStyle.Hair);
+        //    worksheet.Range[ROW, 1, ROW, endCol].BorderInside(ExcelLineStyle.Hair);
+        //    worksheet.Range[ROW, 1, ROW, endCol].CellStyle.ColorIndex = ExcelKnownColors.Grey_40_percent;
+        //    ROW++;
+
+        //    /* ---- Detail / subtotal / grand-total rows ---- */
+        //    for (int i = 0; i < dtPayments.Rows.Count; i++)
+        //    {
+        //        DataRow dr = dtPayments.Rows[i];
+        //        bool isTotalRow = dr["SL #"] == DBNull.Value || string.IsNullOrEmpty(dr["SL #"].ToString());
+
+        //        foreach (DataColumn dc in dtPayments.Columns)
+        //        {
+        //            int col = colIndexByName[dc.ColumnName];
+
+        //            if (dc.ColumnName == "SL #" || dc.ColumnName == "ACCOUNTS HEAD")
+        //            {
+        //                worksheet[ROW, col].Text = dr[dc.ColumnName].ToString();
+        //            }
+        //            else
+        //            {
+        //                // every remaining column (each category + TOTAL) is an amount
+        //                worksheet[ROW, col].Number = clsStaticInfo.dbl(dr[dc.ColumnName].ToString());
+        //                worksheet[ROW, col].NumberFormat = clsStaticInfo.NumberFormat(2);
+        //            }
+
+        //            if (isTotalRow)
+        //            {
+        //                worksheet[ROW, col].CellStyle.Font.Bold = true;
+        //            }
+        //        }
+
+        //        if (isTotalRow)
+        //        {
+        //            worksheet.Range[ROW, 1, ROW, endCol].CellStyle.ColorIndex = ExcelKnownColors.Grey_25_percent;
+        //        }
+
+        //        worksheet.Range[ROW, 1, ROW, endCol].BorderAround(ExcelLineStyle.Hair);
+        //        worksheet.Range[ROW, 1, ROW, endCol].BorderInside(ExcelLineStyle.Hair);
+
+        //        ROW++;
+        //    }
+
+        //    worksheet.UsedRange.CellStyle.Font.FontName = "Arial Narrow";
+        //    worksheet.UsedRange.CellStyle.Font.Size = 8f;
+
+        //    ReportUtility reportUtility = new ReportUtility();
+
+        //    reportUtility.PlantHeader(ref worksheet, endCol, " EXPENDITURE STATEMENT ", identity.PlantId);
+        //    reportUtility.PageSetup(ref worksheet, 5, ExcelPageOrientation.Landscape);
+
+        //    worksheet.UsedRange.CellStyle.Font.FontName = "Arial Narrow";
+        //    worksheet.UsedRange.VerticalAlignment = ExcelVAlign.VAlignTop;
+        //    worksheet.Range[1, 1, 4, endCol].HorizontalAlignment = ExcelHAlign.HAlignCenter;
+        //    worksheet.IsGridLinesVisible = false;
+
+        //    #region Freeze Panes
+
+        //    worksheet.IsDisplayZeros = false;
+        //    worksheet.UsedRange["A6"].FreezePanes();
+        //    worksheet.FirstVisibleColumn = 1;
+        //    worksheet.FirstVisibleRow = 6;
+
+        //    #endregion Freeze Panes
+
+        //    return workbook;
+        //}
+
+        /* ---------------------------------------------------------------------
+           Data access - calls usp_GetPaymentsStatement (the stored-procedure
+           version of your ad-hoc script). Follow whatever connection/command
+           pattern GetDayBooksData already uses in this project; the shape below
+           is a standard ADO.NET example so you can drop it into that pattern.
+           --------------------------------------------------------------------- */
+        //private DataTable GetPaymentsStatementData(string companyGroupId, string companyId, string plantId, DateTime fromDate, DateTime toDate)
+        //{
+        //    var sqlBuilder = new System.Text.StringBuilder();
+        //    var builderSql = @"EXEC dbo.usp_GetMonthlyExpAndAssetStatement '" + plantId + "' ,'" + fromDate.ToString("yyyy-MM-dd") + "' ,'" + toDate.ToString("yyyy-MM-dd") + "'";
+        //    sqlBuilder.Append(builderSql);
+
+        //    DataTable dtPayments = _sqlRepository.GetDataTable(sqlBuilder.ToString());
+
+        //    return dtPayments;
+        //}
+
+        /* ---------------------------------------------------------------------
+   Sheet 1 : EXPENDITURE STATEMENT   (existing proc, unchanged)
+   Sheet 2 : CASH BASIC PAYMENT      (weekly columns, Sat-Fri)
+   Sheet 3 : PETTY CASH PAYMENT      (weekly columns, Sat-Fri)
+   Sheet 4+: one CHEQUE sheet per bank (payment-sequence columns)
+   --------------------------------------------------------------------- */
+
+        private const string CashBasicName = "Cash Basic";   // CashMaster.UserName values
+        private const string PettyCashName = "PETTY CASH";
+
         public IWorkbook GetMontlyExpensesAndAssetWorkBook(out string reportFileName, string companyGroupId, string companyId, string plantId, string plantName, DateTime fromDate, DateTime toDate)
+        {
+            ExcelEngine excelEngine = new ExcelEngine();
+            IApplication application = excelEngine.Excel;
+            application.DefaultVersion = ExcelVersion.Excel2013;
+
+            IWorkbook workbook = application.Workbooks.Create(1);
+
+            reportFileName = "EXPENDITURE STATEMENT " + toDate.ToString("dd-MMM-yyyy");
+
+            // ---- Sheet 1 ----
+            IWorksheet ws1 = workbook.Worksheets[0];
+            ws1.Name = "EXPENDITURE STATEMENT";
+            BuildStatementSheet(ws1, GetPaymentsStatementData(companyGroupId, companyId, plantId, fromDate, toDate),
+                " EXPENDITURE STATEMENT ", fromDate, toDate);
+
+            // ---- Sheet 2: Cash Basic (weeks) ----
+            IWorksheet ws2 = workbook.Worksheets.Create("CASH BASIC PAYMENT");
+            BuildStatementSheet(ws2, GetPeriodicPaymentData(plantId, fromDate, toDate, "CASH", CashBasicName),
+                " STATEMENT OF DIRECT CASH PAYMENT ", fromDate, toDate);
+
+            // ---- Sheet 3: Petty Cash (weeks) ----
+            IWorksheet ws3 = workbook.Worksheets.Create("PETTY CASH PAYMENT");
+            BuildStatementSheet(ws3, GetPeriodicPaymentData(plantId, fromDate, toDate, "CASH", PettyCashName),
+                " STATEMENT OF PETTY CASH PAYMENT ", fromDate, toDate);
+
+            // ---- Sheet 4+: one sheet per bank (cheque sequence) ----
+            DataTable dtBanks = GetPaymentBanksData(plantId, fromDate, toDate);
+            var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "EXPENDITURE STATEMENT", "CASH BASIC PAYMENT", "PETTY CASH PAYMENT" };
+
+            foreach (DataRow bank in dtBanks.Rows)
+            {
+                string bankId = bank["BankMasterId"].ToString();
+                string shortName = bank["ShortName"].ToString();
+
+                string sheetName = MakeSheetName("CHEQUE (" + shortName + ") PAYMENT", usedNames);
+                IWorksheet wsBank = workbook.Worksheets.Create(sheetName);
+
+                BuildStatementSheet(wsBank, GetPeriodicPaymentData(plantId, fromDate, toDate, "BANK", bankId),
+                    " STATEMENT OF CHEQUE (" + shortName + ") PAYMENT ", fromDate, toDate);
+            }
+
+            workbook.ActiveSheetIndex = 0;
+            return workbook;
+        }
+
+        /* One generic sheet builder: same layout for every sheet
+           (header, detail rows, section subtotals, grand total). */
+        private void BuildStatementSheet(IWorksheet worksheet, DataTable dt, string title, DateTime fromDate, DateTime toDate)
         {
             var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
 
-            ExcelEngine excelEngine = new ExcelEngine();
-            //Instantiate the Excel application object
-            IApplication application = excelEngine.Excel;
-
-            //Set the default application version
-            application.DefaultVersion = ExcelVersion.Excel2013;
-
-            //Load the existing Excel workbook into IWorkbook
-            IWorkbook workbook = application.Workbooks.Create(1);
-
-            //Get the first worksheet in the workbook into IWorksheet
-            IWorksheet worksheet = workbook.Worksheets[0];
-
-            DataTable dtPayments = GetPaymentsStatementData(companyGroupId, companyId, plantId, fromDate, toDate);
-
-            worksheet.Name = "EXPENDITURE STATEMENT";
-            reportFileName = "EXPENDITURE STATEMENT " + toDate.ToString("dd-MMM-yyyy");
-
-            //if (dtPayments.Rows.Count == 0)
-            //    throw new Exception("No data found");
-
             int COL = 1; int ROW = 5;
-            int startCol = COL;
 
-            worksheet.Range[ROW - 1, 3].Text = "Posting Date:  From " + Convert.ToDateTime(fromDate).ToString("dd-MMM-yyyy") + " To " + Convert.ToDateTime(toDate).ToString("dd-MMM-yyyy");
+            worksheet.Range[ROW - 1, 3].Text = "Posting Date:  From " + fromDate.ToString("dd-MMM-yyyy") + " To " + toDate.ToString("dd-MMM-yyyy");
 
-            /* ---- Header row: one Excel column per DataTable column, in the order
-               the proc returned them. colIndexByName lets the detail loop below
-               write into the right cell without knowing the category names ahead
-               of time. ---- */
+            // Header row: one Excel column per DataTable column
             Dictionary<string, int> colIndexByName = new Dictionary<string, int>();
 
-            foreach (DataColumn dc in dtPayments.Columns)
+            foreach (DataColumn dc in dt.Columns)
             {
                 worksheet[ROW, COL].Text = dc.ColumnName;
                 worksheet[ROW, COL].CellStyle.Font.Bold = true;
@@ -2470,7 +2650,6 @@ namespace Library.Service.Banks
                 }
                 else
                 {
-                    // dynamic category column, or TOTAL - both are amount columns
                     worksheet[ROW, COL].ColumnWidth = 16;
                     worksheet[ROW, COL].HorizontalAlignment = ExcelHAlign.HAlignRight;
                 }
@@ -2485,13 +2664,13 @@ namespace Library.Service.Banks
             worksheet.Range[ROW, 1, ROW, endCol].CellStyle.ColorIndex = ExcelKnownColors.Grey_40_percent;
             ROW++;
 
-            /* ---- Detail / subtotal / grand-total rows ---- */
-            for (int i = 0; i < dtPayments.Rows.Count; i++)
+            // Detail / subtotal / grand-total rows
+            for (int i = 0; i < dt.Rows.Count; i++)
             {
-                DataRow dr = dtPayments.Rows[i];
+                DataRow dr = dt.Rows[i];
                 bool isTotalRow = dr["SL #"] == DBNull.Value || string.IsNullOrEmpty(dr["SL #"].ToString());
 
-                foreach (DataColumn dc in dtPayments.Columns)
+                foreach (DataColumn dc in dt.Columns)
                 {
                     int col = colIndexByName[dc.ColumnName];
 
@@ -2501,21 +2680,16 @@ namespace Library.Service.Banks
                     }
                     else
                     {
-                        // every remaining column (each category + TOTAL) is an amount
                         worksheet[ROW, col].Number = clsStaticInfo.dbl(dr[dc.ColumnName].ToString());
                         worksheet[ROW, col].NumberFormat = clsStaticInfo.NumberFormat(2);
                     }
 
                     if (isTotalRow)
-                    {
                         worksheet[ROW, col].CellStyle.Font.Bold = true;
-                    }
                 }
 
                 if (isTotalRow)
-                {
                     worksheet.Range[ROW, 1, ROW, endCol].CellStyle.ColorIndex = ExcelKnownColors.Grey_25_percent;
-                }
 
                 worksheet.Range[ROW, 1, ROW, endCol].BorderAround(ExcelLineStyle.Hair);
                 worksheet.Range[ROW, 1, ROW, endCol].BorderInside(ExcelLineStyle.Hair);
@@ -2528,41 +2702,59 @@ namespace Library.Service.Banks
 
             ReportUtility reportUtility = new ReportUtility();
 
-            reportUtility.PlantHeader(ref worksheet, endCol, " EXPENDITURE STATEMENT ", identity.PlantId);
-            reportUtility.PageSetup(ref worksheet, 5, ExcelPageOrientation.Landscape);
+            reportUtility.PlantHeader(ref worksheet, endCol, title, identity.PlantId);
+            reportUtility.PageSetup(ref worksheet, endCol, ExcelPageOrientation.Landscape);
 
             worksheet.UsedRange.CellStyle.Font.FontName = "Arial Narrow";
             worksheet.UsedRange.VerticalAlignment = ExcelVAlign.VAlignTop;
             worksheet.Range[1, 1, 4, endCol].HorizontalAlignment = ExcelHAlign.HAlignCenter;
             worksheet.IsGridLinesVisible = false;
 
-            #region Freeze Panes
-
             worksheet.IsDisplayZeros = false;
             worksheet.UsedRange["A6"].FreezePanes();
             worksheet.FirstVisibleColumn = 1;
             worksheet.FirstVisibleRow = 6;
-
-            #endregion Freeze Panes
-
-            return workbook;
         }
 
-        /* ---------------------------------------------------------------------
-           Data access - calls usp_GetPaymentsStatement (the stored-procedure
-           version of your ad-hoc script). Follow whatever connection/command
-           pattern GetDayBooksData already uses in this project; the shape below
-           is a standard ADO.NET example so you can drop it into that pattern.
-           --------------------------------------------------------------------- */
+        /* Excel sheet names: max 31 chars, no : \ / ? * [ ], must be unique */
+        private static string MakeSheetName(string name, HashSet<string> used)
+        {
+            foreach (char c in new[] { ':', '\\', '/', '?', '*', '[', ']' })
+                name = name.Replace(c, ' ');
+
+            if (name.Length > 31) name = name.Substring(0, 31);
+
+            string result = name;
+            int n = 2;
+            while (used.Contains(result))
+            {
+                string suffix = " " + n++;
+                result = name.Substring(0, Math.Min(name.Length, 31 - suffix.Length)) + suffix;
+            }
+            used.Add(result);
+            return result;
+        }
+
+        /* ------------------------------ Data access ------------------------------ */
+
         private DataTable GetPaymentsStatementData(string companyGroupId, string companyId, string plantId, DateTime fromDate, DateTime toDate)
         {
-            var sqlBuilder = new System.Text.StringBuilder();
-            var builderSql = @"EXEC dbo.usp_GetMonthlyExpAndAssetStatement '" + plantId + "' ,'" + fromDate.ToString("yyyy-MM-dd") + "' ,'" + toDate.ToString("yyyy-MM-dd") + "'";
-            sqlBuilder.Append(builderSql);
+            var sql = "EXEC dbo.usp_GetMonthlyExpAndAssetStatement '" + plantId + "' ,'" + fromDate.ToString("yyyy-MM-dd") + "' ,'" + toDate.ToString("yyyy-MM-dd") + "'";
+            return _sqlRepository.GetDataTable(sql);
+        }
 
-            DataTable dtPayments = _sqlRepository.GetDataTable(sqlBuilder.ToString());
+        // mode: "CASH" (masterKey = cash master name) or "BANK" (masterKey = BankMasterId)
+        private DataTable GetPeriodicPaymentData(string plantId, DateTime fromDate, DateTime toDate, string mode, string masterKey)
+        {
+            var sql = "EXEC dbo.usp_GetPeriodicPaymentStatement '" + plantId + "' ,'" + fromDate.ToString("yyyy-MM-dd") + "' ,'" + toDate.ToString("yyyy-MM-dd")
+                    + "' ,'" + mode + "' ,N'" + masterKey.Replace("'", "''") + "'";
+            return _sqlRepository.GetDataTable(sql);
+        }
 
-            return dtPayments;
+        private DataTable GetPaymentBanksData(string plantId, DateTime fromDate, DateTime toDate)
+        {
+            var sql = "EXEC dbo.usp_GetPaymentBanksForPeriod '" + plantId + "' ,'" + fromDate.ToString("yyyy-MM-dd") + "' ,'" + toDate.ToString("yyyy-MM-dd") + "'";
+            return _sqlRepository.GetDataTable(sql);
         }
     }
 }
