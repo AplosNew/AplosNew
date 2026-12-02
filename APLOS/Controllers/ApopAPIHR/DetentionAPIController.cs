@@ -3807,6 +3807,28 @@ Where EI.[Status] <> 'Closed' "));
         }
 
 
+        public IHttpActionResult GetWorkCenterMaster(string PlantId)
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select Id Value , UserName Name  from SCS.WorkCenterMaster where PlantId = '" + PlantId + "' and Active = 1"));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
 
         public IHttpActionResult GetToolMaster()
         {
