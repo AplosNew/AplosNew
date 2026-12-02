@@ -2974,8 +2974,8 @@ Where E.EmpType<>'Guest' Order By E.EmployeeCodeNumeric";
                                     vm.ProductionOrderId = dsExcel.Tables[0].Rows[i][4].ToString().Trim();
                                     vm.StyleNo = dsExcel.Tables[0].Rows[i][5].ToString().Trim();
                                     vm.QtyPerHour = ParseDecimalOrFormula(dsExcel.Tables[0].Rows[i][6]);
-                                    vm.Operator = Convert.ToInt16(dsExcel.Tables[0].Rows[i][7]);
-                                    vm.Helper = ParseIntOrDefault(dsExcel.Tables[0].Rows[i][8]);
+                                    vm.Operator = ParseDecimalOrFormula(dsExcel.Tables[0].Rows[i][7]);
+                                    vm.Helper = ParseDecimalOrFormula(dsExcel.Tables[0].Rows[i][8]);
                                     vm.SPT = ParseDecimalOrFormula(dsExcel.Tables[0].Rows[i][9]);
                                     vm.Remarks = dsExcel.Tables[0].Rows[i][10].ToString().Trim();
                                     //vm.WorkCenterIncharge = dsWorkCenIncharge.Tables[0].DefaultView[0]["SystemId"].ToString();
@@ -3339,8 +3339,8 @@ left join ORG.Entity EN on EN.Id = dte.EntityId";
             public decimal QtyPerHour { get; set; }
             public decimal TargetQty { get; set; }
             public decimal SPT { get; set; }
-            public int Operator { get; set; }
-            public int Helper { get; set; }
+            public decimal Operator { get; set; }
+            public decimal Helper { get; set; }
             public string Remarks { get; set; }
             public decimal WorkingHour { get; set; }
             public string ShiftName { get; set; }
@@ -3550,7 +3550,7 @@ left join ORG.Entity EN on EN.Id = dte.EntityId";
             return d;
         }
         private void WriteLossColumns(IWorksheet sheet, int row, int colTarget, int colOutput, int colSmv,
-                               int colMc, int colLostTime, int colLostValue)
+                              int colMc, int colLostTime, int colLostValue)
         {
             // R1C1: RC<n> = এই রো-র n নম্বর কলাম
             string target = "RC" + colTarget;
@@ -3559,9 +3559,13 @@ left join ORG.Entity EN on EN.Id = dte.EntityId";
             string mc = "RC" + colMc;
             string lost = "RC" + colLostTime;
 
-            // Lost Time = ((Target - Output) * SMV) / (60 - Mc Breakdown)
+            // N = (Target - Output) * SMV
+            string n = "((" + target + "-" + output + ")*" + smv + ")";
+
+            // Mc = 60 হলে (60 - 60 = 0 বলে) 1 দিয়ে ভাগ, কোনো বিয়োগ নেই
+            // অন্যথায়: Lost Time = N / 60 - Mc
             sheet.Range[row, colLostTime].FormulaR1C1 =
-                "=IF((60-" + mc + ")=0,0,((" + target + "-" + output + ")*" + smv + ")/(60-" + mc + "))";
+                "=IF(" + mc + "=60," + n + "/1," + n + "/60-" + mc + ")";
 
             // Lost Value = Lost Time * 2.7
             sheet.Range[row, colLostValue].FormulaR1C1 = "=" + lost + "*2.7";
