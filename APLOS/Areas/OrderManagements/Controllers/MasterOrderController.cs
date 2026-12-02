@@ -4321,6 +4321,14 @@ LEFT JOIN mst.MaterialMovementMaster M ON M.PurposeId=P.Id) AS TEMP WHERE " + st
 
         }
 
+        [HttpGet, Authorize]
+        public ActionResult GetSalesOrderFilterData()
+        {
+            var jsondata = Json(MasterOrder.GetSalesOrderFilterData(), JsonRequestBehavior.AllowGet);
+            jsondata.MaxJsonLength = int.MaxValue;
+            return jsondata;
+        }
+
         [Authorize, HttpPost]
         public ActionResult GetSalesOrderItems(Dictionary<string, string> parameters)
         {

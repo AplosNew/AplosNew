@@ -1367,6 +1367,10 @@ upanelApp.controller("MaterialsTransferController", MaterialsTransferController)
 upanelApp.controller("MachineandEquipmentHelpDeskController", MachineandEquipmentHelpDeskController)
 upanelApp.controller("RPCategoryController", RPCategoryController)
 upanelApp.controller("ToolMasterController", ToolMasterController)
+upanelApp.controller("GatePassReasonMasterController", GatePassReasonMasterController)
+
+
+
 
 upanelApp.config(AccessControllerConfig);
 upanelApp.config(AdministrationConfig);

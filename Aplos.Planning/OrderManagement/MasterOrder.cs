@@ -2983,5 +2983,30 @@ Where BuyerId='"+ buyerId + "'";
         //        throw ex;
         //    }
         //}
+
+        public IEnumerable<object> GetSalesOrderFilterData()
+        {
+            try
+            {
+                string sql = @"SELECT S.OrderStatusId SOStatus
+,Customer=REPLACE(REPLACE( STUFF((select distinct ', '+P.UserName 
+										FROM HKP.Party P 
+										LEFT JOIN TRN.MasterOrder M ON M.PartyId=P.Id
+										LEFT JOIN TRN.MasterOrderItem I ON M.Id=I.MasterOrderId
+										WHERE I.Id=S.MasterOrderItemId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+										,'&amp;','&'), 'amp;', '')
+,BuyerItemRefNo=REPLACE(REPLACE( STUFF((select distinct ', '+I.BuyerReferenceNo 
+										FROM TRN.MasterOrderItem I  WHERE I.Id=S.MasterOrderItemId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+										,'&amp;','&'), 'amp;', '')
+,S.Description,S.Id SONo,S.LineItemReference
+FROM TRN.SalesOrder S
+Where S.OrderStatusId NOT IN('Closed','Cancelled')";
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
     }
 }
