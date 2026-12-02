@@ -37,6 +37,19 @@ using Library.Service.TaskScheduler;
 using Library.Data;
 using System.Reflection;
 using Newtonsoft.Json;
+using System.Web.Hosting;
+using Syncfusion.Pdf;
+using Syncfusion.Pdf.Graphics;
+using System.Drawing.Printing;
+using Zen.Barcode;
+using System.Text;
+using Aplos.Areas.Materials.Controllers;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.Web.Hosting;
+using Syncfusion.Pdf;
+using Syncfusion.Pdf.Graphics;
 #endregion
 
 namespace Aplos.Areas.OrderManagements.Controllers
@@ -4339,7 +4352,22 @@ LEFT JOIN mst.MaterialMovementMaster M ON M.PurposeId=P.Id) AS TEMP WHERE " + st
             return jsondata;
         }
 
-      
+        [Authorize, HttpPost]
+        public ActionResult GetMaterialTransferSKUMatrix(string materialTransferId)
+        {
+            var jsondata = Json(MasterOrder.GetMaterialTransferSKUMatrix(materialTransferId), JsonRequestBehavior.AllowGet);
+            jsondata.MaxJsonLength = int.MaxValue;
+            return jsondata;
+        }
+
+        [Authorize, HttpPost]
+        public ActionResult GetColorSizeMatrixCarton(string materialTransferId)
+        {
+            var jsondata = Json(MasterOrder.GetColorSizeMatrixCarton(materialTransferId), JsonRequestBehavior.AllowGet);
+            jsondata.MaxJsonLength = int.MaxValue;
+            return jsondata;
+        }
+
         [HttpPost, Authorize]
         public JsonResult SaveColorSizeMatrix(List<Dictionary<string, object>> data)
         {
@@ -4417,7 +4445,44 @@ LEFT JOIN mst.MaterialMovementMaster M ON M.PurposeId=P.Id) AS TEMP WHERE " + st
             }
         }
 
+        [HttpPost, Authorize]
+        public JsonResult SaveCarton(Dictionary<string, object> data)
+        {
+            try
+            {
+                DataSet dsMaster;
+                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
+               
+                con.OpenDataSetThroughAdapter("select * from ColorSizeMatrixCarton where Id='" + data["Id"] + "'", out dsMaster, false, "1");
+                string _Id = "";
 
+                #region data update
+                if (dsMaster.Tables[0].Rows.Count == 0)
+                {
+                    bplib.clsGenID genid = new bplib.clsGenID();
+                    genid.GenerateIDYearly(DateTime.Now.ToShortDateString().ToString(), "ColorSizeMatrixCarton", out _Id);
+
+                    data["Id"] = _Id;
+                    AddNewRow(dsMaster.Tables[0], data);
+                }
+                else
+                {
+                    _Id = data["Id"].ToString();
+                    EditRow(dsMaster.Tables[0].Rows[0], data);
+                }
+                #endregion data update
+
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(dsMaster);
+                return Json(new { Error = false, Data = _Id, Message = AplosMessage.Success });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+      
         #endregion
     }
 

@@ -30,9 +30,19 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
     };
     $scope.ModelNew = angular.copy($scope.Model);
 
+    $scope.CModel = {
+        Id: null,
+        MaterialTransferId: null,
+        NoOfCarton: null,
+        CartonRefNo: null,
+        PackedById: null,
+        Remarks: null
+    };
+    $scope.CModelNew = angular.copy($scope.CModel);
 
     $scope.Get = function (args) {
         $scope.ModelNew = Object.assign({}, args.data);
+        $scope.GetMaterialTransferSKUMatrix();
         $scope.Action = 'Update';
         if (!$rootScope.isCollapsed) {
             $rootScope.toggle();
@@ -84,9 +94,13 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
             $scope.ModelNew.ByWhomId = obj.data.SystemId;
             $scope.ModelNew.ByWhom = obj.data.EmployeeName;
         }
-        else {
+        else if ($scope.name == 'To') {
             $scope.ModelNew.ToWhomId = obj.data.SystemId;
             $scope.ModelNew.ToWhom = obj.data.EmployeeName;
+        }
+        else {
+            $scope.CModelNew.PackedById = obj.data.SystemId;
+            $scope.CModelNew.PackedBy = obj.data.EmployeeName;
         }
         angular.element(document.querySelector('#popUp')).modal('hide');
     };
@@ -155,6 +169,11 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
             Grade: null
         };
         $scope.ModelNew = angular.copy($scope.Model);
+        $scope.colors = [];
+        $scope.sizes = [];
+        $scope.matrix = [];
+        $scope.skuList = [];
+        $scope.CartonList = [];
     };
 
 
@@ -254,6 +273,25 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         });
     }
 
+    $scope.GetMaterialTransferSKUMatrix = function () {
+        $scope.filterComplete();
+        $scope.colors = [];
+        $scope.sizes = [];
+        $scope.matrix = [];
+        $scope.skuList = [];
+        $http({
+            method: 'POST',
+            url: "OrderManagements/MasterOrder/GetMaterialTransferSKUMatrix",
+            data: { 'materialTransferId': $scope.ModelNew.Id },
+            dataType: 'JSON'
+        }).then(function successCallback(response) {
+            $scope.skuList = response.data;
+            $scope.loadMatrix($scope.skuList);
+            $scope.GetColorSizeMatrixCarton();
+        });
+    }
+
+
     $scope.loadMatrix = function (data) {
 
         var colorMap = {};
@@ -307,6 +345,8 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
                 });
 
                 if (record) {
+                    cell.Id = record.Id;
+                    cell.MaterialTransferId = record.MaterialTransferId;
                     cell.SalesOrderId = record.SalesOrderId;
                     cell.secondCharacteristicsId = record.SecondCharacteristicsId;
                     cell.qty = record.Qty;
@@ -329,7 +369,8 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
                 angular.forEach(row.cells, function (cell) {
 
                     data.push({
-                        Id: cell.id || '',
+                        Id: cell.Id ? cell.Id : null,
+                        MaterialTransferId: $scope.ModelNew.Id,
                         SalesOrderId: row.SalesOrderId,
                         ColorId: row.colorId,
                         SizeId: cell.sizeId,
@@ -355,6 +396,7 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
                     }
                     else {
                         ShowResult(response.data.Message, 'success');
+                        $scope.GetMaterialTransferSKUMatrix();
                     }
 
                 }, function errorCallback(response) {
@@ -374,178 +416,55 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         }
     };
 
-
-
-
-
-
-
-
-
-
-
-    // ------------------------------------------------------------------
-    // 3. SALES ORDER LINE ITEM GRID  (result of GO)
-    // ------------------------------------------------------------------
-    $scope.SalesOrderItemList = [];
-    $scope.SelectedItem = null;
-
-    $scope.GetSalesOrderItems = function () {
-        var parameters = [];
-        angular.forEach($scope.Filter, function (value, key) {
-            parameters.push({ "Key": key, "Value": baseService.isUndefinedOrNull(value) ? '' : String(value) });
-        });
-
+    $scope.CartonList = [];
+    $scope.GetColorSizeMatrixCarton = function () {
         $http({
             method: 'POST',
-            url: 'OrderManagements/MasterOrder/GetSalesOrderItems',
-            data: { 'parameters': parameters },
+            url: "OrderManagements/MasterOrder/GetColorSizeMatrixCarton",
+            data: { 'materialTransferId': $scope.ModelNew.Id },
             dataType: 'JSON'
-        }).then(function (response) {
-            if (response.data.Error === true) {
-                ShowResult(response.data.Message, 'failure');
-            } else {
-                $scope.SalesOrderItemList = response.data;
-                $scope.SKUList = [];
-                $scope.SelectedItem = null;
-            }
-        }, function () {
-            ShowResult(commonMessage.NetworkError, 'failure');
+        }).then(function successCallback(response) {
+            $scope.CartonList = response.data;
         });
-    };
-
-    // ------------------------------------------------------------------
-    // 4. SKU MATRIX  (SKU -> Colors (rows) x Sizes (columns) -> Qty)
-    //    SKUList = [{ SKUId, SKUName,
-    //                 Sizes:  [{SizeId, SizeName}],
-    //                 Colors: [{ColorId, ColorName, Qty:{ <SizeId>: number }}] }]
-    // ------------------------------------------------------------------
-    $scope.SKUList = [];
-
-    // called from the grid row button or double click (grid passes "this" / args)
-    $scope.LoadSKUMatrix = function (row) {
-        var item = row.data ? row.data : row.rowData;
-        $scope.SelectedItem = item;
-
-        $http({
-            method: 'POST',
-            url: 'OrderManagements/MasterOrder/GetSKUMatrix',
-            data: { 'salesOrderItemId': item.MOIId },
-            dataType: 'JSON'
-        }).then(function (response) {
-            if (response.data.Error === true) {
-                ShowResult(response.data.Message, 'failure');
-            } else {
-                $scope.SKUList = response.data;
-            }
-        }, function () {
-            ShowResult(commonMessage.NetworkError, 'failure');
-        });
-    };
-
-    $scope.skuTotal = function (sku) {
-        var total = 0;
-        angular.forEach(sku.Colors, function (c) {
-            angular.forEach(c.Qty, function (q) {
-                total += Number(q) || 0;
-            });
-        });
-        return total;
-    };
-
-    // flatten matrix -> rows (only cells with Qty > 0)
-    function buildTransferItems() {
-        var items = [];
-        angular.forEach($scope.SKUList, function (sku) {
-            angular.forEach(sku.Colors, function (color) {
-                angular.forEach(sku.Sizes, function (size) {
-                    var qty = Number(color.Qty[size.SizeId]) || 0;
-                    if (qty > 0) {
-                        items.push({
-                            MOIId: $scope.SelectedItem.MOIId,
-                            SKUId: sku.SKUId,
-                            ColorId: color.ColorId,
-                            SizeId: size.SizeId,
-                            Qty: qty
-                        });
-                    }
-                });
-            });
-        });
-        return items;
     }
 
-    // ------------------------------------------------------------------
-    // 5. SAVE  (header + matrix)
-    // ------------------------------------------------------------------
-    $scope.Save_ = function () {
+    //$scope.AddCartonRow = function () {
+    //    $scope.CartonList.push({
+    //        Id: -(Math.floor(Math.random() * 1000000) + 1),
+    //        NoOfCarton: 1,
+    //        CartonRefNo: '',
+    //        PackedById: null,
+    //        Remark: '',
+    //        QRQty: 1
+    //    });
+    //};
+    //$scope.AddCartonRow();
+
+    //$scope.RemoveCartonRow = function (index) {
+    //    $scope.CartonList.splice(index, 1);
+    //};
+
+    $scope.SaveChild = function () {
         try {
-            if (baseService.isUndefinedOrNull($scope.Header.FromLocationId)) throw "Select From Location.";
-            if (baseService.isUndefinedOrNull($scope.Header.ToLocationId)) throw "Select To Location.";
-            if ($scope.Header.FromLocationId === $scope.Header.ToLocationId) throw "From and To Location cannot be same.";
-            if (baseService.isUndefinedOrNull($scope.SelectedItem)) throw "Select a sales order line item first.";
-
-            var items = buildTransferItems();
-            if (items.length === 0) throw "Enter at least one quantity.";
-
-            $http({
-                method: 'POST',
-                url: 'OrderManagements/MasterOrder/SaveTransfer',
-                data: { 'header': $scope.Header, 'items': items },
-                dataType: 'JSON'
-            }).then(function (response) {
-                if (response.data.Error === true) {
-                    ShowResult(response.data.Message, 'failure');
-                } else {
-                    $scope.Header.Id = response.data.TransferId;   // needed for the carton section
-                    ShowResult(response.data.Message, 'success');
-                }
-            }, function () {
-                ShowResult(commonMessage.NetworkError, 'failure');
-            });
-        } catch (e) {
-            ShowResult(e, 'failure');
-        }
-    };
-
-    // ------------------------------------------------------------------
-    // 6. CARTON / CHILD SECTION
-    //    NoOfCarton | CartonRefNo | PackedBy | Remark | Save Child | GenerateQR(Qty)
-    // ------------------------------------------------------------------
-    $scope.CartonList = [];
-
-    $scope.AddCartonRow = function () {
-        $scope.CartonList.push({
-            Id: -(Math.floor(Math.random() * 1000000) + 1),
-            NoOfCarton: 1,
-            CartonRefNo: '',
-            PackedById: null,
-            Remark: '',
-            QRQty: 1
-        });
-    };
-    $scope.AddCartonRow();
-
-    $scope.RemoveCartonRow = function (index) {
-        $scope.CartonList.splice(index, 1);
-    };
-
-    $scope.SaveChild = function (carton) {
-        try {
-            if (baseService.isUndefinedOrNull($scope.Header.Id)) throw "Save the transfer first.";
-            if (!(carton.NoOfCarton > 0)) throw "Enter No Of Carton.";
+            if (baseService.isUndefinedOrNull($scope.ModelNew.Id)) throw "Save the transfer first.";
+            if (baseService.isUndefinedOrNull($scope.CModelNew.NoOfCarton)) throw "Enter No Of Carton.";
+            if (baseService.isUndefinedOrNull($scope.CModelNew.PackedById)) throw "Enter PackedBy.";
+            if (baseService.isUndefinedOrNull($scope.CModelNew.CartonRefNo)) throw "Enter Carton Ref No.";
+            $scope.CModelNew.MaterialTransferId = $scope.ModelNew.Id;
 
             $http({
                 method: 'POST',
                 url: 'OrderManagements/MasterOrder/SaveCarton',
-                data: { 'transferId': $scope.Header.Id, 'data': carton },
+                data: { 'data': $scope.CModelNew },
                 dataType: 'JSON'
             }).then(function (response) {
                 if (response.data.Error === true) {
                     ShowResult(response.data.Message, 'failure');
                 } else {
-                    carton.Id = response.data.CartonId;
+
                     ShowResult(response.data.Message, 'success');
+                    $scope.GetColorSizeMatrixCarton();
+                    $scope.ClearChild();
                 }
             }, function () {
                 ShowResult(commonMessage.NetworkError, 'failure');
@@ -555,37 +474,47 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         }
     };
 
-    $scope.GenerateQR = function (carton) {
+    $scope.ClearChild = function () {
+        $scope.CModel = {
+            Id: null,
+            MaterialTransferId: null,
+            NoOfCarton: null,
+            CartonRefNo: null,
+            PackedById: null,
+            Remarks: null
+        };
+        $scope.CModelNew = angular.copy($scope.CModel);
+    }
+
+    $scope.pdfdownloadgriddataUrl = 'GridReports/DownloadPdf';
+    $scope.QRCodeGenerateModel = {};
+    $scope.generateQRCode = function (obj) {
         try {
-            if (carton.Id <= 0 || baseService.isUndefinedOrNull(carton.Id)) throw "Save the carton row first.";
-            if (!(carton.QRQty > 0)) throw "Enter QR quantity.";
+            $scope.QRCodeGenerateModel.LineItemReference = obj.data.LineItemReference;
+            $scope.QRCodeGenerateModel.SKUColor = obj.data.SKUColor;
+            $scope.QRCodeGenerateModel.SKUSize = obj.data.SKUSize;
+            $scope.QRCodeGenerateModel.Qty = obj.data.Qty;
+            $scope.QRCodeGenerateModel.PacketRegistrationId = obj.data.CartonId;
+            $scope.QRCodeGenerateModel.ComboRefNo = obj.data.ComboRefNo;
+            $scope.fileName = "QRCode_" + $scope.QRCodeGenerateModel.PacketRegistrationId + ".pdf"; // was "QRCode.pptx" — fix extension too
 
             $http({
                 method: 'POST',
-                url: 'OrderManagements/MasterOrder/GenerateCartonQR',
-                data: { 'cartonId': carton.Id, 'qty': carton.QRQty },
+                url: "OrderManagements/MasterOrder/GenerateActualQRCode",
+                data: { 'data': $scope.QRCodeGenerateModel },
                 dataType: 'JSON'
-            }).then(function (response) {
+            }).then(function successCallback(response) {
                 if (response.data.Error === true) {
                     ShowResult(response.data.Message, 'failure');
-                } else {
-                    ShowResult(response.data.Message, 'success');
-                    if (response.data.Url) { $window.open(response.data.Url, '_blank'); }
                 }
-            }, function () {
-                ShowResult(commonMessage.NetworkError, 'failure');
+                else {
+                    $window.open($scope.pdfdownloadgriddataUrl + "?FileName=" + $scope.fileName);
+                }
+            }, function errorCallBack(response) {
+                ShowResult(response.data.Message, 'failure');
             });
         } catch (e) {
             ShowResult(e, 'failure');
         }
-    };
-
-    $scope.Reset = function () {
-        $scope.Header = angular.copy($scope.HeaderTemp);
-        $scope.SalesOrderItemList = [];
-        $scope.SKUList = [];
-        $scope.SelectedItem = null;
-        $scope.CartonList = [];
-        $scope.AddCartonRow();
-    };
+    }
 }

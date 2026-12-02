@@ -84,7 +84,7 @@
                 <li> <button ng-click="Clear();" class="btn" tabindex="11"><i class="glyphicon glyphicon-refresh"></i> Clear</button></li>
             </ul>
         </div>
-        
+
         <div class="col-xs-12">
             <div id="filters">
             </div>
@@ -135,6 +135,64 @@
                 </ul>
             </div>
         </div>
+        <div class="col-xs-12 col-sm-12 col-sm-12">
+            <div class="col-xs-12 col-sm-6 col-sm-6">
+                <div class="form-group" show-errors>
+                    <label class="col-sm-4 control-label">NoOfCarton<sup>*</sup></label>
+                    <div class="col-sm-8 show-message">
+                        <input type="text" name="NoOfCarton" only-numbers ng-model="CModelNew.NoOfCarton" required class="form-control text-left" tabindex="13">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="col-sm-4 control-label">Packed By<sup>*</sup></label>
+                    <div class="col-sm-8">
+                        <div class="input-group">
+                            <input type="text" name="PackedBy" ng-model="CModelNew.PackedBy" class="form-control" readonly>
+                            <span class="input-group-btn">
+                                <button ng-click="getEmpPopUpData('PackedBy');" class="btn single-small-btn" tabindex="15"><i class="glyphicon glyphicon-search"></i></button>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-xs-12 col-sm-6 col-sm-6">
+                <div class="form-group" show-errors>
+                    <label class="col-sm-4 control-label">Carton Ref No<sup>*</sup></label>
+                    <div class="col-sm-8 show-message">
+                        <input type="text" name="CartonRefNo" ng-model="CModelNew.CartonRefNo" required class="form-control text-left" tabindex="13">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="col-sm-4 control-label">Remarks</label>
+                    <div class="col-sm-8">
+                        <textarea class="form-control" rows="3" ng-model="CModelNew.Remarks" maxlength="250" tabindex="8"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="common-btn">
+                <ul class="list-inline text-right">
+                    <li> <button ng-click="SaveChild();" class="btn" tabindex="9"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button></li>
+                    <li> <button ng-click="ClearChild();" class="btn" tabindex="11"><i class="glyphicon glyphicon-refresh"></i> Clear</button></li>
+                </ul>
+            </div>
+            <div id="GridCRT" ej-grid e-datasource="CartonList" @*e-recorddoubleclick="Get"*@
+                 e-allowfiltering="true" e-allowpaging="true" e-allowsorting="true" e-enabletouch="false" e-responsive="true"
+                 e-allowselection="true" e-filtersettings-filterType="excel" e-allowtextwrap="true">
+                <div e-columns>
+                    <div e-column e-type="string" e-template="#GenQR" e-headertext="GenQR" e-width="2"></div>
+                    @*<div e-column e-field="Id" e-headertext="Id" e-width="2" e-isprimarykey="true"></div>*@
+                    <div e-column e-field="NoOfCarton" e-headertext="NoOfCarton" e-width="2"></div>
+                    <div e-column e-field="CartonRefNo" e-headertext="CartonRefNo" e-width="3"></div>
+                    <div e-column e-field="PackedBy" e-headertext="PackedBy" e-width="3"></div>
+                </div>
+            </div>
+            <script type="text/template" id="GenQR">
+                <div class="col-sm-2 text-left" style="padding: 0px; padding-left: 2px; width: 20px;">
+                    <button ng-click="$parent.generateQRCode(this);" title="Generate QR" ng-disabled="data.Id==null" class="btn single-small-btn" tabindex="6"><i class="fa fa-qrcode"></i></button>
+                </div>
+            </script>
+        </div>
+
     </div>
 </div>
 <div class="row text-right aplos-grid-toggle">
