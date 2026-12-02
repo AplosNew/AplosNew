@@ -98,6 +98,7 @@
 
                     <thead>
                         <tr>
+                            <th>SONo</th>
                             <th>Color / Size</th>
 
                             <th ng-repeat="size in sizes">
@@ -111,9 +112,11 @@
                         <tr ng-repeat="row in matrix">
 
                             <td>
+                                <strong>{{row.SalesOrderId}}</strong>
+                            </td>
+                            <td>
                                 <strong>{{row.colorName}}</strong>
                             </td>
-
                             <td ng-repeat="cell in row.cells">
 
                                 <input type="number" class="form-control text-center" ng-model="cell.qty" min="0" step="1" style="width:100px;" />
@@ -128,7 +131,7 @@
             </div>
             <div class="common-btn">
                 <ul class="list-inline text-right">
-                    <li> <button ng-click="saveMatrix();" class="btn" tabindex="9"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button></li>
+                    <li> <button ng-click="saveColorSizeMatrix();" class="btn" tabindex="9"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button></li>
                 </ul>
             </div>
         </div>

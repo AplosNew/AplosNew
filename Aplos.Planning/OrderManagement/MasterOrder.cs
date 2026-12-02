@@ -3034,7 +3034,7 @@ Where S.OrderStatusId NOT IN('Closed','Cancelled')";
                 //WHERE FC.SalesOrderId in(" + parameters["SONo"] + @")
                 //ORDER BY FC.[Sequence],SC.[Sequence];";
 
-                string sql = @"SELECT FC.CharacteristicsValueId AS ColorId,CHV1.UserName AS ColorName,SC.CharacteristicsValueId AS SizeId,CHV2.UserName AS SizeName, ISNULL(M.Qty, 0) AS Qty
+                string sql = @"SELECT FC.SalesOrderId,FC.CharacteristicsValueId AS ColorId,CHV1.UserName AS ColorName,SC.CharacteristicsValueId AS SizeId,CHV2.UserName AS SizeName, ISNULL(M.Qty, 0) AS Qty
 FROM TRN.FirstCharacteristics FC
 INNER JOIN HKP.CharacteristicsValue CHV1 ON FC.CharacteristicsValueId = CHV1.Id
 INNER JOIN TRN.SecondCharacteristics SC ON SC.FirstCharacteristicsId = FC.Id

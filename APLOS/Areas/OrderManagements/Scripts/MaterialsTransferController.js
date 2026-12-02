@@ -265,7 +265,8 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
             if (!colorMap[item.ColorId]) {
                 colorMap[item.ColorId] = {
                     id: item.ColorId,
-                    name: item.ColorName
+                    name: item.ColorName,
+                    SalesOrderId: item.SalesOrderId
                 };
 
                 $scope.colors.push(colorMap[item.ColorId]);
@@ -287,6 +288,7 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
             var row = {
                 colorId: color.id,
                 colorName: color.name,
+                SalesOrderId: color.SalesOrderId,
                 cells: []
             };
 
@@ -295,6 +297,7 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
                 var cell = {
                     sizeId: size.id,
                     secondCharacteristicsId: null,
+                    SalesOrderId: null,
                     qty: 0
                 };
 
@@ -304,9 +307,8 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
                 });
 
                 if (record) {
-                    cell.secondCharacteristicsId =
-                        record.SecondCharacteristicsId;
-
+                    cell.SalesOrderId = record.SalesOrderId;
+                    cell.secondCharacteristicsId = record.SecondCharacteristicsId;
                     cell.qty = record.Qty;
                 }
 
@@ -317,7 +319,60 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         });
     };
 
+    $scope.saveColorSizeMatrix = function () {
+        try {
 
+            var data = [];
+
+            angular.forEach($scope.matrix, function (row) {
+
+                angular.forEach(row.cells, function (cell) {
+
+                    data.push({
+                        Id: cell.id || '',
+                        SalesOrderId: row.SalesOrderId,
+                        ColorId: row.colorId,
+                        SizeId: cell.sizeId,
+                        Qty: cell.qty || 0
+                    });
+
+                });
+
+            });
+
+            if (baseService.arrayLength(data) > 0) {
+
+                $http({
+                    method: 'POST',
+                    url: 'OrderManagements/MasterOrder/SaveColorSizeMatrix',
+                    data: {
+                        data: data
+                    }
+                }).then(function successCallback(response) {
+
+                    if (response.data.Error === true) {
+                        ShowResult(response.data.Message, 'failure');
+                    }
+                    else {
+                        ShowResult(response.data.Message, 'success');
+                    }
+
+                }, function errorCallback(response) {
+
+                    ShowResult(
+                        response.data && response.data.Message
+                            ? response.data.Message
+                            : 'Error saving Color Size Matrix',
+                        'failure'
+                    );
+
+                });
+            }
+
+        } catch (e) {
+            ShowResult(e.message || e, 'failure');
+        }
+    };
 
 
 
