@@ -4329,26 +4329,14 @@ LEFT JOIN mst.MaterialMovementMaster M ON M.PurposeId=P.Id) AS TEMP WHERE " + st
             return jsondata;
         }
 
-        [Authorize, HttpPost]
-        public ActionResult GetSalesOrderItems(Dictionary<string, string> parameters)
-        {
-            //var lib = new Library.OrderManagement.Production.MaterialTransfer();
-            JsonResult json = null;// Json(lib.GetSalesOrderItems(parameters), JsonRequestBehavior.AllowGet);
-            json.MaxJsonLength = int.MaxValue;
-            return json;
-        }
+       
 
         [Authorize, HttpPost]
-        public ActionResult GetSKUMatrix(string salesOrderItemId)
+        public ActionResult GetSKUMatrix(Dictionary<string, string> parameters)
         {
-            long moiId;
-            if (!long.TryParse(salesOrderItemId, out moiId))
-                return Json(new { Error = true, Message = "Invalid line item" });
-
-            //var lib = new Library.OrderManagement.Production.MaterialTransfer();
-            JsonResult json = null;// Json(lib.GetSKUMatrix(moiId), JsonRequestBehavior.AllowGet);
-            json.MaxJsonLength = int.MaxValue;
-            return json;
+            var jsondata = Json(MasterOrder.GetSKUMatrix(parameters), JsonRequestBehavior.AllowGet);
+            jsondata.MaxJsonLength = int.MaxValue;
+            return jsondata;
         }
 
         [HttpPost, Authorize]

@@ -1,4 +1,15 @@
-﻿<togglable name="Material Transfer"></togglable>
+﻿<style>
+    .sku-matrix input {
+        min-width: 80px;
+    }
+
+    .sku-matrix th:first-child {
+        white-space: nowrap;
+        background: #232845;
+        color: #fff;
+    }
+</style>
+<togglable name="Material Transfer"></togglable>
 <div class="form-elements form-horizontal" ng-form name="GeneralForm">
     <div class="row">
         <input type="hidden" ng-model="ModelNew.Id">
@@ -76,6 +87,44 @@
         <div class="row">
             <div id="filters">
             </div>
+            <div class="common-btn">
+                <ul class="list-inline text-right">
+                    <li> <button ng-click="GetSKUData();" class="btn" tabindex="9"><i class="glyphicon glyphicon-send"></i> Go</button></li>
+                </ul>
+            </div>
+            <table class="table table-bordered table-striped">
+
+                <thead>
+                    <tr>
+                        <th>SKU1 / SKU2</th>
+
+                        <th ng-repeat="size in sizes">
+                            {{size.name}}
+                        </th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    <tr ng-repeat="row in matrix">
+
+                        <td>
+                            <strong>{{row.colorName}}</strong>
+                        </td>
+
+                        <td ng-repeat="cell in row.cells">
+
+                            <input type="number" class="form-control text-center" ng-model="cell.qty" min="0" step="1" style="width:100px;" />
+
+                        </td>
+
+                    </tr>
+
+                </tbody>
+
+            </table>
+
+            <button type="button" class="btn btn-primary" ng-click="saveMatrix()">                Save            </button>
         </div>
     </div>
 </div>

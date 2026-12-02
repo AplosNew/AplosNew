@@ -204,7 +204,7 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
 
         var parameters = [];
 
-        parameters.push({ "Key": "SONo", "Value": getString(fl, "SOId") });
+        parameters.push({ "Key": "SONo", "Value": getString(fl, "SONo") });
         parameters.push({ "Key": "SOStatus", "Value": getString(fl, "OrderStatus") });
 
         $scope.parameters = parameters;
@@ -231,10 +231,87 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         gridObj.clearFiltering();
     }
 
-   
 
+    $scope.skuList = [];
+    $scope.GetSKUData = function () {
+        $scope.filterComplete();
+        $http({
+            method: 'POST',
+            url: "OrderManagements/MasterOrder/GetSKUMatrix",
+            data: { 'parameters': $scope.parameters },
+            dataType: 'JSON'
+        }).then(function successCallback(response) {
+            $scope.skuList = response.data;
+            $scope.loadMatrix()
+        });
+    }
 
+    $scope.colors = [];
+    $scope.sizes = [];
+    $scope.matrix = [];
 
+    $scope.loadMatrix = function (data) {
+
+        var colorMap = {};
+        var sizeMap = {};
+
+        // Get unique colors and sizes
+        angular.forEach(data, function (item) {
+
+            if (!colorMap[item.ColorId]) {
+                colorMap[item.ColorId] = {
+                    id: item.ColorId,
+                    name: item.ColorName
+                };
+
+                $scope.colors.push(colorMap[item.ColorId]);
+            }
+
+            if (!sizeMap[item.SizeId]) {
+                sizeMap[item.SizeId] = {
+                    id: item.SizeId,
+                    name: item.SizeName
+                };
+
+                $scope.sizes.push(sizeMap[item.SizeId]);
+            }
+        });
+
+        // Generate matrix rows
+        angular.forEach($scope.colors, function (color) {
+
+            var row = {
+                colorId: color.id,
+                colorName: color.name,
+                cells: []
+            };
+
+            angular.forEach($scope.sizes, function (size) {
+
+                var cell = {
+                    sizeId: size.id,
+                    secondCharacteristicsId: null,
+                    qty: 0
+                };
+
+                var record = data.find(function (x) {
+                    return x.ColorId == color.id &&
+                        x.SizeId == size.id;
+                });
+
+                if (record) {
+                    cell.secondCharacteristicsId =
+                        record.SecondCharacteristicsId;
+
+                    cell.qty = record.Qty;
+                }
+
+                row.cells.push(cell);
+            });
+
+            $scope.matrix.push(row);
+        });
+    };
 
 
 
