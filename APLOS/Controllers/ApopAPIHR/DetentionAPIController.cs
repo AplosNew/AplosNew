@@ -3763,6 +3763,27 @@ Where EI.[Status] <> 'Closed' "));
         }
 
 
+        public IHttpActionResult GetMachineMaster()
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select Id  , Code  , MachineCategoryId , StandardName    from [MST].[MachineMaster]  where Active = 1"));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
 
         public IHttpActionResult GetMachineIssue(string MachineCategoryId)
         {
@@ -3810,6 +3831,22 @@ Where EI.[Status] <> 'Closed' "));
             }
 
         }
+
+
+        [HttpPost]
+        public string SaveMachineIssue([FromBody] IEnumerable<MachineIssueControl> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.SaveMachineIssue(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
 
 
         [HttpPost]

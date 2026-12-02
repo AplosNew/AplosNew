@@ -15194,6 +15194,75 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
 
 
+        public string SaveMachineIssue(
+     IEnumerable<MachineIssueControl> DataToSave)
+        {
+            try
+            {
+                if (DataToSave == null)
+                    throw new ArgumentNullException(
+                        nameof(DataToSave), "MachineIssue data is null.");
+
+                List<MachineIssueControl> items = DataToSave.ToList();
+
+                if (items.Count == 0)
+                    return "";
+
+                string tableName = "dbo.MachineIssue";
+
+                ConnectionManager.DAL.ConManager con =
+                    new ConnectionManager.DAL.ConManager("1");
+
+                // ------------------------------------------
+                // 1. Prepare ToolIssueControl Dataset
+                // ------------------------------------------
+
+                DataSet dsMaster;
+
+                con.OpenDataSetThroughAdapter(
+                    "SELECT * FROM " + tableName + " WHERE 1=2",
+                    out dsMaster,
+                    false,
+                    "1");
+
+                if (dsMaster.Tables.Count == 0)
+                    throw new Exception("MachineIssue table not found.");
+
+                foreach (MachineIssueControl item in items)
+                {
+                    if (string.IsNullOrWhiteSpace(item.MachineMasterId))
+                        throw new Exception("MachineMasterId is required.");
+
+                    DataRow dr = dsMaster.Tables[0].NewRow();
+
+                    // Id is IDENTITY, so do not assign it.
+
+                    dr["ToolItemDetailId"] = item.MachineMasterId.Trim();
+                    dr["MachineandEquipmentHelpDeskId"] = item.MachineandEquipmentHelpDeskId.Trim();
+                    dr["WCMId"] = item.WCMId.Trim();
+                    dr["EmployeeId"] = item.EmployeeId.Trim();
+                    dr["CriticalLevel"] = item.CriticalLevel.Trim();
+                    dr["IsClosed"] = "0";
+                    dr["Remarks"] = item.Remarks.Trim();
+
+                    dr["AddedBy"] = item.AddedBy ?? "";
+
+                    dsMaster.Tables[0].Rows.Add(dr);
+                }
+
+                // Save issue records.
+                clsStaticInfo info = new clsStaticInfo();
+
+                info.SaveDataSets(dsMaster);
+
+                return "Machine Issue successfully.";
+            }
+            catch (Exception)
+            {
+                throw;
+            }
+        }
+
 
 
 
@@ -17724,6 +17793,25 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
         public string AddedBy { get; set; }
         public string AddedDate { get; set; }
         public string AddedFromIP { get; set; }
+        public string UpdatedBy { get; set; }
+        public string UpdatedDate { get; set; }
+
+    }
+
+    public class MachineIssueControl
+    {
+        public string Id { get; set; }
+        public string MachineMasterId { get; set; }
+        public string MachineandEquipmentHelpDeskId { get; set; }
+        public string WCMId { get; set; }
+        public string EmployeeId { get; set; }
+        public string CriticalLevel { get; set; }
+        public string ResponsiblePersonId { get; set; }
+        public string ResponsiblePersonScanDate { get; set; }
+        public string IsClosed { get; set; }
+        public string Remarks { get; set; }
+        public string AddedBy { get; set; }
+        public string AddedDate { get; set; }
         public string UpdatedBy { get; set; }
         public string UpdatedDate { get; set; }
 
