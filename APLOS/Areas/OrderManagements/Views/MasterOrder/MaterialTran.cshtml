@@ -84,7 +84,8 @@
                 <li> <button ng-click="Clear();" class="btn" tabindex="11"><i class="glyphicon glyphicon-refresh"></i> Clear</button></li>
             </ul>
         </div>
-        <div class="row">
+        
+        <div class="col-xs-12">
             <div id="filters">
             </div>
             <div class="common-btn">
@@ -92,39 +93,44 @@
                     <li> <button ng-click="GetSKUData();" class="btn" tabindex="9"><i class="glyphicon glyphicon-send"></i> Go</button></li>
                 </ul>
             </div>
-            <table class="table table-bordered table-striped">
+            <div class="form-elements form-horizontal table-responsive modal-table">
+                <table class="table table-striped">
 
-                <thead>
-                    <tr>
-                        <th>SKU1 / SKU2</th>
+                    <thead>
+                        <tr>
+                            <th>Color / Size</th>
 
-                        <th ng-repeat="size in sizes">
-                            {{size.name}}
-                        </th>
-                    </tr>
-                </thead>
+                            <th ng-repeat="size in sizes">
+                                {{size.name}}
+                            </th>
+                        </tr>
+                    </thead>
 
-                <tbody>
+                    <tbody>
 
-                    <tr ng-repeat="row in matrix">
+                        <tr ng-repeat="row in matrix">
 
-                        <td>
-                            <strong>{{row.colorName}}</strong>
-                        </td>
+                            <td>
+                                <strong>{{row.colorName}}</strong>
+                            </td>
 
-                        <td ng-repeat="cell in row.cells">
+                            <td ng-repeat="cell in row.cells">
 
-                            <input type="number" class="form-control text-center" ng-model="cell.qty" min="0" step="1" style="width:100px;" />
+                                <input type="number" class="form-control text-center" ng-model="cell.qty" min="0" step="1" style="width:100px;" />
 
-                        </td>
+                            </td>
 
-                    </tr>
+                        </tr>
 
-                </tbody>
+                    </tbody>
 
-            </table>
-
-            <button type="button" class="btn btn-primary" ng-click="saveMatrix()">                Save            </button>
+                </table>
+            </div>
+            <div class="common-btn">
+                <ul class="list-inline text-right">
+                    <li> <button ng-click="saveMatrix();" class="btn" tabindex="9"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button></li>
+                </ul>
+            </div>
         </div>
     </div>
 </div>

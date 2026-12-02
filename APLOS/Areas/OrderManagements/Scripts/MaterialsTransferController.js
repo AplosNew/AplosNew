@@ -205,7 +205,7 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         var parameters = [];
 
         parameters.push({ "Key": "SONo", "Value": getString(fl, "SONo") });
-        parameters.push({ "Key": "SOStatus", "Value": getString(fl, "OrderStatus") });
+        parameters.push({ "Key": "SOStatus", "Value": getString(fl, "SOStatus") });
 
         $scope.parameters = parameters;
     }
@@ -232,9 +232,17 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
     }
 
 
+    $scope.colors = [];
+    $scope.sizes = [];
+    $scope.matrix = [];
     $scope.skuList = [];
+
     $scope.GetSKUData = function () {
         $scope.filterComplete();
+        $scope.colors = [];
+        $scope.sizes = [];
+        $scope.matrix = [];
+        $scope.skuList = [];
         $http({
             method: 'POST',
             url: "OrderManagements/MasterOrder/GetSKUMatrix",
@@ -242,13 +250,9 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
             dataType: 'JSON'
         }).then(function successCallback(response) {
             $scope.skuList = response.data;
-            $scope.loadMatrix()
+            $scope.loadMatrix($scope.skuList);
         });
     }
-
-    $scope.colors = [];
-    $scope.sizes = [];
-    $scope.matrix = [];
 
     $scope.loadMatrix = function (data) {
 
