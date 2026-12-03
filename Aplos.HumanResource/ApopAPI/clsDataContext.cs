@@ -15288,7 +15288,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 DataSet dsMaster;
 
                 con.OpenDataSetThroughAdapter(
-                    "SELECT * FROM " + tableName + " WHERE 1=2",
+                    "SELECT * FROM " + tableName + " WHERE IsClosed = '0' ",
                     out dsMaster,
                     false,
                     "1");
@@ -15300,12 +15300,12 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
                 foreach (MachineIssueControl item in items)
                 {
-                    if (string.IsNullOrWhiteSpace(item.Id))
+                    if (string.IsNullOrWhiteSpace(item.MachineMasterId))
                         throw new Exception("MachineIssue Id is required.");
 
                     DataRow dr = dt.NewRow();
 
-                    dr["Id"] = item.Id;
+                    dr["MachineMasterId"] = item.MachineMasterId;
 
                     if (UpdateType == "1")
                     {
