@@ -3855,12 +3855,54 @@ Where EI.[Status] <> 'Closed' "));
         }
 
 
+        public IHttpActionResult GetAllMachineIssue()
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel, Wcm.UserName LineNum 
+,MI.Remarks 
+from MachineIssue MI 
+left join mst.MachineMaster MM on MM.Id = Mi.MachineMasterId
+left join MachineandEquipmentHelpDesk MEH on MEH.Id = MI.MachineandEquipmentHelpDeskId 
+left join scs.WorkCenterMaster Wcm on Wcm.Id = MI.WCMId
+where MI.IsClosed = '0'  and MI.ResponsiblePersonId is null "));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
         [HttpPost]
         public string SaveMachineIssue([FromBody] IEnumerable<MachineIssueControl> DataToSave)
         {
             try
             {
                 string Id = clsData.SaveMachineIssue(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+        [HttpPost]
+        public string UpdateMachineIssue([FromBody] IEnumerable<MachineIssueControl> DataToSave , string UpdateType)
+        {
+            try
+            {
+                string Id = clsData.UpdateMachineIssue(DataToSave, UpdateType);
                 return Id;
             }
             catch (Exception ex)
