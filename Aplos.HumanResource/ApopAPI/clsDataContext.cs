@@ -15237,7 +15237,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
                     // Id is IDENTITY, so do not assign it.
 
-                    dr["ToolItemDetailId"] = item.MachineMasterId.Trim();
+                    dr["MachineMasterId"] = item.MachineMasterId.Trim();
                     dr["MachineandEquipmentHelpDeskId"] = item.MachineandEquipmentHelpDeskId.Trim();
                     dr["WCMId"] = item.WCMId.Trim();
                     dr["EmployeeId"] = item.EmployeeId.Trim();
