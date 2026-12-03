@@ -3059,7 +3059,7 @@ ORDER BY FC.[Sequence], SC.[Sequence];";
 
 SELECT
     FC.SalesOrderId,FC.CharacteristicsValueId AS ColorId,CHV1.UserName AS ColorName,SC.CharacteristicsValueId AS SizeId,CHV2.UserName AS SizeName,
-    M.Id,ISNULL(M.Qty, 0) AS Qty,SC.Qty AS SKUQty,ISNULL(OT.UsedQty, 0) AS OtherTransferQty,SC.Qty - ISNULL(OT.UsedQty, 0) AS AvailableQty
+    M.Id,ISNULL(M.Qty, 0) AS Qty,SC.Qty AS SKUQty,ISNULL(OT.UsedQty, 0) AS OtherTransferQty,SC.Qty - ISNULL(OT.UsedQty, 0) AS AvailableQty,M.MaterialTransferId
 
 FROM TRN.FirstCharacteristics FC
 INNER JOIN HKP.CharacteristicsValue CHV1 ON FC.CharacteristicsValueId = CHV1.Id
