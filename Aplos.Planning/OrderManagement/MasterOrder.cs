@@ -3013,26 +3013,15 @@ Where S.OrderStatusId NOT IN('Closed','Cancelled')";
         {
             try
             {
-                string sql = @"
-SELECT
-    FC.Id AS ColorId,
-    FC.[Sequence] AS ColorSequence,
-    CHV1.UserName AS ColorName,
-
-    SC.Id AS SecondCharacteristicsId,
-    SC.[Sequence] AS SizeSequence,
-    SC.CharacteristicsValueId AS SizeId,
-    CHV2.UserName AS SizeName,
-    SC.Qty
-
+                string sql = @"SELECT FC.SalesOrderId,FC.CharacteristicsValueId AS ColorId,CHV1.UserName AS ColorName,SC.CharacteristicsValueId AS SizeId,CHV2.UserName AS SizeName, ISNULL(M.Qty, 0) AS Qty
 FROM TRN.FirstCharacteristics FC
-JOIN HKP.Characteristics CH1 ON FC.CharacteristicsId = CH1.Id
-LEFT JOIN HKP.CharacteristicsValue CHV1 ON FC.CharacteristicsValueId = CHV1.Id
-JOIN TRN.SecondCharacteristics SC ON SC.FirstCharacteristicsId = FC.Id
-JOIN HKP.Characteristics CH2 ON SC.CharacteristicsId = CH2.Id
-LEFT JOIN HKP.CharacteristicsValue CHV2 ON SC.CharacteristicsValueId = CHV2.Id
+INNER JOIN HKP.CharacteristicsValue CHV1 ON FC.CharacteristicsValueId = CHV1.Id
+INNER JOIN TRN.SecondCharacteristics SC ON SC.FirstCharacteristicsId = FC.Id
+INNER JOIN HKP.CharacteristicsValue CHV2 ON SC.CharacteristicsValueId = CHV2.Id
+LEFT JOIN TRN.SalesOrderColorSizeMatrix M ON M.SalesOrderId = FC.SalesOrderId AND M.ColorId = FC.CharacteristicsValueId AND M.SizeId = SC.CharacteristicsValueId
 WHERE FC.SalesOrderId in(" + parameters["SONo"] + @")
 ORDER BY FC.[Sequence],SC.[Sequence];";
+
                 return _sqlRepository.GetDataCollection(sql);
             }
             catch (Exception ex)
@@ -3041,6 +3030,43 @@ ORDER BY FC.[Sequence],SC.[Sequence];";
             }
         }
 
+        public IEnumerable<object> GetMaterialTransferSKUMatrix(string materialTransferId)
+        {
+            try
+            {
+
+                string sql = @"SELECT
+    M.Id,M.MaterialTransferId,M.SalesOrderId,M.ColorId,CHV1.UserName AS ColorName,M.SizeId,CHV2.UserName AS SizeName,M.Qty
+FROM TRN.SalesOrderColorSizeMatrix M
+INNER JOIN HKP.CharacteristicsValue CHV1 ON CHV1.Id = M.ColorId
+INNER JOIN HKP.CharacteristicsValue CHV2 ON CHV2.Id = M.SizeId
+WHERE M.MaterialTransferId = '" + materialTransferId + @"'
+ORDER BY M.SalesOrderId,M.ColorId,M.SizeId";
+
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetColorSizeMatrixCarton(string materialTransferId)
+        {
+            try
+            {
+
+                string sql = @"Select C.*,E.EmployeeName PackedBy from [dbo].[ColorSizeMatrixCarton] C
+LEFT JOIN dbo.EmployeeInformation E ON E.Systemid=C.PackedById
+Where MaterialTransferId='"+ materialTransferId + "'";
+
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
 
     }
 }
