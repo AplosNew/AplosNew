@@ -3009,18 +3009,38 @@ Where S.OrderStatusId NOT IN('Closed','Cancelled')";
             }
         }
 
-        public IEnumerable<object> GetSKUMatrix(Dictionary<string, string> parameters)
+        public IEnumerable<object> GetSKUMatrix(Dictionary<string, string> parameters, string materialTransferId)
         {
             try
             {
-                string sql = @"SELECT FC.SalesOrderId,FC.CharacteristicsValueId AS ColorId,CHV1.UserName AS ColorName,SC.CharacteristicsValueId AS SizeId,CHV2.UserName AS SizeName, ISNULL(M.Qty, 0) AS Qty
+                string sql =@"DECLARE @MaterialTransferId vaarchar(30) = '"+ materialTransferId + @"';
+SELECT
+    FC.SalesOrderId,FC.CharacteristicsValueId AS ColorId,CHV1.UserName AS ColorName,SC.CharacteristicsValueId AS SizeId,CHV2.UserName AS SizeName,
+    M.Id,ISNULL(M.Qty, 0) AS Qty,SC.Qty AS SKUQty,ISNULL(OT.UsedQty, 0) AS OtherTransferQty,SC.Qty - ISNULL(OT.UsedQty, 0) AS AvailableQty
+
 FROM TRN.FirstCharacteristics FC
 INNER JOIN HKP.CharacteristicsValue CHV1 ON FC.CharacteristicsValueId = CHV1.Id
 INNER JOIN TRN.SecondCharacteristics SC ON SC.FirstCharacteristicsId = FC.Id
 INNER JOIN HKP.CharacteristicsValue CHV2 ON SC.CharacteristicsValueId = CHV2.Id
-LEFT JOIN TRN.SalesOrderColorSizeMatrix M ON M.SalesOrderId = FC.SalesOrderId AND M.ColorId = FC.CharacteristicsValueId AND M.SizeId = SC.CharacteristicsValueId
+LEFT JOIN TRN.SalesOrderColorSizeMatrix M ON M.SalesOrderId = FC.SalesOrderId
+    AND M.ColorId = FC.CharacteristicsValueId
+    AND M.SizeId = SC.CharacteristicsValueId
+    AND M.MaterialTransferId = @MaterialTransferId
+
+OUTER APPLY
+(
+    SELECT SUM(M2.Qty) AS UsedQty
+    FROM TRN.SalesOrderColorSizeMatrix M2
+    WHERE M2.SalesOrderId = FC.SalesOrderId
+      AND M2.ColorId = FC.CharacteristicsValueId
+      AND M2.SizeId = SC.CharacteristicsValueId
+      AND (
+            @MaterialTransferId IS NULL
+            OR M2.MaterialTransferId <> @MaterialTransferId
+          )
+) OT
 WHERE FC.SalesOrderId in(" + parameters["SONo"] + @")
-ORDER BY FC.[Sequence],SC.[Sequence];";
+ORDER BY FC.[Sequence], SC.[Sequence];"
 
                 return _sqlRepository.GetDataCollection(sql);
             }

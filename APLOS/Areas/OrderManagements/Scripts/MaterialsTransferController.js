@@ -265,7 +265,7 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         $http({
             method: 'POST',
             url: "OrderManagements/MasterOrder/GetSKUMatrix",
-            data: { 'parameters': $scope.parameters },
+            data: { 'parameters': $scope.parameters, 'materialTransferId': $scope.ModelNew.Id },
             dataType: 'JSON'
         }).then(function successCallback(response) {
             $scope.skuList = response.data;
@@ -273,23 +273,23 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         });
     }
 
-    $scope.GetMaterialTransferSKUMatrix = function () {
-        $scope.filterComplete();
-        $scope.colors = [];
-        $scope.sizes = [];
-        $scope.matrix = [];
-        $scope.skuList = [];
-        $http({
-            method: 'POST',
-            url: "OrderManagements/MasterOrder/GetMaterialTransferSKUMatrix",
-            data: { 'materialTransferId': $scope.ModelNew.Id },
-            dataType: 'JSON'
-        }).then(function successCallback(response) {
-            $scope.skuList = response.data;
-            $scope.loadMatrix($scope.skuList);
-            $scope.GetColorSizeMatrixCarton();
-        });
-    }
+    //$scope.GetMaterialTransferSKUMatrix = function () {
+    //    $scope.filterComplete();
+    //    $scope.colors = [];
+    //    $scope.sizes = [];
+    //    $scope.matrix = [];
+    //    $scope.skuList = [];
+    //    $http({
+    //        method: 'POST',
+    //        url: "OrderManagements/MasterOrder/GetMaterialTransferSKUMatrix",
+    //        data: { 'materialTransferId': $scope.ModelNew.Id },
+    //        dataType: 'JSON'
+    //    }).then(function successCallback(response) {
+    //        $scope.skuList = response.data;
+    //        $scope.loadMatrix($scope.skuList);
+    //        $scope.GetColorSizeMatrixCarton();
+    //    });
+    //}
 
 
     $scope.loadMatrix = function (data) {
@@ -359,6 +359,27 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         });
     };
 
+    $scope.validateQty = function (cell) {
+
+        var qty = Number(cell.qty || 0);
+        var availableQty = Number(cell.availableQty || 0);
+
+        if (qty < 0) {
+            cell.qty = 0;
+            ShowResult("Qty cannot be negative.", "failure");
+            return;
+        }
+
+        if (qty > availableQty) {
+            cell.qty = availableQty;
+
+            ShowResult(
+                "Maximum available Qty is " + availableQty,
+                "failure"
+            );
+        }
+    };
+
     $scope.saveColorSizeMatrix = function () {
         try {
 
@@ -396,7 +417,7 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
                     }
                     else {
                         ShowResult(response.data.Message, 'success');
-                        $scope.GetMaterialTransferSKUMatrix();
+                        $scope.GetSKUData();
                     }
 
                 }, function errorCallback(response) {
@@ -427,22 +448,6 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
             $scope.CartonList = response.data;
         });
     }
-
-    //$scope.AddCartonRow = function () {
-    //    $scope.CartonList.push({
-    //        Id: -(Math.floor(Math.random() * 1000000) + 1),
-    //        NoOfCarton: 1,
-    //        CartonRefNo: '',
-    //        PackedById: null,
-    //        Remark: '',
-    //        QRQty: 1
-    //    });
-    //};
-    //$scope.AddCartonRow();
-
-    //$scope.RemoveCartonRow = function (index) {
-    //    $scope.CartonList.splice(index, 1);
-    //};
 
     $scope.SaveChild = function () {
         try {
@@ -490,17 +495,15 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
     $scope.QRCodeGenerateModel = {};
     $scope.generateQRCode = function (obj) {
         try {
-            $scope.QRCodeGenerateModel.LineItemReference = obj.data.LineItemReference;
-            $scope.QRCodeGenerateModel.SKUColor = obj.data.SKUColor;
-            $scope.QRCodeGenerateModel.SKUSize = obj.data.SKUSize;
-            $scope.QRCodeGenerateModel.Qty = obj.data.Qty;
-            $scope.QRCodeGenerateModel.PacketRegistrationId = obj.data.CartonId;
-            $scope.QRCodeGenerateModel.ComboRefNo = obj.data.ComboRefNo;
-            $scope.fileName = "QRCode_" + $scope.QRCodeGenerateModel.PacketRegistrationId + ".pdf"; // was "QRCode.pptx" — fix extension too
+            $scope.QRCodeGenerateModel.MaterialTransferId = obj.data.MaterialTransferId;
+            $scope.QRCodeGenerateModel.NoOfCarton = obj.data.NoOfCarton;
+            $scope.QRCodeGenerateModel.CartonRefNo = obj.data.CartonRefNo;
+            $scope.QRCodeGenerateModel.PackedBy = obj.data.PackedBy;
+            $scope.fileName = "QRCode_" + $scope.QRCodeGenerateModel.MaterialTransferId + ".pdf"; // was "QRCode.pptx" — fix extension too
 
             $http({
                 method: 'POST',
-                url: "OrderManagements/MasterOrder/GenerateActualQRCode",
+                url: "OrderManagements/ProductionOrder/GenerateSKUQRCode",
                 data: { 'data': $scope.QRCodeGenerateModel },
                 dataType: 'JSON'
             }).then(function successCallback(response) {
