@@ -1437,12 +1437,12 @@ WHERE M.StatusType IN ('Running','Active') AND M.Id='" + masterId + "'";
             }
         }
 
-        public DataTable GetActualQRCodeData(string masterId,string comboRefNo)
+        public DataTable GetActualQRCodeData(string masterId, string comboRefNo)
         {
             try
             {
                 string sql = "";
-                if (comboRefNo== "null"|| comboRefNo == "")
+                if (comboRefNo == "null" || comboRefNo == "")
                 {
                     sql = @"SELECT PackingName=COALESCE(R.LineItemReference,T.LineItemReference,M.LineItemReference),P.UserName AS Customer,D.SalesOrderId AS SOId,FCV.UserName AS Color,SCV.UserName AS Size,NoOfPcs=(Select ActualQty from dbo.ActualCatronQty Where CartonId='" + masterId + @"'),CG.Id CartonNo         
     FROM dbo.PacketRegistrationMaster M
@@ -1529,7 +1529,7 @@ SOId = STUFF((
 LEFT JOIN HKP.Process P ON P.Id=DL.ProcessId
 LEFT JOIN [HKP].[MaterialMovementPurpose] PR ON PR.Id=DL.PurposeId
 LEFT JOIN [MST].[MaterialMovementMaster] MM ON MM.PurposeId=PR.Id
-Where DL.Id='"+id+"'";
+Where DL.Id='" + id + "'";
                 return _sqlRepository.GetDataTable(str);
             }
             catch (Exception e)
@@ -1575,7 +1575,22 @@ SOId = STUFF((
             }
         }
 
-        public IEnumerable<object> GetSKUDetailList(string masterId,string packId)
+        public DataTable GetColorSizeQRData(string materialTransferId)
+        {
+            try
+            {
+                string sql = @"Select C.*,E.EmployeeName PackedBy,Qty=(select SUM(Qty) from [TRN].[SalesOrderColorSizeMatrix] Where MaterialTransferId='" + materialTransferId + @"') from [dbo].[ColorSizeMatrixCarton] C
+LEFT JOIN dbo.EmployeeInformation E ON E.Systemid=C.PackedById
+Where MaterialTransferId='" + materialTransferId + "'";
+                return _sqlRepository.GetDataTable(sql);
+            }
+            catch (Exception e)
+            {
+                throw e;
+            }
+        }
+
+        public IEnumerable<object> GetSKUDetailList(string masterId, string packId)
         {
             try
             {
@@ -1588,7 +1603,7 @@ LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = SC.CharacteristicsValueId
 LEFT JOIN dbo.PacketDispatchChild PR ON PR.SalesOrderId = SC.SalesOrderId AND FC.CharacteristicsValueId = PR.SKU1Id AND SC.CharacteristicsValueId = PR.SKU2Id
     AND PR.PacketDispatchMasterId = '" + masterId + @"'   -- IMPORTANT
 LEFT JOIN dbo.PacketDispatchMaster PT ON PT.Id =PR.PacketDispatchMasterId
-WHERE SC.SalesOrderId IN(Select SalesOrderId From [dbo].[PacketRegistrationDetail] Where PacketRegistrationMasterId ='"+ packId + @"')
+WHERE SC.SalesOrderId IN(Select SalesOrderId From [dbo].[PacketRegistrationDetail] Where PacketRegistrationMasterId ='" + packId + @"')
 GROUP BY PR.Id,SC.SalesOrderId,FC.CharacteristicsValueId,SC.CharacteristicsValueId,FCV.UserName,SCV.UserName,PR.Qty
 HAVING SUM(SC.Qty) <> 0;";
 
@@ -1738,7 +1753,7 @@ WHERE CG.Id = '" + masterId + @"' AND CG.PackingComboReferenceId IS NOT NULL   -
         {
             try
             {
-               
+
                 var sql = @"
 SELECT P.Id POId,PS.UserName ProductionStatus,P.ProductionStatusId 
 ,Customer= REPLACE(REPLACE(

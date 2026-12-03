@@ -5517,6 +5517,167 @@ ORDER BY P.SortOrder";
             return text.Replace("\\", "\\\\").Replace("(", "\\(").Replace(")", "\\)");
         }
 
+        [Authorize]
+        public ActionResult GenerateSKUQRCode(Dictionary<string, object> data)
+        {
+            try
+            {
+                string LotId = Convert.ToString(data["MaterialTransferId"]);
+
+                Library.OrderManagement.Production.ProductionOrder order = new Library.OrderManagement.Production.ProductionOrder();
+                DataTable dt = order.GetColorSizeQRData(LotId);
+
+                if (dt == null || dt.Rows.Count == 0)
+                {
+                    return Json(new { Error = true, Message = "No data found." });
+                }
+
+                List<QRCodeItem> qrCodeItems = dt.AsEnumerable().Select(row => new QRCodeItem
+                {
+                    NoOfCarton = Convert.ToString(row["NoOfCarton"])
+                    ,
+                    CartonRefNo = Convert.ToString(row["CartonRefNo"])
+                    ,
+                    PackedBy = Convert.ToString(row["PackedBy"])
+                    ,
+                    Qty = Convert.ToString(row["Qty"])
+                }).ToList();
+
+                byte[] pdfBytes = BuildSKUQRCodePdf(qrCodeItems);
+
+                // -----------------------------------------
+                // Save to a temp folder on the server, same
+                // way your other download-generating actions do
+                // -----------------------------------------
+                string fileName = $"QRCode_{LotId}.pdf";
+                //save the file to server temp folder
+                string fullPath = Path.Combine(HostingEnvironment.MapPath("~/") + fileName);
+                System.IO.File.WriteAllBytes(fullPath, pdfBytes);
+
+                return Json(new
+                {
+                    Error = false,
+                    Message = "QR Code generated successfully.",
+                    FileName = fullPath   // matches response.data.FileName your JS already expects
+                });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+        private byte[] BuildSKUQRCodePdf(List<QRCodeItem> qrCodeItems)
+        {
+
+            const float cellPadding = 4f;
+            const float qrSize = 95f;
+            const float textFontSize = 8f;
+            const float textLineHeight = textFontSize + 3f;
+            float pageWidth = cellPadding + qrSize + cellPadding;   // content-sized width
+
+            using (PdfDocument document = new PdfDocument())
+            {
+
+                PdfFont font = new PdfStandardFont(PdfFontFamily.Courier, textFontSize, PdfFontStyle.Bold);
+                PdfBrush brush = PdfBrushes.Black;
+
+                PdfStringFormat leftFormat = new PdfStringFormat
+                {
+                    Alignment = PdfTextAlignment.Left,
+                    LineAlignment = PdfVerticalAlignment.Top
+                };
+
+                float textAreaWidth = pageWidth - (cellPadding * 2);   // now == qrSize
+
+                for (int pairStart = 0; pairStart < qrCodeItems.Count; pairStart += 2)
+                {
+                    List<QRCodeItem> pair = qrCodeItems.Skip(pairStart).Take(2).ToList();
+
+                    List<List<string>> wrappedLinesPerItem = new List<List<string>>();
+                    List<float> blockHeights = new List<float>();
+
+                    foreach (QRCodeItem item in pair)
+                    {
+                        string[] rawLines =
+                        {
+                $"{item.NoOfCarton}",
+                $"{item.CartonRefNo}",
+                $"{item.PackedBy}",
+                $""
+            };
+
+                        List<string> wrappedLines = new List<string>();
+                        foreach (string raw in rawLines)
+                        {
+                            wrappedLines.AddRange(WrapTextToWidth(raw, font, textAreaWidth));
+                        }
+                        wrappedLinesPerItem.Add(wrappedLines);
+
+                        float blockHeight =
+                            cellPadding + qrSize + 3f + (textLineHeight * wrappedLines.Count) + cellPadding;
+
+                        blockHeights.Add(blockHeight);
+                    }
+
+                    float pageHeight = blockHeights.Sum();
+
+                    PdfSection section = document.Sections.Add();
+                    section.PageSettings.Size = new SizeF(pageWidth, pageHeight);
+                    section.PageSettings.Margins.All = 0;
+
+                    PdfPage page = section.Pages.Add();
+                    PdfGraphics g = page.Graphics;
+
+                    float cursorY = 0f;
+
+                    for (int p = 0; p < pair.Count; p++)
+                    {
+                        QRCodeItem item = pair[p];
+                        List<string> wrappedLines = wrappedLinesPerItem[p];
+                        //Print in qr
+                        string qrData = string.Concat(item.NoOfCarton);
+
+                        CodeQrBarcodeDraw qrCode = BarcodeDrawFactory.CodeQr;
+
+                        using (Image barcodeImg = qrCode.Draw(qrData, 200, 2))
+                        using (MemoryStream imgStream = new MemoryStream())
+                        {
+                            barcodeImg.Save(imgStream, ImageFormat.Png);
+                            imgStream.Position = 0;
+
+                            PdfBitmap pdfImage = new PdfBitmap(imgStream);
+
+                            float qrX = cellPadding;
+                            float qrY = cursorY + cellPadding;
+                            g.DrawImage(pdfImage, qrX, qrY, qrSize, qrSize);
+
+                            float textAreaX = cellPadding;
+                            float textY = qrY + qrSize + 3f;
+
+                            for (int li = 0; li < wrappedLines.Count; li++)
+                            {
+                                RectangleF textRect = new RectangleF(
+                                    textAreaX, textY + li * textLineHeight, textAreaWidth, textLineHeight);
+
+                                g.DrawString(wrappedLines[li], font, brush, textRect, leftFormat);
+                            }
+                        }
+
+                        cursorY += blockHeights[p];
+                    }
+                }
+
+                using (MemoryStream output = new MemoryStream())
+                {
+                    document.Save(output);
+                    return output.ToArray();
+                }
+            }
+
+
+        }
+
         #endregion
 
 
@@ -6340,6 +6501,10 @@ public class QRCodeItem
     public string LotWeight { get; set; }
     public string NoOfUnit { get; set; }
     public string PerUnitWeight { get; set; }
+    public string NoOfCarton { get; set; }
+    public string CartonRefNo { get; set; }
+    public string PackedBy { get; set; }
+    public string Qty { get; set; }
 
 }
 
