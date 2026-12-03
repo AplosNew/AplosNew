@@ -3013,7 +3013,7 @@ Where S.OrderStatusId NOT IN('Closed','Cancelled')";
         {
             try
             {
-                string sql =@"DECLARE @MaterialTransferId vaarchar(30) = '"+ materialTransferId + @"';
+                string sql = @"DECLARE @MaterialTransferId vaarchar(30) = '" + materialTransferId + @"';
 SELECT
     FC.SalesOrderId,FC.CharacteristicsValueId AS ColorId,CHV1.UserName AS ColorName,SC.CharacteristicsValueId AS SizeId,CHV2.UserName AS SizeName,
     M.Id,ISNULL(M.Qty, 0) AS Qty,SC.Qty AS SKUQty,ISNULL(OT.UsedQty, 0) AS OtherTransferQty,SC.Qty - ISNULL(OT.UsedQty, 0) AS AvailableQty
@@ -3040,7 +3040,7 @@ OUTER APPLY
           )
 ) OT
 WHERE FC.SalesOrderId in(" + parameters["SONo"] + @")
-ORDER BY FC.[Sequence], SC.[Sequence];"
+ORDER BY FC.[Sequence], SC.[Sequence];";
 
                 return _sqlRepository.GetDataCollection(sql);
             }
