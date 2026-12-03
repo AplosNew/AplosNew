@@ -15265,6 +15265,92 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
 
 
+        public string UpdateMachineIssue(
+            IEnumerable<MachineIssueControl> DataToUpdate,
+            string UpdateType)
+        {
+            try
+            {
+                if (DataToUpdate == null)
+                    throw new ArgumentNullException(
+                        nameof(DataToUpdate), "MachineIssue data is null.");
+
+                List<MachineIssueControl> items = DataToUpdate.ToList();
+
+                if (items.Count == 0)
+                    return "";
+
+                string tableName = "dbo.MachineIssue";
+
+                ConnectionManager.DAL.ConManager con =
+                    new ConnectionManager.DAL.ConManager("1");
+
+                DataSet dsMaster;
+
+                con.OpenDataSetThroughAdapter(
+                    "SELECT * FROM " + tableName + " WHERE 1=2",
+                    out dsMaster,
+                    false,
+                    "1");
+
+                if (dsMaster.Tables.Count == 0)
+                    throw new Exception("MachineIssue table not found.");
+
+                DataTable dt = dsMaster.Tables[0];
+
+                foreach (MachineIssueControl item in items)
+                {
+                    if (string.IsNullOrWhiteSpace(item.Id))
+                        throw new Exception("MachineIssue Id is required.");
+
+                    DataRow dr = dt.NewRow();
+
+                    dr["Id"] = item.Id;
+
+                    if (UpdateType == "1")
+                    {
+                        // Update Responsible Person
+
+                        dr["ResponsiblePersonId"] =
+                            item.ResponsiblePersonId ?? "";
+
+                        dr["Responsiblepersonscantime"] =
+                            DateTime.Now;
+                    }
+                    else if (UpdateType == "2")
+                    {
+                        // Close Machine Issue
+
+                        dr["IsClosed"] = "1";
+
+                        dr["UpdatedBy"] = item.UpdatedBy ?? "";
+
+                        dr["Updatedate"] = DateTime.Now;
+                    }
+                    else
+                    {
+                        throw new Exception("Invalid UpdateType.");
+                    }
+
+                    dt.Rows.Add(dr);
+                }
+
+                clsStaticInfo info = new clsStaticInfo();
+
+                info.SaveDataSets(dsMaster);
+
+                return UpdateType == "1"
+                    ? "Responsible Person updated successfully."
+                    : "Machine Issue closed successfully.";
+            }
+            catch (Exception)
+            {
+                throw;
+            }
+        }
+
+
+
 
         public string SaveToolIssueControl(
      IEnumerable<ToolIssueControl> DataToSave)

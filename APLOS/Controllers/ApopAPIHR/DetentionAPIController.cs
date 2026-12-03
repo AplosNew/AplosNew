@@ -3869,6 +3869,20 @@ Where EI.[Status] <> 'Closed' "));
             }
         }
 
+        [HttpPost]
+        public string UpdateMachineIssue([FromBody] IEnumerable<MachineIssueControl> DataToSave , string UpdateType)
+        {
+            try
+            {
+                string Id = clsData.UpdateMachineIssue(DataToSave, UpdateType);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
 
 
         [HttpPost]
