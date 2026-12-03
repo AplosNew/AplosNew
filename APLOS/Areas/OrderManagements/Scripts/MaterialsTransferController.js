@@ -273,23 +273,23 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         });
     }
 
-    //$scope.GetMaterialTransferSKUMatrix = function () {
-    //    $scope.filterComplete();
-    //    $scope.colors = [];
-    //    $scope.sizes = [];
-    //    $scope.matrix = [];
-    //    $scope.skuList = [];
-    //    $http({
-    //        method: 'POST',
-    //        url: "OrderManagements/MasterOrder/GetMaterialTransferSKUMatrix",
-    //        data: { 'materialTransferId': $scope.ModelNew.Id },
-    //        dataType: 'JSON'
-    //    }).then(function successCallback(response) {
-    //        $scope.skuList = response.data;
-    //        $scope.loadMatrix($scope.skuList);
-    //        $scope.GetColorSizeMatrixCarton();
-    //    });
-    //}
+    $scope.GetMaterialTransferSKUMatrix = function () {
+        $scope.filterComplete();
+        $scope.colors = [];
+        $scope.sizes = [];
+        $scope.matrix = [];
+        $scope.skuList = [];
+        $http({
+            method: 'POST',
+            url: "OrderManagements/MasterOrder/GetMaterialTransferSKUMatrix",
+            data: { 'materialTransferId': $scope.ModelNew.Id },
+            dataType: 'JSON'
+        }).then(function successCallback(response) {
+            $scope.skuList = response.data;
+            $scope.loadMatrix($scope.skuList);
+            $scope.GetColorSizeMatrixCarton();
+        });
+    }
 
 
     $scope.loadMatrix = function (data) {
@@ -417,7 +417,7 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
                     }
                     else {
                         ShowResult(response.data.Message, 'success');
-                        $scope.GetSKUData();
+                        $scope.GetMaterialTransferSKUMatrix();
                     }
 
                 }, function errorCallback(response) {
