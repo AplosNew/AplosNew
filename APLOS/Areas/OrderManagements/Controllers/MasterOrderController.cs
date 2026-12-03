@@ -4345,9 +4345,9 @@ LEFT JOIN mst.MaterialMovementMaster M ON M.PurposeId=P.Id) AS TEMP WHERE " + st
        
 
         [Authorize, HttpPost]
-        public ActionResult GetSKUMatrix(Dictionary<string, string> parameters)
+        public ActionResult GetSKUMatrix(Dictionary<string, string> parameters, string materialTransferId)
         {
-            var jsondata = Json(MasterOrder.GetSKUMatrix(parameters), JsonRequestBehavior.AllowGet);
+            var jsondata = Json(MasterOrder.GetSKUMatrix(parameters, materialTransferId), JsonRequestBehavior.AllowGet);
             jsondata.MaxJsonLength = int.MaxValue;
             return jsondata;
         }
