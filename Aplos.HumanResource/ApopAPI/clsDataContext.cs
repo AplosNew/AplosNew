@@ -15266,19 +15266,23 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
 
         public string UpdateMachineIssue(
-            IEnumerable<MachineIssueControl> DataToUpdate,
-            string UpdateType)
+    IEnumerable<MachineIssueControl> DataToUpdate,
+    string UpdateType)
         {
             try
             {
                 if (DataToUpdate == null)
                     throw new ArgumentNullException(
-                        nameof(DataToUpdate), "MachineIssue data is null.");
+                        nameof(DataToUpdate),
+                        "MachineIssue data is null.");
 
                 List<MachineIssueControl> items = DataToUpdate.ToList();
 
                 if (items.Count == 0)
                     return "";
+
+                if (UpdateType != "1" && UpdateType != "2")
+                    throw new Exception("Invalid UpdateType.");
 
                 string tableName = "dbo.MachineIssue";
 
@@ -15288,52 +15292,60 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 DataSet dsMaster;
 
                 con.OpenDataSetThroughAdapter(
-                    "SELECT * FROM " + tableName + " WHERE IsClosed = '0' ",
+                    "SELECT * FROM " + tableName + " WHERE IsClosed = '0'",
                     out dsMaster,
                     false,
                     "1");
 
-                if (dsMaster.Tables.Count == 0)
+                if (dsMaster == null || dsMaster.Tables.Count == 0)
                     throw new Exception("MachineIssue table not found.");
 
                 DataTable dt = dsMaster.Tables[0];
 
+                int updatedCount = 0;
+
                 foreach (MachineIssueControl item in items)
                 {
                     if (string.IsNullOrWhiteSpace(item.MachineMasterId))
-                        throw new Exception("MachineIssue Id is required.");
+                        throw new Exception("MachineMasterId is required.");
 
-                    DataRow dr = dt.NewRow();
+                    // Find existing open machine issues
+                    DataRow[] existingRows = dt.Select(
+                        "MachineMasterId = '" +
+                        item.MachineMasterId.Replace("'", "''") + "'");
 
-                    dr["MachineMasterId"] = item.MachineMasterId;
+                    if (existingRows.Length == 0)
+                        continue;
 
-                    if (UpdateType == "1")
+                    foreach (DataRow dr in existingRows)
                     {
-                        // Update Responsible Person
+                        if (UpdateType == "1")
+                        {
+                            // Update Responsible Person
+                            dr["ResponsiblePersonId"] =
+                                item.ResponsiblePersonId ?? "";
 
-                        dr["ResponsiblePersonId"] =
-                            item.ResponsiblePersonId ?? "";
+                            dr["Responsiblepersonscantime"] =
+                                DateTime.Now;
+                        }
+                        else if (UpdateType == "2")
+                        {
+                            // Close Machine Issue
+                            dr["IsClosed"] = "1";
 
-                        dr["Responsiblepersonscantime"] =
-                            DateTime.Now;
+                            dr["UpdatedBy"] =
+                                item.UpdatedBy ?? "";
+
+                            dr["Updatedate"] =
+                                DateTime.Now;
+                        }
+
+                        updatedCount++;
                     }
-                    else if (UpdateType == "2")
-                    {
-                        // Close Machine Issue
-
-                        dr["IsClosed"] = "1";
-
-                        dr["UpdatedBy"] = item.UpdatedBy ?? "";
-
-                        dr["Updatedate"] = DateTime.Now;
-                    }
-                    else
-                    {
-                        throw new Exception("Invalid UpdateType.");
-                    }
-
-                    dt.Rows.Add(dr);
                 }
+
+                if (updatedCount == 0)
+                    return "No open Machine Issue found for the selected machine.";
 
                 clsStaticInfo info = new clsStaticInfo();
 
@@ -15343,9 +15355,10 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                     ? "Responsible Person updated successfully."
                     : "Machine Issue closed successfully.";
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                throw;
+                throw new Exception(
+                    "UpdateMachineIssue failed: " + ex.Message, ex);
             }
         }
 
