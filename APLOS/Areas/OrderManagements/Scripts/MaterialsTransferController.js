@@ -292,7 +292,7 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
     }
 
 
-    $scope.loadMatrix = function (data) {
+    $scope.loadMatrix_ = function (data) {
 
         var colorMap = {};
         var sizeMap = {};
@@ -359,9 +359,146 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         });
     };
 
+    $scope.loadMatrix = function (data) {
+
+        // Reset previous data
+        $scope.colors = [];
+        $scope.sizes = [];
+        $scope.matrix = [];
+
+        var colorMap = {};
+        var sizeMap = {};
+        var recordMap = {};
+
+        // Step 1: Get unique colors, sizes and records
+        angular.forEach(data, function (item) {
+
+            // Unique Color by SalesOrderId + ColorId
+            var colorKey = item.SalesOrderId + "_" + item.ColorId;
+
+            if (!colorMap[colorKey]) {
+
+                colorMap[colorKey] = {
+                    id: item.ColorId,
+                    name: item.ColorName,
+                    SalesOrderId: item.SalesOrderId
+                };
+
+                $scope.colors.push(colorMap[colorKey]);
+            }
+
+            // Unique Size
+            if (!sizeMap[item.SizeId]) {
+
+                sizeMap[item.SizeId] = {
+                    id: item.SizeId,
+                    name: item.SizeName
+                };
+
+                $scope.sizes.push(sizeMap[item.SizeId]);
+            }
+
+            // Record by SalesOrder + Color + Size
+            var recordKey = item.SalesOrderId + "_" +
+                item.ColorId + "_" +
+                item.SizeId;
+
+            recordMap[recordKey] = item;
+        });
+
+        // Step 2: Generate matrix rows
+        angular.forEach($scope.colors, function (color) {
+
+            var row = {
+                colorId: color.id,
+                colorName: color.name,
+                SalesOrderId: color.SalesOrderId,
+                cells: []
+            };
+
+            angular.forEach($scope.sizes, function (size) {
+
+                var recordKey = color.SalesOrderId + "_" +
+                    color.id + "_" +
+                    size.id;
+
+                var record = recordMap[recordKey];
+
+                var cell = {
+                    Id: record ? record.Id : null,
+
+                    MaterialTransferId: record  ? record.MaterialTransferId : $scope.ModelNew.Id,
+
+                    SalesOrderId: color.SalesOrderId,
+                    sizeId: size.id,
+
+                    qty: 0,
+
+                    skuQty: 0,
+                    otherTransferQty: 0,
+                    availableQty: 0
+                };
+
+                if (record) {
+                    cell.Id = record.Id;
+                    cell.MaterialTransferId = record.MaterialTransferId;
+
+                    //cell.qty = record.Qty != null
+                    //    ? Number(record.Qty)
+                    //    : 0;
+                    cell.qty = record.Qty;
+                    cell.skuQty = Number(record.SKUQty || 0);
+                    cell.otherTransferQty = Number(record.OtherTransferQty || 0);
+                    cell.availableQty = Number(record.AvailableQty || 0);
+                }
+
+                row.cells.push(cell);
+            });
+
+            $scope.matrix.push(row);
+        });
+    };
+
+    //$scope.validateQty = function (cell) {
+
+    //    console.log("Cell:", cell);
+    //    console.log("Input Qty:", cell.qty);
+
+    //    var qty = Number(cell.qty);
+
+    //    if (isNaN(qty) || cell.qty === null || cell.qty === '') {
+    //        cell.qty = 0;
+    //        return;
+    //    }
+
+    //    var availableQty = Number(cell.availableQty || 0);
+
+    //    if (qty < 0) {
+    //        cell.qty = 0;
+    //        ShowResult("Qty cannot be negative.", "failure");
+    //        return;
+    //    }
+
+    //    if (qty > availableQty) {
+
+    //        cell.qty = availableQty;
+
+    //        ShowResult(
+    //            "Maximum available Qty is " + availableQty,
+    //            "failure"
+    //        );
+    //    }
+    //};
+
+
     $scope.validateQty = function (cell) {
 
-        var qty = Number(cell.qty || 0);
+        var qty = Number(cell.qty);
+
+        if (cell.qty === null || cell.qty === '' || isNaN(qty)) {
+            return;
+        }
+
         var availableQty = Number(cell.availableQty || 0);
 
         if (qty < 0) {
@@ -371,72 +508,101 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         }
 
         if (qty > availableQty) {
+
             cell.qty = availableQty;
 
             ShowResult(
                 "Maximum available Qty is " + availableQty,
                 "failure"
             );
+
+            return;
         }
     };
 
     $scope.saveColorSizeMatrix = function () {
+
         try {
 
             var data = [];
+            var isValid = true;
 
             angular.forEach($scope.matrix, function (row) {
 
                 angular.forEach(row.cells, function (cell) {
 
+                    var qty = Number(cell.qty || 0);
+                    var availableQty = Number(cell.availableQty || 0);
+
+                    // Validate Qty
+                    if (qty < 0 || qty > availableQty) {
+                        isValid = false;
+                    }
+
                     data.push({
-                        Id: cell.Id ? cell.Id : null,
+                        Id: cell.Id || null,
                         MaterialTransferId: $scope.ModelNew.Id,
                         SalesOrderId: row.SalesOrderId,
                         ColorId: row.colorId,
                         SizeId: cell.sizeId,
-                        Qty: cell.qty || 0
+                        Qty: qty
                     });
 
                 });
 
             });
 
-            if (baseService.arrayLength(data) > 0) {
-
-                $http({
-                    method: 'POST',
-                    url: 'OrderManagements/MasterOrder/SaveColorSizeMatrix',
-                    data: {
-                        data: data
-                    }
-                }).then(function successCallback(response) {
-
-                    if (response.data.Error === true) {
-                        ShowResult(response.data.Message, 'failure');
-                    }
-                    else {
-                        ShowResult(response.data.Message, 'success');
-                        $scope.GetMaterialTransferSKUMatrix();
-                    }
-
-                }, function errorCallback(response) {
-
-                    ShowResult(
-                        response.data && response.data.Message
-                            ? response.data.Message
-                            : 'Error saving Color Size Matrix',
-                        'failure'
-                    );
-
-                });
+            // Stop if validation fails
+            if (!isValid) {
+                ShowResult(
+                    "Input Qty cannot be greater than Available Qty.",
+                    "failure"
+                );
+                return;
             }
 
+            if (data.length === 0) {
+                ShowResult("No data found to save.", "failure");
+                return;
+            }
+
+            // Save data
+            $http({
+                method: 'POST',
+                url: 'OrderManagements/MasterOrder/SaveColorSizeMatrix',
+                data: {
+                    data: data
+                }
+            }).then(function successCallback(response) {
+
+                if (response.data.Error === true) {
+
+                    ShowResult(response.data.Message, 'failure');
+
+                } else {
+
+                    ShowResult(response.data.Message, 'success');
+
+                    $scope.GetMaterialTransferSKUMatrix();
+                }
+
+            }, function errorCallback(response) {
+
+                ShowResult(
+                    response.data && response.data.Message
+                        ? response.data.Message
+                        : 'Error saving Color Size Matrix',
+                    'failure'
+                );
+
+            });
+
         } catch (e) {
+
             ShowResult(e.message || e, 'failure');
+
         }
     };
-
     $scope.CartonList = [];
     $scope.GetColorSizeMatrixCarton = function () {
         $http({

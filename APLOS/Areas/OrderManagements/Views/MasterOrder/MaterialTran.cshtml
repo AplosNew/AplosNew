@@ -90,12 +90,11 @@
             </div>
             <div class="common-btn">
                 <ul class="list-inline text-right">
-                    <li> <button ng-click="GetSKUData();" class="btn" tabindex="9"><i class="glyphicon glyphicon-send"></i> Go</button></li>
+                    <li> <button ng-click="GetSKUData();" ng-disabled="ModelNew.Id==null" class="btn" tabindex="9"><i class="glyphicon glyphicon-send"></i> Go</button></li>
                 </ul>
             </div>
             <div class="form-elements form-horizontal table-responsive modal-table">
                 <table class="table table-striped">
-
                     <thead>
                         <tr>
                             <th>SONo</th>
@@ -103,6 +102,59 @@
 
                             <th ng-repeat="size in sizes">
                                 {{size.name}}
+                            </th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        <tr ng-repeat="row in matrix">
+
+                            <td>
+                                <strong>{{row.SalesOrderId}}</strong>
+                            </td>
+
+                            <td>
+                                <strong>{{row.colorName}}</strong>
+                            </td>
+
+                            <td ng-repeat="cell in row.cells">
+
+                                <div class="text-center">
+                                    <small class="text-muted">
+                                        SKU: {{cell.skuQty}}
+                                    </small>
+
+                                    @*<input type="number"
+                                           class="form-control text-center"
+                                           ng-model="cell.qty"
+                                           min="0"
+                                           max="{{cell.availableQty}}"
+                                           ng-change="validateQty(cell)" />*@
+
+                                    <input type="number"
+                                           class="form-control text-center"
+                                           ng-model="cell.qty"
+                                           ng-change="validateQty(cell)"
+                                           step="1" />
+
+                                    <small class="text-success">
+                                        Available: {{cell.availableQty}}
+                                    </small>
+                                </div>
+
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                @*<table class="table table-striped">
+
+                    <thead>
+                        <tr>
+                            <th>SONo</th>
+                            <th>Color / Size</th>
+
+                            <th ng-repeat="size in sizes">
+                                {{size.name}}{{size.name}}
                             </th>
                         </tr>
                     </thead>
@@ -118,20 +170,18 @@
                                 <strong>{{row.colorName}}</strong>
                             </td>
                             <td ng-repeat="cell in row.cells">
-
-                                <input type="number" class="form-control text-center" ng-model="cell.qty" min="0" step="1" style="width:100px;" />
-
+                                <input type="number" class="form-control" ng-model="cell.qty" min="0" max="{{cell.availableQty}}" ng-change="validateQty(cell)" />
                             </td>
 
                         </tr>
 
                     </tbody>
 
-                </table>
+                </table>*@
             </div>
             <div class="common-btn">
                 <ul class="list-inline text-right">
-                    <li> <button ng-click="saveColorSizeMatrix();" class="btn" tabindex="9"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button></li>
+                    <li> <button ng-click="saveColorSizeMatrix();" ng-disabled="ModelNew.Id==null" class="btn" tabindex="9"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button></li>
                 </ul>
             </div>
         </div>
@@ -171,7 +221,7 @@
             </div>
             <div class="common-btn">
                 <ul class="list-inline text-right">
-                    <li> <button ng-click="SaveChild();" class="btn" tabindex="9"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button></li>
+                    <li> <button ng-click="SaveChild();" ng-disabled="ModelNew.Id==null" class="btn" tabindex="9"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button></li>
                     <li> <button ng-click="ClearChild();" class="btn" tabindex="11"><i class="glyphicon glyphicon-refresh"></i> Clear</button></li>
                 </ul>
             </div>
