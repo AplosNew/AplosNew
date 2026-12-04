@@ -15333,6 +15333,9 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                             // Close Machine Issue
                             dr["IsClosed"] = "1";
 
+                            dr["Rating"] =
+                                item.Rating ?? "";
+
                             dr["UpdatedBy"] =
                                 item.UpdatedBy ?? "";
 
@@ -17909,6 +17912,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
         public string ResponsiblePersonScanDate { get; set; }
         public string IsClosed { get; set; }
         public string Remarks { get; set; }
+        public string Rating { get; set; }
         public string AddedBy { get; set; }
         public string AddedDate { get; set; }
         public string UpdatedBy { get; set; }
