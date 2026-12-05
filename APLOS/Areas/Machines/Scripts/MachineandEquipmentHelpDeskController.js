@@ -1,5 +1,5 @@
 ﻿'use strict';
-MachineandEquipmentHelpDeskController.$inject = ["commonMessage", "$scope", "$rootScope", "baseService", "$routeParams", "$location", "$http", "$filter", "$window","$controller"];
+MachineandEquipmentHelpDeskController.$inject = ["commonMessage", "$scope", "$rootScope", "baseService", "$routeParams", "$location", "$http", "$filter", "$window", "$controller"];
 function MachineandEquipmentHelpDeskController(commonMessage, $scope, $rootScope, baseService, $routeParams, $location, $http, $filter, $window, $controller) {
     $rootScope.title = "Machine and Equipment HelpDesk";
     $scope.Action = 'Save';
@@ -16,6 +16,16 @@ function MachineandEquipmentHelpDeskController(commonMessage, $scope, $rootScope
     $scope.isSet = function (tabNum) {
         return $scope.tab === tabNum;
     };
+
+
+    $scope.tab2 = 1;
+    $scope.setTab2 = function (newTab) {
+        $scope.tab2 = newTab;
+    };
+    $scope.isSet2 = function (tabNum) {
+        return $scope.tab2 === tabNum;
+    };
+
 
     $scope.searchDIBy = "Category"; $scope.searchDI = "";
     $scope.searchByDIList = [{ value: 'Id', name: "Id" }, { value: 'Category', name: "Category" }, { value: 'IssueType', name: "Issue" }, { value: 'CriticalityLevel', name: "CriticalityLevel" }, { value: 'ResponsiblePerson', name: "ResponsiblePerson" }, { value: 'Remarks', name: "Remarks" }];
@@ -39,8 +49,6 @@ function MachineandEquipmentHelpDeskController(commonMessage, $scope, $rootScope
         Category: null,
         ResolveTime: null,
         CriticalityLevel: null,
-        ResponsiblePerson: null,
-        ResponsiblePersonId: null,
         IssueType: null,
         HandleTime: null,
         Remarks: null,
@@ -49,42 +57,7 @@ function MachineandEquipmentHelpDeskController(commonMessage, $scope, $rootScope
     };
     $scope.MachineandEquipmentHelpDeskNew = Object.assign({}, $scope.MachineandEquipmentHelpDesk);
 
-    $scope.searchBy = "EmployeeCode"; $scope.search = "";
-    $scope.searchByList = [{ value: 'SystemId', name: "SystemId" }, { value: 'EmployeeCode', name: "Employee Code" }, { value: 'EmployeeName', name: "Employee Name" }, { value: 'Department', name: "Department" }, { value: 'LegalDesignation', name: "Designation" }];
 
-
-    $scope.employee = [];
-    $scope.getPopUpData = function () {
-        //$scope.employee = [];
-        //$scope.getEmpData();
-        angular.element(document.querySelector('#employeeNewPopUp')).modal('show');
-    }
-
-    $scope.emppath = 'employees/employeeinformation/';
-    $scope.getEmpData = function () {
-        $http({
-            method: 'Get',
-            //url: $scope.emppath + "GetEmployeeDataList",
-            url: 'employees/authorizationconfig/getallemployeedata',
-            //data: { column: $scope.searchBy, value: $scope.search },
-            dataType: 'JSON'
-        }).then(function successCallback(response) {
-            $scope.employee = response.data;
-        });
-    }
-
-    $scope.setEmpData = function (obj) {
-        var data = obj.data;
-        $scope.MachineandEquipmentHelpDeskNew.ResponsiblePersonCode = data.EmployeeCode;
-        $scope.MachineandEquipmentHelpDeskNew.ResponsiblePersonId = data.EmpSystemId;
-        $scope.MachineandEquipmentHelpDeskNew.ResponsiblePerson = data.EmployeeName;
-        angular.element(document.querySelector('#employeeNewPopUp')).modal('hide');
-
-    }
-
-    $scope.closeEmployeePopUp = function () {
-        angular.element(document.querySelector('#employeeNewPopUp')).modal('hide');
-    }
 
     $scope.MachineCategoryList = [];
     $scope.GetMachineCategoryCbo = function () {
@@ -104,11 +77,10 @@ function MachineandEquipmentHelpDeskController(commonMessage, $scope, $rootScope
                 $scope.RPCategoryCboList = response.data;
             });
     };
-  //  $scope.GetRPCategoryCbo();
-
 
     $scope.Get = function (data) {
         $scope.MachineandEquipmentHelpDeskNew = Object.assign({}, data.data);
+        $scope.GetMEHDResPersonList();
         $scope.Action = 'Update';
         if (!$rootScope.isCollapsed) {
             $rootScope.toggle();
@@ -173,18 +145,158 @@ function MachineandEquipmentHelpDeskController(commonMessage, $scope, $rootScope
             Category: null,
             ResolveTime: null,
             CriticalityLevel: null,
-            ResponsiblePerson: null,
-            ResponsiblePersonId: null,
             IssueType: null,
             HandleTime: null,
             Remarks: null,
             MachineCategoryId: null
         };
-
         $scope.MachineandEquipmentHelpDeskNew = Object.assign({}, $scope.MachineandEquipmentHelpDesk);
+        $scope.MEHDResponsiblePersonList = [];
     }
 
-    // #region checkbox all
+    //#region RP
+
+    $scope.searchBy = "EmployeeCode"; $scope.search = "";
+    $scope.searchByList = [{ value: 'SystemId', name: "SystemId" }, { value: 'EmployeeCode', name: "Employee Code" }, { value: 'EmployeeName', name: "Employee Name" }, { value: 'Department', name: "Department" }, { value: 'LegalDesignation', name: "Designation" }];
+
+
+    $scope.getPopUpData = function () {
+        angular.element(document.querySelector('#employeeNewPopUp')).modal('show');
+    }
+
+    $scope.closeEmployeePopUp = function () {
+        MakeRPData();
+        angular.element(document.querySelector('#employeeNewPopUp')).modal('hide');
+    }
+
+    $scope.refreshTemplateRPemployee = function (args) {
+        $("#headRPchk").ejCheckBox({ "change": CheckBoxSelectAllRPEmployeeWise });
+    };
+
+    function CheckBoxSelectAllRPEmployeeWise(e) {
+        var ChkOrUnchk = false;
+        if (e.model.checkState === "check") {
+            ChkOrUnchk = true;
+        }
+
+        var filtered = $("#GridRPE").data("ejGrid").getFilteredRecords();
+        if (angular.isUndefinedOrNull(filtered) || filtered.length == 0) {
+            for (var i = 0; i < $scope.ResponsiblePersonList.length; i++) {
+                $scope.ResponsiblePersonList[i].Selected = ChkOrUnchk;
+            }
+        }
+        else {
+            for (var j = 0; j < filtered.length; j++) {
+                filtered[j].CheckBoxSelect = ChkOrUnchk;
+            }
+        }
+        var gridObj = $("#GridRPE").data("ejGrid");
+        gridObj.refreshContent();
+    };
+
+    $scope.MEHDResponsiblePersonList = [];
+    function MakeRPData() {
+        for (var i = 0; i < $scope.ResponsiblePersonList.length; i++) {
+            if ($scope.ResponsiblePersonList[i].Selected == true) {
+                if (checkExists($scope.MEHDResponsiblePersonList, $scope.ResponsiblePersonList[i].EmpSystemId) === false) {
+                    var ob = {};
+                    ob.Id = -(Math.floor(Math.random() * 1000000) + 1);
+                    ob.MachineandEquipmentHelpDeskId = $scope.MachineandEquipmentHelpDeskNew.Id;
+                    ob.EmpSystemId = $scope.ResponsiblePersonList[i].EmpSystemId;
+                    ob.EmployeeCode = $scope.ResponsiblePersonList[i].EmployeeCode;
+                    ob.EmployeeName = $scope.ResponsiblePersonList[i].EmployeeName;
+                    ob.LegalDesignation = $scope.ResponsiblePersonList[i].LegalDesignation;
+                    ob.Department = $scope.ResponsiblePersonList[i].Department;
+                    ob.Company = $scope.ResponsiblePersonList[i].Company;
+                    ob.Plant = $scope.ResponsiblePersonList[i].Plant;
+                    ob.Section = $scope.ResponsiblePersonList[i].Section;
+                    ob.SubSection = $scope.ResponsiblePersonList[i].SubSection;
+                    ob.Line = $scope.ResponsiblePersonList[i].Line;
+
+                    $scope.MEHDResponsiblePersonList.push(ob);
+                    ob = {};
+                }
+                else {
+                    ShowResult('Employee Code " ' + $scope.ResponsiblePersonList[i].EmployeeCode + '" already exists.');
+                }
+            }
+        }
+        $scope.SaveRPEmployee();
+    }
+
+
+    $scope.SaveRPEmployee = function () {
+        try {
+            if (baseService.arrayLength($scope.MEHDResponsiblePersonList) < 0) {
+                throw "Select Employee.";
+            }
+            if (baseService.isUndefinedOrNull($scope.MachineandEquipmentHelpDeskNew.Id)) {
+                throw "Select Header data first.";
+            }
+
+            $http({
+                method: 'POST',
+                url: 'Machines/MachineandEquipmentHelpDesk/CreateMEHDResPerson',
+                data: { 'data': $scope.MEHDResponsiblePersonList, 'masterId': $scope.MachineandEquipmentHelpDeskNew.Id },
+                dataType: 'JSON'
+            }).then(function successCallback(response) {
+                if (response.data.Error === true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult(response.data.Message, 'success');
+                    $scope.GetMEHDResPersonList();
+                }
+            }), function errorCallBack(response) {
+                ShowResult(response.data.Message, 'failure');
+            };
+
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
+    };
+
+
+    $scope.GetMEHDResPersonList = function () {
+        $http({
+            method: 'GET',
+            url: 'Machines/MachineandEquipmentHelpDesk/GetMEHDResPersonList?masterId=' + $scope.MachineandEquipmentHelpDeskNew.Id
+        }).then(function successCallback(response) {
+            $scope.MEHDResponsiblePersonList = response.data;
+
+        });
+    };
+
+    $scope.message_confirmation = "";
+    $scope.removeRPEmp = function (data) {
+        $scope.rprunobj = data.data;
+        $scope.message_confirmation = 'Are you sure want to delete [ ' + $scope.rprunobj.EmployeeCode + ' ]';
+        angular.element(document.querySelector('#confirmRunRPDelPopUp')).modal('show');
+    };
+    $scope.DeleteMEHDResPerson = function () {
+        if (!baseService.isUndefinedOrNull($scope.rprunobj.Id)) {
+            $http({
+                method: 'POST',
+                url: 'Machines/MachineandEquipmentHelpDesk/DeleteMEHDResPerson?id=' + $scope.rprunobj.Id
+            }).then(function successCallback(response) {
+                if (response.data.Error === true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult(response.data.Message, 'success');
+                    $scope.GetMEHDResPersonList();
+                }
+            }, function () {
+                ShowResult(commonMessage.NetworkError, 'failure');
+            }).finally(function () {
+            });
+        }
+
+    };
+
+    // #endregion RP
+
+    // #region RPSetting
 
     $scope.ResponsiblePersonList = [];
     $scope.popUpDataList = [];
@@ -229,8 +341,6 @@ function MachineandEquipmentHelpDeskController(commonMessage, $scope, $rootScope
         gridObj.refreshContent();
     };
 
-    // #endregion checkbox all
-
     function MakeData() {
         for (var i = 0; i < $scope.popUpDataList.length; i++) {
             if ($scope.popUpDataList[i].Flag == true) {
@@ -249,6 +359,7 @@ function MachineandEquipmentHelpDeskController(commonMessage, $scope, $rootScope
                     ob.Line = $scope.popUpDataList[i].Line;
 
                     $scope.ResponsiblePersonList.push(ob);
+                    ob = {};
                 }
                 else {
                     ShowResult('Employee Code " ' + $scope.popUpDataList[i].EmployeeCode + '" already exists.');
@@ -357,7 +468,7 @@ function MachineandEquipmentHelpDeskController(commonMessage, $scope, $rootScope
             ShowResult(response.data.Message, 'failure');
         }
     };
-
+    // #endregion checkbox all
 
 };
 

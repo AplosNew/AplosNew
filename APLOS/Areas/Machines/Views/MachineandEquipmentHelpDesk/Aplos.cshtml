@@ -37,17 +37,17 @@
                             </div>
                         </div>
                     </div>
-                    <div class="form-group" show-errors>
-                        <label class="col-sm-4 control-label">Responsible Person<sup>*</sup></label>
-                        <div class="col-sm-8 show-message">
-                            <div class="input-group">
-                                <input type="text" name="Responsible Person" ng-model="MachineandEquipmentHelpDeskNew.ResponsiblePerson" class="form-control" readonly>
-                                <span class="input-group-btn">
-                                    <button ng-click="getPopUpData();" class="btn single-small-btn" tabindex="15"><i class="glyphicon glyphicon-search"></i></button>
-                                </span>
+                    @*<div class="form-group" show-errors>
+                            <label class="col-sm-4 control-label">Responsible Person<sup>*</sup></label>
+                            <div class="col-sm-8 show-message">
+                                <div class="input-group">
+                                    <input type="text" name="Responsible Person" ng-model="MachineandEquipmentHelpDeskNew.ResponsiblePerson" class="form-control" readonly>
+                                    <span class="input-group-btn">
+                                        <button ng-click="getPopUpData();" class="btn single-small-btn" tabindex="15"><i class="glyphicon glyphicon-search"></i></button>
+                                    </span>
+                                </div>
                             </div>
-                        </div>
-                    </div>
+                        </div>*@
                     <div class="form-group">
                         <label class="col-sm-4 control-label">Active</label>
                         <div class="col-sm-8">
@@ -100,107 +100,155 @@
                         <li> <button ng-click="Clear();" class="btn" tabindex="11"><i class="glyphicon glyphicon-refresh"></i> Clear</button></li>
                     </ul>
                 </div>
-            </div>
-            <div class="row text-right aplos-grid-toggle">
-                <div class="col-xs-12 col-sm-12 col-sm-12">
-                    <div class="search-form">
-                        <div class="row">
-                            <div class="col-xs-12 col-sm-3 col-md-3">
-                                <div class="select-style">
-                                    <select ng-model="searchDIBy">
-                                        <option ng-repeat="option in searchByDIList" value="{{option.value}}">{{option.name}}</option>
-                                    </select>
+
+                <div class="tab-design">
+                    <div class="site-tab">
+                        <ul class="nav nav-tabs" role="tablist">
+                            <li role="presentation" ng-class="{ active: isSet2(1) }"><a ng-click="setTab2(1)" href="" aria-controls="Issue" role="tab" data-toggle="tab">Responsible Person</a></li>
+                        </ul>
+                    </div>
+                    <div class="tab-content">
+                        <div role="tabpanel" class="tab-pane fade" ng-class="{ 'in':isSet2(1), active: isSet2(1) }">
+                            <div class="row">
+                                <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                                        <div class="common-btn">
+                                            <ul class="list-inline text-left">
+                                                <li><button ng-click="getPopUpData()" ng-disabled="MachineandEquipmentHelpDeskNew.Id==null" class="btn" tabindex="9"><i class="glyphicon glyphicon-search"></i> Responsible Person</button></li>
+                                            </ul>
+                                        </div>
+                                    </div>
+
+                                </div>
+                                <div class="col-xs-12">
+                                    <div class="content-container-fluid" style="color:black;">
+                                        <div style="color:black;" id="GridRP" ej-grid e-datasource="MEHDResponsiblePersonList" e-gridlines="vertical" e-allowfiltering="true" e-allowpaging="true" e-allowsorting="true"
+                                             e-allowselection="true" e-filtersettings-filterType="excel">
+                                            <div e-columns>
+                                                <div e-column e-type="string" e-template="#RemoveRP" e-headertext="Actions" e-width="90"></div>
+                                                <div e-column e-field="EmpSystemId" e-headertext="EmpSystemId" e-headertext-color="black" e-textalign="left" e-width="75"></div>
+                                                <div e-column e-field="EmployeeCode" e-headertext="Employee Code" e-width="80"></div>
+                                                <div e-column e-field="EmployeeName" e-headertext="Employee Name" e-width="80"></div>
+                                                <div e-column e-field="LegalDesignation" e-headertext="Designation" e-width="80"></div>
+                                                <div e-column e-field="Department" e-headertext="Department" e-width="80"></div>
+                                                <div e-column e-field="Section" e-headertext="Section" e-width="80"></div>
+                                                <div e-column e-field="SubSection" e-headertext="SubSection" e-width="80"></div>
+                                                <div e-column e-field="Line" e-headertext="Line" e-width="80"></div>
+                                            </div>
+                                        </div>
+
+                                    </div>
+                                    <script type="text/template" id="RemoveRP">
+                                        <div class="col-sm-2 text-left" style="padding: 0px; padding-left: 2px; width: 20px;">
+                                            <button ng-click="$parent.removeRPEmp(this);" class="btn single-small-btn" tabindex="6"><i class="cr-icon glyphicon glyphicon-trash"></i></button>
+                                        </div>
+                                    </script>
                                 </div>
                             </div>
-                            <div class="col-xs-12 col-sm-7 col-md-7">
-                                <input type="text" class="form-control" placeholder="Search" ng-model="searchDI" ng-enter="getData()">
-                            </div>
-                            <div class="col-xs-12 col-sm-2 col-md-2">
-                                <button type="button" ng-click="getData()" class="btn"><i class="glyphicon glyphicon-search"></i> Search</button>
-                            </div>
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="table-responsive aplos-grid-toggle">
-                <div id="GridEdit" ej-grid e-datasource="MachineandEquipmentHelpDesks" e-recorddoubleclick="Get" e-load="loadGridEdit"
-                     e-allowfiltering="true" e-allowpaging="true" e-allowsorting="true" e-enabletouch="false" e-responsive="true"
-                     e-allowselection="true" e-filtersettings-filterType="excel" e-allowtextwrap="true">
-                    <div e-columns>
-                        <div e-column e-field="Id" e-headertext="Id" e-width="2" e-visible="false" e-isprimarykey="true"></div>
-                        <div e-column e-field="MachineCategory" e-headertext="Machine Category" e-width="4"></div>
-                        <div e-column e-field="Category" e-headertext="Category" e-width="2"></div>
-                        <div e-column e-field="IssueType" e-headertext="Issue" e-width="5"></div>
-                        <div e-column e-field="CriticalityLevel" e-headertext="CriticalityLevel" e-width="5"></div>
-                        <div e-column e-field="ResolveTime" e-headertext="ResolveTime" e-width="3"></div>
-                        <div e-column e-field="HandleTime" e-headertext="HandleTime" e-width="3"></div>
-                        <div e-column e-field="ResponsiblePerson" e-headertext="Responsible Person" e-width="5"></div>
+        </div>
+        <div class="row text-right aplos-grid-toggle">
+            <div class="col-xs-12 col-sm-12 col-sm-12">
+                <div class="search-form">
+                    <div class="row">
+                        <div class="col-xs-12 col-sm-3 col-md-3">
+                            <div class="select-style">
+                                <select ng-model="searchDIBy">
+                                    <option ng-repeat="option in searchByDIList" value="{{option.value}}">{{option.name}}</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-xs-12 col-sm-7 col-md-7">
+                            <input type="text" class="form-control" placeholder="Search" ng-model="searchDI" ng-enter="getData()">
+                        </div>
+                        <div class="col-xs-12 col-sm-2 col-md-2">
+                            <button type="button" ng-click="getData()" class="btn"><i class="glyphicon glyphicon-search"></i> Search</button>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-        <div role="tabpanel" class="tab-pane fade" ng-class="{ 'in':isSet(2), active: isSet(2) }">
-            <div class="row">
-                <div class="col-xs-12 col-sm-6 col-md-6">
-                    <div class="form-group">
-                        <div class="common-btn">
-                            <ul class="list-inline text-left">
-                                <li><button ng-click="getEmpPopUpData()" class="btn" tabindex="9"><i class="glyphicon glyphicon-search"></i> Responsible Person</button></li>
-                            </ul>
+        <div class="table-responsive aplos-grid-toggle">
+            <div id="GridEdit" ej-grid e-datasource="MachineandEquipmentHelpDesks" e-recorddoubleclick="Get" e-load="loadGridEdit"
+                 e-allowfiltering="true" e-allowpaging="true" e-allowsorting="true" e-enabletouch="false" e-responsive="true"
+                 e-allowselection="true" e-filtersettings-filterType="excel" e-allowtextwrap="true">
+                <div e-columns>
+                    <div e-column e-field="Id" e-headertext="Id" e-width="2" e-visible="false" e-isprimarykey="true"></div>
+                    <div e-column e-field="MachineCategory" e-headertext="Machine Category" e-width="4"></div>
+                    <div e-column e-field="Category" e-headertext="Category" e-width="2"></div>
+                    <div e-column e-field="IssueType" e-headertext="Issue" e-width="5"></div>
+                    <div e-column e-field="CriticalityLevel" e-headertext="CriticalityLevel" e-width="5"></div>
+                    <div e-column e-field="ResolveTime" e-headertext="ResolveTime" e-width="3"></div>
+                    <div e-column e-field="HandleTime" e-headertext="HandleTime" e-width="3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div role="tabpanel" class="tab-pane fade" ng-class="{ 'in':isSet(2), active: isSet(2) }">
+        <div class="row">
+            <div class="col-xs-12 col-sm-6 col-md-6">
+                <div class="form-group">
+                    <div class="common-btn">
+                        <ul class="list-inline text-left">
+                            <li><button ng-click="getEmpPopUpData()" class="btn" tabindex="9"><i class="glyphicon glyphicon-search"></i> Responsible Person</button></li>
+                        </ul>
+                    </div>
+                </div>
+
+            </div>
+            <div class="col-xs-12">
+                <div class="content-container-fluid" style="color:black;">
+                    <div style="color:black;" id="GridRP" ej-grid e-datasource="ResponsiblePersonList" e-gridlines="vertical" e-allowfiltering="true" e-allowpaging="true" e-allowsorting="true"
+                         e-allowselection="true" e-filtersettings-filterType="excel">
+                        <div e-columns>
+                            <div e-column e-type="string" e-template="#Remove" e-headertext="Actions" e-width="90"></div>
+                            <div e-column e-field="EmpSystemId" e-headertext="EmpSystemId" e-headertext-color="black" e-textalign="left" e-width="75"></div>
+                            <div e-column e-field="EmployeeCode" e-headertext="Employee Code" e-width="80"></div>
+                            <div e-column e-field="EmployeeName" e-headertext="Employee Name" e-width="80"></div>
+                            <div e-column e-template="#RPCategoryId" e-headertext="RPCategoryId" e-width="80" style="height: 20px;"></div>
+                            <div e-column e-field="LegalDesignation" e-headertext="Designation" e-width="80"></div>
+                            <div e-column e-field="Department" e-headertext="Department" e-width="80"></div>
+                            <div e-column e-field="Section" e-headertext="Section" e-width="80"></div>
+                            <div e-column e-field="SubSection" e-headertext="SubSection" e-width="80"></div>
+                            <div e-column e-field="Line" e-headertext="Line" e-width="80"></div>
                         </div>
                     </div>
 
                 </div>
-                <div class="col-xs-12">
-                    <div class="content-container-fluid" style="color:black;">
-                        <div style="color:black;" id="GridRP" ej-grid e-datasource="ResponsiblePersonList" e-gridlines="vertical" e-allowfiltering="true" e-allowpaging="true" e-allowsorting="true"
-                             e-allowselection="true" e-filtersettings-filterType="excel">
-                            <div e-columns>
-                                <div e-column e-type="string" e-template="#Remove" e-headertext="Actions" e-width="90"></div>
-                                <div e-column e-field="EmpSystemId" e-headertext="EmpSystemId" e-headertext-color="black" e-textalign="left" e-width="75"></div>
-                                <div e-column e-field="EmployeeCode" e-headertext="Employee Code" e-width="80"></div>
-                                <div e-column e-field="EmployeeName" e-headertext="Employee Name" e-width="80"></div>
-                                <div e-column e-template="#RPCategoryId" e-headertext="RPCategoryId" e-width="80" style="height: 20px;"></div>
-                                <div e-column e-field="LegalDesignation" e-headertext="Designation" e-width="80"></div>
-                                <div e-column e-field="Department" e-headertext="Department" e-width="80"></div>
-                                <div e-column e-field="Section" e-headertext="Section" e-width="80"></div>
-                                <div e-column e-field="SubSection" e-headertext="SubSection" e-width="80"></div>
-                                <div e-column e-field="Line" e-headertext="Line" e-width="80"></div>
-                            </div>
-                        </div>
-
+                <script type="text/template" id="Remove">
+                    <div class="col-sm-2 text-left" style="padding: 0px; padding-left: 2px; width: 20px;">
+                        <button ng-click="$parent.removeEmp(this);" class="btn single-small-btn" tabindex="6"><i class="cr-icon glyphicon glyphicon-trash"></i></button>
+                        <button ng-click="$parent.SaveRow(this);" class="btn single-small-btn" tabindex="6"><i class="cr-icon glyphicon glyphicon-floppy-disk"></i></button>
                     </div>
-                    <script type="text/template" id="Remove">
-                        <div class="col-sm-2 text-left" style="padding: 0px; padding-left: 2px; width: 20px;">
-                            <button ng-click="$parent.removeEmp(this);" class="btn single-small-btn" tabindex="6"><i class="cr-icon glyphicon glyphicon-trash"></i></button>
-                            <button ng-click="$parent.SaveRow(this);" class="btn single-small-btn" tabindex="6"><i class="cr-icon glyphicon glyphicon-floppy-disk"></i></button>
-                        </div>
-                    </script>
-                    <script type="text/template" id="RPCategoryId">
-                        <div class="select-style">
-                            <select class="form-control" ng-model="data.RPCategoryId" name="RPCategoryId">
-                                <option value="">--Select--</option>
-                                <option ng-repeat="option in $parent.RPCategoryCboList" value="{{option.Value}}">{{option.Text}}</option>
-                            </select>
-                        </div>
-                    </script>
-                </div>
+                </script>
+                <script type="text/template" id="RPCategoryId">
+                    <div class="select-style">
+                        <select class="form-control" ng-model="data.RPCategoryId" name="RPCategoryId">
+                            <option value="">--Select--</option>
+                            <option ng-repeat="option in $parent.RPCategoryCboList" value="{{option.Value}}">{{option.Text}}</option>
+                        </select>
+                    </div>
+                </script>
             </div>
         </div>
-        <div role="tabpanel" class="tab-pane fade" ng-class="{ 'in':isSet(3), active: isSet(3) }">
-            @Html.Partial("~/Areas/Machines/Views/MachineandEquipmentHelpDesk/RPCategory.cshtml")
-        </div>
+    </div>
+    <div role="tabpanel" class="tab-pane fade" ng-class="{ 'in':isSet(3), active: isSet(3) }">
+        @Html.Partial("~/Areas/Machines/Views/MachineandEquipmentHelpDesk/RPCategory.cshtml")
     </div>
 </div>
 
 <confirm-archive-generic modalid="confirmRunDelPopUp" title="Confirmation" message={{message_confirmation}} data-ng-click-right-button="DeleteEmployee();"></confirm-archive-generic>
+<confirm-archive-generic modalid="confirmRunRPDelPopUp" title="Confirmation" message={{message_confirmation}} data-ng-click-right-button="DeleteMEHDResPerson();"></confirm-archive-generic>
 
 <div class="modal fade site-modal in" id="employeeNewPopUp" role="dialog" data-backdrop="static">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 Employee List
-                <button type="button" class="close" ng-click="closeEmployeePopUp();">&times;</button>
+                <button type="button" class="close" data-dismiss="modal" >&times;</button>
             </div>
             <div class="modal-body">
                 @*<div class="col-xs-12 col-sm-12 col-sm-12">
@@ -225,9 +273,10 @@
                     </div>*@
                 <div class="col-xs-12 col-sm-12 col-sm-12">
                     <div class="content-container-fluid" style="color:black;">
-                        <div style="color:black;" id="Grid" ej-grid e-datasource="ResponsiblePersonList" e-gridlines="vertical" e-allowfiltering="true" e-allowpaging="true" e-allowsorting="true"
-                             e-recorddoubleclick="setEmpData" e-allowselection="true" e-filtersettings-filterType="excel">
+                        <div style="color:black;" id="GridRPE" ej-grid e-datasource="ResponsiblePersonList" e-gridlines="vertical" e-allowfiltering="true" e-allowpaging="true" e-allowsorting="true"
+                             e-templaterefresh="refreshTemplateRPemployee" e-allowselection="true" e-filtersettings-filterType="excel">
                             <div e-columns>
+                                <div e-column e-headertext="" e-headertemplateid="#headerRPTemplate" e-template="#checkboxRPTemplate" e-textalign="center" e-width="30"></div>
                                 <div e-column e-field="EmpSystemId" e-headertext="EmpSystemId" e-headertext-color="black" e-textalign="left" e-width="75" e-visible="false">  </div>
                                 <div e-column e-field="EmployeeCode" e-headertext="Employee Code" e-width="80"></div>
                                 <div e-column e-field="EmployeeName" e-headertext="Employee Name" e-width="80"></div>
@@ -238,11 +287,17 @@
                                 <div e-column e-field="Line" e-headertext="Line" e-width="80"></div>
                             </div>
                         </div>
+                        <script type="text/template" id="checkboxRPTemplate">
+                            <input type="checkbox" ej-checkbox class="rowCheckbox" e-checked="data.Selected" />
+                        </script>
+                        <script type="text/x-jsrender" id="headerRPTemplate">
+                            <input type="checkbox" id="headRPchk" />
+                        </script>
                     </div>
                 </div>
             </div>
             <div class="modal-footer common-btn">
-                <button ng-click="closeEmployeePopUp();" class="btn"><i class=""></i> Close</button>
+                <button ng-click="closeEmployeePopUp();" class="btn"><i class=""></i> Apply</button>
             </div>
         </div>
     </div>
