@@ -3600,6 +3600,33 @@ where  EI.EmployeeCode='" + Empcode + "' and format(APd.WorkDate,'MMMM') = '" + 
 
         }
 
+
+        public IHttpActionResult GetEmployeeIssuesData(string Empcode)
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+
+                // return Json(_plantService.GetCboByCompany(companyId));
+                return Json(_sqlRepository.GetDataTable(@"Select EDI.IssueType,Ei.Remarks from EmployeeIssues Ei 
+left join [dbo].[EmployeeDailyIssue] EDI on EDI.Id = Ei.IssueId
+left join EmployeeInformation Emp on Emp.SystemId = EI.EmployeeId
+where EI.[Status] <> 'Closed' and Emp.EmployeeCode = '" + Empcode + "' "));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
         [HttpPost]
         public string PostAttendanceCorrect([FromBody] IEnumerable<AttendanceCorrectModel> DataToSave)
         {
@@ -3889,6 +3916,20 @@ where MI.IsClosed = '0'  and MI.ResponsiblePersonId is null "));
             try
             {
                 string Id = clsData.SaveMachineIssue(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+        [HttpPost]
+        public string SaveUserDeviceToken([FromBody] IEnumerable<UserDeviceTokenControl> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.SaveUserDeviceToken(DataToSave);
                 return Id;
             }
             catch (Exception ex)

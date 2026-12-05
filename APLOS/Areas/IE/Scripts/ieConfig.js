@@ -147,5 +147,10 @@ function IEConfig($routeProvider, $locationProvider) {
             templateUrl: 'ie/IncentiveType/Aplos',
             controller: 'IncentiveTypeController'
         })
+        .when('/bulletin-manpower', {
+            templateUrl: 'ie/Bulletin/DailyBulletinManpower',
+            controller: 'dailyBulletinManpowerController'
+        })
+    
         ;
 };
