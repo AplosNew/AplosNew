@@ -37,6 +37,19 @@ using Library.Service.TaskScheduler;
 using Library.Data;
 using System.Reflection;
 using Newtonsoft.Json;
+using System.Web.Hosting;
+using Syncfusion.Pdf;
+using Syncfusion.Pdf.Graphics;
+using System.Drawing.Printing;
+using Zen.Barcode;
+using System.Text;
+using Aplos.Areas.Materials.Controllers;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.Web.Hosting;
+using Syncfusion.Pdf;
+using Syncfusion.Pdf.Graphics;
 #endregion
 
 namespace Aplos.Areas.OrderManagements.Controllers
@@ -4329,107 +4342,139 @@ LEFT JOIN mst.MaterialMovementMaster M ON M.PurposeId=P.Id) AS TEMP WHERE " + st
             return jsondata;
         }
 
-        [Authorize, HttpPost]
-        public ActionResult GetSalesOrderItems(Dictionary<string, string> parameters)
-        {
-            //var lib = new Library.OrderManagement.Production.MaterialTransfer();
-            JsonResult json = null;// Json(lib.GetSalesOrderItems(parameters), JsonRequestBehavior.AllowGet);
-            json.MaxJsonLength = int.MaxValue;
-            return json;
-        }
+       
 
         [Authorize, HttpPost]
-        public ActionResult GetSKUMatrix(string salesOrderItemId)
+        public ActionResult GetSKUMatrix(Dictionary<string, string> parameters, string materialTransferId)
         {
-            long moiId;
-            if (!long.TryParse(salesOrderItemId, out moiId))
-                return Json(new { Error = true, Message = "Invalid line item" });
+            var jsondata = Json(MasterOrder.GetSKUMatrix(parameters, materialTransferId), JsonRequestBehavior.AllowGet);
+            jsondata.MaxJsonLength = int.MaxValue;
+            return jsondata;
+        }
 
-            //var lib = new Library.OrderManagement.Production.MaterialTransfer();
-            JsonResult json = null;// Json(lib.GetSKUMatrix(moiId), JsonRequestBehavior.AllowGet);
-            json.MaxJsonLength = int.MaxValue;
-            return json;
+        [Authorize, HttpPost]
+        public ActionResult GetMaterialTransferSKUMatrix(string materialTransferId)
+        {
+            var jsondata = Json(MasterOrder.GetMaterialTransferSKUMatrix(materialTransferId), JsonRequestBehavior.AllowGet);
+            jsondata.MaxJsonLength = int.MaxValue;
+            return jsondata;
+        }
+
+        [Authorize, HttpPost]
+        public ActionResult GetColorSizeMatrixCarton(string materialTransferId)
+        {
+            var jsondata = Json(MasterOrder.GetColorSizeMatrixCarton(materialTransferId), JsonRequestBehavior.AllowGet);
+            jsondata.MaxJsonLength = int.MaxValue;
+            return jsondata;
         }
 
         [HttpPost, Authorize]
-        public JsonResult SaveTransfer(Dictionary<string, object> header, List<Dictionary<string, object>> items)
+        public JsonResult SaveColorSizeMatrix(List<Dictionary<string, object>> data)
         {
             try
             {
-                if (header == null) throw new Exception("Header is missing.");
-                if (items == null || items.Count == 0) throw new Exception("No quantity entered.");
+                if (data == null || data.Count == 0)
+                {
+                    return Json(new
+                    {
+                        Error = true,
+                        Message = "No data found."
+                    });
+                }
 
+                DataSet dsMaster = null;
+                string _Id = null;
+
+                bplib.clsGenID genid = new bplib.clsGenID();
+
+                genid.GenID("SalesOrderColorSizeMatrix", out _Id);
+
+                // Load DataSet only once
+                string sql = @"SELECT * FROM TRN.SalesOrderColorSizeMatrix";
+
+                ConnectionManager.DAL.ConManager objCon = new ConnectionManager.DAL.ConManager("1");
+
+                objCon.OpenDataSetThroughAdapter(sql, out dsMaster, false, "1");
+
+                int count = 0;
+
+                foreach (var item in data)
+                {
+                    DataView dv = new DataView(dsMaster.Tables[0]);
+
+                    // Find existing record by Id + SalesOrderId
+                    dv.RowFilter =
+                        "Id = '" + Convert.ToString(item["Id"]) + "' AND SalesOrderId = '" +Convert.ToString(item["SalesOrderId"]) + "'";
+
+                    if (string.IsNullOrEmpty(Convert.ToString(item["Id"]))|| dv.Count == 0)
+                    {
+                        // Insert new row
+                        count++;
+
+                        item["Id"] = _Id + "-"+count;
+
+                        AddNewRow(dsMaster.Tables[0], item);
+                    }
+                    else
+                    {
+                        // Update existing row
+                        DataRow dr = dv[0].Row;
+
+                        EditRow(dr, item);
+                    }
+                }
+
+                // Save all rows together
+                clsStaticInfo obj = new clsStaticInfo();
+
+                obj.SaveDataSets(dsMaster);
+
+                return Json(new
+                {
+                    Error = false,
+                    Message = AplosMessage.Insert
+                });
+            }
+            catch (Exception ex)
+            {
+                return Json(new
+                {
+                    Error = true,
+                    Message = ex.Message
+                });
+            }
+        }
+
+        [HttpPost, Authorize]
+        public JsonResult SaveCarton(Dictionary<string, object> data)
+        {
+            try
+            {
+                DataSet dsMaster;
                 ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
-                clsStaticInfo info = new clsStaticInfo();
+               
+                con.OpenDataSetThroughAdapter("select * from ColorSizeMatrixCarton where Id='" + data["Id"] + "'", out dsMaster, false, "1");
+                string _Id = "";
 
-                // ---------- header ----------
-                DataSet dsHeader;
-                long headerId = 0;
-                long.TryParse(Convert.ToString(header["Id"]), out headerId);
-
-                con.OpenDataSetThroughAdapter("SELECT * FROM dbo.MaterialTransfer WHERE Id = " + headerId, out dsHeader, false, "1");
-
-                if (dsHeader.Tables[0].Rows.Count == 0)
-                    AddNewRow(dsHeader.Tables[0], header);
-                else
-                    EditRow(dsHeader.Tables[0].Rows[0], header);
-
-                info.SaveDataSets(dsHeader);
-
-                // identity value is expected to be refreshed into the row after SaveDataSets.
-                // If your SaveDataSets does not refresh identity, re-select the row using a unique key instead.
-                headerId = Convert.ToInt64(dsHeader.Tables[0].Rows[0]["Id"]);
-
-                // ---------- items (replace the previous set for this transfer) ----------
-                DataSet dsItems;
-                con.OpenDataSetThroughAdapter("SELECT * FROM dbo.MaterialTransferItem WHERE TransferId = " + headerId, out dsItems, false, "1");
-
-                foreach (DataRow r in dsItems.Tables[0].Rows) r.Delete();
-
-                foreach (var item in items)
+                #region data update
+                if (dsMaster.Tables[0].Rows.Count == 0)
                 {
-                    item["TransferId"] = headerId;
-                    item.Remove("Id");
-                    AddNewRow(dsItems.Tables[0], item);
-                }
-                info.SaveDataSets(dsItems);
+                    bplib.clsGenID genid = new bplib.clsGenID();
+                    genid.GenerateIDYearly(DateTime.Now.ToShortDateString().ToString(), "ColorSizeMatrixCarton", out _Id);
 
-                return Json(new { Error = false, Message = AplosMessage.Success, TransferId = headerId });
-            }
-            catch (Exception ex)
-            {
-                return Json(new { Error = true, Message = ex.Message });
-            }
-        }
-
-        [HttpPost, Authorize]
-        public JsonResult SaveCarton(long transferId, Dictionary<string, object> data)
-        {
-            try
-            {
-                if (transferId <= 0) throw new Exception("Save the transfer first.");
-
-                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
-                DataSet dsCarton;
-                long id = Convert.ToInt64(data["Id"]);   // negative => new row from the UI
-
-                con.OpenDataSetThroughAdapter("SELECT * FROM dbo.MaterialTransferCarton WHERE Id = " + id, out dsCarton, false, "1");
-
-                data["TransferId"] = transferId;
-                if (dsCarton.Tables[0].Rows.Count == 0)
-                {
-                    data.Remove("Id");
-                    AddNewRow(dsCarton.Tables[0], data);
+                    data["Id"] = _Id;
+                    AddNewRow(dsMaster.Tables[0], data);
                 }
                 else
                 {
-                    EditRow(dsCarton.Tables[0].Rows[0], data);
+                    _Id = data["Id"].ToString();
+                    EditRow(dsMaster.Tables[0].Rows[0], data);
                 }
+                #endregion data update
 
-                new clsStaticInfo().SaveDataSets(dsCarton);
-
-                long cartonId = Convert.ToInt64(dsCarton.Tables[0].Rows[0]["Id"]);
-                return Json(new { Error = false, Message = AplosMessage.Success, CartonId = cartonId });
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(dsMaster);
+                return Json(new { Error = false, Data = _Id, Message = AplosMessage.Success });
             }
             catch (Exception ex)
             {
@@ -4437,25 +4482,7 @@ LEFT JOIN mst.MaterialMovementMaster M ON M.PurposeId=P.Id) AS TEMP WHERE " + st
             }
         }
 
-        [HttpPost, Authorize]
-        public JsonResult GenerateCartonQR(long cartonId, int qty)
-        {
-            try
-            {
-                //if (cartonId <= 0) throw new Exception("Save the carton row first.");
-                //if (qty <= 0) throw new Exception("Enter QR quantity.");
-
-                //var lib = new Library.OrderManagement.Production.MaterialTransfer();
-                //string url = lib.BuildCartonQR(cartonId, qty);
-
-                return Json(new { Error = false, Message = "QR generated.",/* Url = url*/ });
-            }
-            catch (Exception ex)
-            {
-                return Json(new { Error = true, Message = ex.Message });
-            }
-        }
-
+      
         #endregion
     }
 

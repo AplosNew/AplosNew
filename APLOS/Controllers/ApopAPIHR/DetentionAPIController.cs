@@ -3600,6 +3600,33 @@ where  EI.EmployeeCode='" + Empcode + "' and format(APd.WorkDate,'MMMM') = '" + 
 
         }
 
+
+        public IHttpActionResult GetEmployeeIssuesData(string Empcode)
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+
+                // return Json(_plantService.GetCboByCompany(companyId));
+                return Json(_sqlRepository.GetDataTable(@"Select EDI.IssueType,Ei.Remarks from EmployeeIssues Ei 
+left join [dbo].[EmployeeDailyIssue] EDI on EDI.Id = Ei.IssueId
+left join EmployeeInformation Emp on Emp.SystemId = EI.EmployeeId
+where EI.[Status] <> 'Closed' and Emp.EmployeeCode = '" + Empcode + "' "));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
         [HttpPost]
         public string PostAttendanceCorrect([FromBody] IEnumerable<AttendanceCorrectModel> DataToSave)
         {
@@ -3763,6 +3790,27 @@ Where EI.[Status] <> 'Closed' "));
         }
 
 
+        public IHttpActionResult GetMachineMaster()
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select Id  , Code  , MachineCategoryId , StandardName    from [MST].[MachineMaster]  where Active = 1"));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
 
         public IHttpActionResult GetMachineIssue(string MachineCategoryId)
         {
@@ -3773,6 +3821,28 @@ Where EI.[Status] <> 'Closed' "));
             try
             {
                 return Json(_sqlRepository.GetDataTable(@"Select Id Value , IssueType Name from [dbo].[MachineandEquipmentHelpDesk] where  MachineCategoryId = '" + MachineCategoryId + "'"));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
+        public IHttpActionResult GetWorkCenterMaster(string PlantId)
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select Id Value , UserName Name  from SCS.WorkCenterMaster where PlantId = '" + PlantId + "' and Active = 1"));
             }
             catch (Exception ex)
             {
@@ -3810,6 +3880,78 @@ Where EI.[Status] <> 'Closed' "));
             }
 
         }
+
+
+        public IHttpActionResult GetAllMachineIssue()
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel, Wcm.UserName LineNum 
+,MI.Remarks 
+from MachineIssue MI 
+left join mst.MachineMaster MM on MM.Id = Mi.MachineMasterId
+left join MachineandEquipmentHelpDesk MEH on MEH.Id = MI.MachineandEquipmentHelpDeskId 
+left join scs.WorkCenterMaster Wcm on Wcm.Id = MI.WCMId
+where MI.IsClosed = '0'  and MI.ResponsiblePersonId is null "));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
+        [HttpPost]
+        public string SaveMachineIssue([FromBody] IEnumerable<MachineIssueControl> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.SaveMachineIssue(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+        [HttpPost]
+        public string SaveUserDeviceToken([FromBody] IEnumerable<UserDeviceTokenControl> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.SaveUserDeviceToken(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+        [HttpPost]
+        public string UpdateMachineIssue([FromBody] IEnumerable<MachineIssueControl> DataToSave , string UpdateType)
+        {
+            try
+            {
+                string Id = clsData.UpdateMachineIssue(DataToSave, UpdateType);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
 
 
         [HttpPost]

@@ -621,7 +621,7 @@ namespace Library.Planning.OrderManagement
         {
             return masterId + currentId.ToString().PadLeft(padLeft, '0');
         }
-        public void SplitSalesOrderData(string masterItemId, SalesOrderMaster salesOrderMaster, IdentityParameter para,string masterOrderId, string TaskTemplateMasterId)
+        public void SplitSalesOrderData(string masterItemId, SalesOrderMaster salesOrderMaster, IdentityParameter para, string masterOrderId, string TaskTemplateMasterId)
         {
             DataSet dsToSalesOrder, dsParentSalesOrder;
             DataSet dsToFirstCharacteristics;
@@ -632,8 +632,8 @@ namespace Library.Planning.OrderManagement
             {
 
                 DataSet dsSOId;
-               GetSplitSalesOrderId(masterItemId, out dsSOId);
-                var count = Convert.ToInt32(dsSOId.Tables[0].Rows[0]["Id"].ToString());              
+                GetSplitSalesOrderId(masterItemId, out dsSOId);
+                var count = Convert.ToInt32(dsSOId.Tables[0].Rows[0]["Id"].ToString());
                 count++;
                 string NewId = MakePK(masterItemId, count, 2);
 
@@ -676,10 +676,10 @@ namespace Library.Planning.OrderManagement
                 drSalesOrder["Id"] = NewId;
                 drSalesOrder["ParentId"] = salesOrderMaster.ParentId;
                 drSalesOrder["OrderStatusId"] = salesOrderMaster.OrderStatusId;
-                drSalesOrder["SOType"] = salesOrderMaster.SOType == null || salesOrderMaster.SOType == "" ? drSalesOrder["SOType"]: salesOrderMaster.SOType ;
+                drSalesOrder["SOType"] = salesOrderMaster.SOType == null || salesOrderMaster.SOType == "" ? drSalesOrder["SOType"] : salesOrderMaster.SOType;
                 drSalesOrder["OrderCategoryId"] = salesOrderMaster.OrderCategoryId;
                 drSalesOrder["DeliveryDate"] = salesOrderMaster.DeliveryDate;
-                drSalesOrder["DeliveryGroup"] = salesOrderMaster.DeliveryGroup == null || salesOrderMaster.DeliveryGroup == "" ? drSalesOrder["DeliveryGroup"]: salesOrderMaster.DeliveryGroup;
+                drSalesOrder["DeliveryGroup"] = salesOrderMaster.DeliveryGroup == null || salesOrderMaster.DeliveryGroup == "" ? drSalesOrder["DeliveryGroup"] : salesOrderMaster.DeliveryGroup;
                 drSalesOrder["ShipmentModeId"] = salesOrderMaster.ShipmentModeId;
 
                 if (salesOrderMaster.ReviseDate == null || drSalesOrder["ReviseDate"].ToString() == null)
@@ -694,8 +694,8 @@ namespace Library.Planning.OrderManagement
                 {
                     drSalesOrder["ReviseDate"] = drSalesOrder["ReviseDate"];
                 }
-               
-                drSalesOrder["BillDiscountingDays"] = salesOrderMaster.BillDiscountingDays == 0 ? drSalesOrder["BillDiscountingDays"]: salesOrderMaster.BillDiscountingDays ;
+
+                drSalesOrder["BillDiscountingDays"] = salesOrderMaster.BillDiscountingDays == 0 ? drSalesOrder["BillDiscountingDays"] : salesOrderMaster.BillDiscountingDays;
                 drSalesOrder["PackingTypeId"] = salesOrderMaster.PackingTypeId;
 
                 if (salesOrderMaster.PlanExFactoryDate == null || drSalesOrder["PlanExFactoryDate"].ToString() == null)
@@ -711,13 +711,13 @@ namespace Library.Planning.OrderManagement
                     drSalesOrder["PlanExFactoryDate"] = drSalesOrder["PlanExFactoryDate"];
                 }
 
-                drSalesOrder["DestinationDescription"] = salesOrderMaster.DestinationDescription == null || salesOrderMaster.DestinationDescription == "" ? drSalesOrder["DestinationDescription"]:salesOrderMaster.DestinationDescription ;
+                drSalesOrder["DestinationDescription"] = salesOrderMaster.DestinationDescription == null || salesOrderMaster.DestinationDescription == "" ? drSalesOrder["DestinationDescription"] : salesOrderMaster.DestinationDescription;
                 drSalesOrder["LSD"] = salesOrderMaster.LSD;
                 drSalesOrder["MainRawMaterialInhouseDate"] = salesOrderMaster.MainRawMaterialInhouseDate;
                 drSalesOrder["OtherRawMaterialInhouseDate"] = salesOrderMaster.OtherRawMaterialInhouseDate;
                 drSalesOrder["ShipmentFromStock"] = salesOrderMaster.ShipmentFromStock;
-                drSalesOrder["Reason"] = salesOrderMaster.Reason == null || salesOrderMaster.Reason == "" ? drSalesOrder["Reason"]: salesOrderMaster.Reason ;
-                drSalesOrder["CustomerPOId"] = salesOrderMaster.CustomerPOId == null || salesOrderMaster.CustomerPOId == "" ? drSalesOrder["CustomerPOId"]:salesOrderMaster.CustomerPOId ;
+                drSalesOrder["Reason"] = salesOrderMaster.Reason == null || salesOrderMaster.Reason == "" ? drSalesOrder["Reason"] : salesOrderMaster.Reason;
+                drSalesOrder["CustomerPOId"] = salesOrderMaster.CustomerPOId == null || salesOrderMaster.CustomerPOId == "" ? drSalesOrder["CustomerPOId"] : salesOrderMaster.CustomerPOId;
 
                 if (salesOrderMaster.CommitmentDate == null || drSalesOrder["CommitmentDate"].ToString() == null)
                 {
@@ -734,11 +734,11 @@ namespace Library.Planning.OrderManagement
 
                 drSalesOrder["DestinationId"] = salesOrderMaster.DestinationId;
                 drSalesOrder["Qty"] = salesOrderMaster.Qty;
-                drSalesOrder["ResponsiblePersonId"] = salesOrderMaster.ResponsiblePersonId == null || salesOrderMaster.ResponsiblePersonId.ToString() == "" ? drSalesOrder["ResponsiblePersonId"]:salesOrderMaster.ResponsiblePersonId ;
+                drSalesOrder["ResponsiblePersonId"] = salesOrderMaster.ResponsiblePersonId == null || salesOrderMaster.ResponsiblePersonId.ToString() == "" ? drSalesOrder["ResponsiblePersonId"] : salesOrderMaster.ResponsiblePersonId;
                 drSalesOrder["ProductionType"] = salesOrderMaster.ProductionType;
-                drSalesOrder["StockResponsiblePersonId"] = salesOrderMaster.StockResponsiblePersonId == null || salesOrderMaster.StockResponsiblePersonId.ToString() == "" ? drSalesOrder["StockResponsiblePersonId"]:salesOrderMaster.StockResponsiblePersonId ;
-                drSalesOrder["LineItemReference"] = salesOrderMaster.LineItemReference == null || salesOrderMaster.LineItemReference.ToString() == "" ? drSalesOrder["LineItemReference"]: salesOrderMaster.LineItemReference ;
-                drSalesOrder["Description"] = salesOrderMaster.Description == null || salesOrderMaster.Description.ToString() == "" ? drSalesOrder["Description"]: salesOrderMaster.Description ;
+                drSalesOrder["StockResponsiblePersonId"] = salesOrderMaster.StockResponsiblePersonId == null || salesOrderMaster.StockResponsiblePersonId.ToString() == "" ? drSalesOrder["StockResponsiblePersonId"] : salesOrderMaster.StockResponsiblePersonId;
+                drSalesOrder["LineItemReference"] = salesOrderMaster.LineItemReference == null || salesOrderMaster.LineItemReference.ToString() == "" ? drSalesOrder["LineItemReference"] : salesOrderMaster.LineItemReference;
+                drSalesOrder["Description"] = salesOrderMaster.Description == null || salesOrderMaster.Description.ToString() == "" ? drSalesOrder["Description"] : salesOrderMaster.Description;
                 dsToSalesOrder.Tables[0].Rows.Add(drSalesOrder);
 
                 for (int i = 0; i < dtFromFirstCharacteristics.Rows.Count; i++)
@@ -786,10 +786,10 @@ namespace Library.Planning.OrderManagement
 
 
                 clsStaticInfo _info = new clsStaticInfo();
-                _info.SaveDataSets(dsParentSalesOrder,dsToSalesOrder, dsToFirstCharacteristics, dsToSecondCharacteristics, dsToThirdCharacteristics, dsToSOCostingConfirm);
+                _info.SaveDataSets(dsParentSalesOrder, dsToSalesOrder, dsToFirstCharacteristics, dsToSecondCharacteristics, dsToThirdCharacteristics, dsToSOCostingConfirm);
 
 
-             Library.Service.TaskScheduler.TaskScheduler schedule = new Library.Service.TaskScheduler.TaskScheduler(_sqlRepository);
+                Library.Service.TaskScheduler.TaskScheduler schedule = new Library.Service.TaskScheduler.TaskScheduler(_sqlRepository);
                 schedule.UpdateTaskStatus();
                 //Sales Order Related Tasks
                 string sql = @"SELECT SO.* FROM trn.MasterOrder AS mo 
@@ -878,7 +878,7 @@ namespace Library.Planning.OrderManagement
             dr.EndEdit();
         }
 
-        public void SavePackingDetailData(Dictionary<string, object> data,string MasterOrderId)
+        public void SavePackingDetailData(Dictionary<string, object> data, string MasterOrderId)
         {
             try
             {
@@ -921,9 +921,9 @@ namespace Library.Planning.OrderManagement
             {
                 string sql = @"Select PL.Id,PL.Code,PL.ShortName,PL.StandardName, UserName=CASE WHEN PL.RecipeOrProductionGroup = 'Recipe' THEN RGM.UserName+' ('+PL.RecipeOrProductionGroup+')' ELSE PL.ProductionGroup+' ('+PL.RecipeOrProductionGroup+')' END
 FROM dbo.ProductLibrary PL
-LEFT JOIN[TRN].[RecipeGlobalMaster] RGM ON RGM.Id = PL.RecipeId WHERE PL.Active =1 AND PL.ArticleId='"+ ArticleId + "'";
+LEFT JOIN[TRN].[RecipeGlobalMaster] RGM ON RGM.Id = PL.RecipeId WHERE PL.Active =1 AND PL.ArticleId='" + ArticleId + "'";
                 return _sqlRepository.GetDataCollection(sql);
-            } 
+            }
             catch (Exception ex)
             {
                 throw ex;
@@ -939,7 +939,7 @@ LEFT JOIN[TRN].[RecipeGlobalMaster] RGM ON RGM.Id = PL.RecipeId WHERE PL.Active 
                             ,OL.EntryState,ValueIN = ISNULL(CASE WHEN OL.ValueinDecimal=1 THEN 'Decimal' ELSE 'Percentage' END,0)
                             FROM OrderLineCostingItem AS OL
                             LEFT JOIN HKP.CostingComponent CC ON CC.Id=OL.CostingComponentId
-                            OUTER APPLY (SELECT * FROM dbo.MasterOrderItemCostingRate WHERE OrderLineCostingItemId=OL.Id AND ISNULL(MasterOrderItemId,'" + masterOrderItemId + @"')='"+ masterOrderItemId + @"') A
+                            OUTER APPLY (SELECT * FROM dbo.MasterOrderItemCostingRate WHERE OrderLineCostingItemId=OL.Id AND ISNULL(MasterOrderItemId,'" + masterOrderItemId + @"')='" + masterOrderItemId + @"') A
                             ORDER BY OL.Sequence";
                 return _sqlRepository.GetDataCollection(sql);
             }
@@ -959,7 +959,7 @@ LEFT JOIN[TRN].[RecipeGlobalMaster] RGM ON RGM.Id = PL.RecipeId WHERE PL.Active 
                             FROM OrderLineCostingItem AS OL
                             LEFT JOIN HKP.CostingComponent CC ON CC.Id=OL.CostingComponentId
                             LEFT JOIN dbo.MasterOrderItemCostingRate LR ON LR.OrderLineCostingItemId=OL.Id  AND ISNULL(LR.MasterOrderItemId,'" + lineId + @"')='" + lineId + @"'
-                            OUTER APPLY (SELECT * FROM dbo.SOCostingConfirmation WHERE OrderLineCostingItemId=OL.Id AND ISNULL(SalesOrderId,'" + SalesOrderId + @"')='"+ SalesOrderId + @"') A
+                            OUTER APPLY (SELECT * FROM dbo.SOCostingConfirmation WHERE OrderLineCostingItemId=OL.Id AND ISNULL(SalesOrderId,'" + SalesOrderId + @"')='" + SalesOrderId + @"') A
                             ORDER BY OL.Sequence";
                 return _sqlRepository.GetDataCollection(sql);
             }
@@ -974,7 +974,7 @@ LEFT JOIN[TRN].[RecipeGlobalMaster] RGM ON RGM.Id = PL.RecipeId WHERE PL.Active 
         {
             try
             {
-                string sql = @"SELECT * FROM MasterOrderItemCostingRate WHERE MasterOrderItemId='"+ masterOrderItemId + "'";
+                string sql = @"SELECT * FROM MasterOrderItemCostingRate WHERE MasterOrderItemId='" + masterOrderItemId + "'";
                 return _sqlRepository.GetDataCollection(sql);
             }
             catch (Exception ex)
@@ -1031,7 +1031,7 @@ LEFT JOIN[TRN].[RecipeGlobalMaster] RGM ON RGM.Id = PL.RecipeId WHERE PL.Active 
                         dvLocal.RowFilter = "OrderLineCostingItemID = '" + strTemp.Trim() + "'";
                         if (dvLocal.Count > 0)
                         {
-                                strTemp = dvLocal[0]["Amount"].ToString().Trim();
+                            strTemp = dvLocal[0]["Amount"].ToString().Trim();
                         }
                     }
 
@@ -1237,7 +1237,7 @@ LEFT JOIN[TRN].[RecipeGlobalMaster] RGM ON RGM.Id = PL.RecipeId WHERE PL.Active 
             string sql = @"Select OCT.* from dbo.OrderCostingMasterTemplate OCT
                             LEFT JOIN dbo.CostingMasterTemplate CMT ON CMT.Id=OCT.CostingMasterTemplateId
                             LEFT JOIN dbo.ProductLibrary PL ON PL.CostingMasterTemplateId=CMT.Id
-                            Where PL.ArticleId='"+ articleId + @"'
+                            Where PL.ArticleId='" + articleId + @"'
                             UNION
                             Select OCT.* from dbo.OrderCostingMasterTemplate OCT
                             JOIN dbo.CostingMasterTemplate CMT ON CMT.Id=OCT.CostingMasterTemplateId
@@ -1420,36 +1420,36 @@ LEFT JOIN[TRN].[RecipeGlobalMaster] RGM ON RGM.Id = PL.RecipeId WHERE PL.Active 
             int colRemarks = COL;
             worksheet[ROW, COL].ColumnWidth = 12;
             worksheet[ROW, COL].CellStyle.Font.Bold = true;
-          
+
             int endCol = COL;
             worksheet.Range[ROW, 1, ROW, endCol].CellStyle.Font.Bold = true;
             worksheet.Range[ROW, 1, ROW, endCol].CellStyle.Interior.ColorIndex = ExcelKnownColors.Grey_40_percent;
             worksheet.Range[ROW, 1, ROW, endCol].BorderAround(ExcelLineStyle.Hair);
             worksheet.Range[ROW, 1, ROW, endCol].BorderInside(ExcelLineStyle.Hair);
-           
+
             int StartRow = ROW;
             List<string> list = new List<string>();
             for (int i = 0; i < dtSOList.Rows.Count; i++)
             {
                 ROW++;
-               
-                    worksheet[ROW, colPackingDetailId].Text = dtSOList.Rows[i]["PackingDetailId"].ToString();
-                    worksheet[ROW, colSONo].Text = dtSOList.Rows[i]["SONo"].ToString();
-                    worksheet[ROW, colItemId].Text = dtSOList.Rows[i]["MasterOrderItemId"].ToString();
-                    worksheet[ROW, colMasterOrderNo].Text = dtSOList.Rows[i]["MasterOrderNo"].ToString();
-                    worksheet[ROW, colColor].Text = (dtSOList.Rows[i]["Color"].ToString());
-                    worksheet[ROW, colSize].Text = dtSOList.Rows[i]["Size"].ToString();
 
-                    worksheet[ROW, colQty].Number = clsStaticInfo.dbl(dtSOList.Rows[i]["Qty"].ToString());
-                    worksheet[ROW, colQty].NumberFormat = clsStaticInfo.NumberFormat(2);
+                worksheet[ROW, colPackingDetailId].Text = dtSOList.Rows[i]["PackingDetailId"].ToString();
+                worksheet[ROW, colSONo].Text = dtSOList.Rows[i]["SONo"].ToString();
+                worksheet[ROW, colItemId].Text = dtSOList.Rows[i]["MasterOrderItemId"].ToString();
+                worksheet[ROW, colMasterOrderNo].Text = dtSOList.Rows[i]["MasterOrderNo"].ToString();
+                worksheet[ROW, colColor].Text = (dtSOList.Rows[i]["Color"].ToString());
+                worksheet[ROW, colSize].Text = dtSOList.Rows[i]["Size"].ToString();
 
-                    worksheet[ROW, colCustomerRefNo].Text = dtSOList.Rows[i]["CustomerRefNo"].ToString();
-                    worksheet[ROW, colOwnRefNo].Text = dtSOList.Rows[i]["OwnRefNo"].ToString();
-                    worksheet[ROW, colProductCode].Text = dtSOList.Rows[i]["ProductCode"].ToString();
-                    worksheet[ROW, colCustomer].Text = dtSOList.Rows[i]["Customer"].ToString();
-                    worksheet[ROW, colMaterialDescription].Text = dtSOList.Rows[i]["MaterialDescription"].ToString();
-                    worksheet[ROW, colArticle].Text = dtSOList.Rows[i]["Article"].ToString();
-                    worksheet[ROW, colRemarks].Text = dtSOList.Rows[i]["Remark"].ToString();
+                worksheet[ROW, colQty].Number = clsStaticInfo.dbl(dtSOList.Rows[i]["Qty"].ToString());
+                worksheet[ROW, colQty].NumberFormat = clsStaticInfo.NumberFormat(2);
+
+                worksheet[ROW, colCustomerRefNo].Text = dtSOList.Rows[i]["CustomerRefNo"].ToString();
+                worksheet[ROW, colOwnRefNo].Text = dtSOList.Rows[i]["OwnRefNo"].ToString();
+                worksheet[ROW, colProductCode].Text = dtSOList.Rows[i]["ProductCode"].ToString();
+                worksheet[ROW, colCustomer].Text = dtSOList.Rows[i]["Customer"].ToString();
+                worksheet[ROW, colMaterialDescription].Text = dtSOList.Rows[i]["MaterialDescription"].ToString();
+                worksheet[ROW, colArticle].Text = dtSOList.Rows[i]["Article"].ToString();
+                worksheet[ROW, colRemarks].Text = dtSOList.Rows[i]["Remark"].ToString();
 
                 worksheet.Range[ROW, 1, ROW, endCol].BorderAround(ExcelLineStyle.Hair);
                 worksheet.Range[ROW, 1, ROW, endCol].BorderInside(ExcelLineStyle.Hair);
@@ -1503,7 +1503,7 @@ LEFT JOIN[TRN].[RecipeGlobalMaster] RGM ON RGM.Id = PL.RecipeId WHERE PL.Active 
 								left join MST.MaterialMaster MM on MM.Id=MOI.MaterialMasterId
 								left join MST.MaterialMasterArticle MMA on MMA.MaterialMasterId=MM.Id
 								left join ProductLibrary PL on PL.Id=MOI.ProductLibraryId
-                                where PD.MasterOrderId='" + masterOrderId +@"'";
+                                where PD.MasterOrderId='" + masterOrderId + @"'";
             return _sqlRepository.GetDataTable(sql);
         }
 
@@ -1657,7 +1657,7 @@ LEFT JOIN[TRN].[RecipeGlobalMaster] RGM ON RGM.Id = PL.RecipeId WHERE PL.Active 
             int colPlan = COL;
             worksheet[ROW, COL].ColumnWidth = 10;
             worksheet[ROW, COL].CellStyle.Font.Bold = true;
-          
+
             int endCol = COL;
             worksheet.Range[ROW, 1, ROW, endCol].CellStyle.Font.Bold = true;
             worksheet.Range[ROW, 1, ROW, endCol].CellStyle.Interior.ColorIndex = ExcelKnownColors.Grey_40_percent;
@@ -1757,7 +1757,7 @@ LEFT JOIN[TRN].[RecipeGlobalMaster] RGM ON RGM.Id = PL.RecipeId WHERE PL.Active 
             return _sqlRepository.GetDataCollection(sql);
         }
 
-       
+
         public IEnumerable<object> GetSavedPackingTypeChild(string PTId)
         {
             string sql = @"select Sku.Id,Sku.FGFirstCharacteristicsValueId,CV1.UserName Color,Sku.FGSecondCharacteristicsValueId
@@ -1859,7 +1859,7 @@ LEFT JOIN[TRN].[RecipeGlobalMaster] RGM ON RGM.Id = PL.RecipeId WHERE PL.Active 
 
         public DataTable GetOrderMaster(string MasterOrderId)
         {
-           return _sqlRepository.GetDataTable(@"select mo.Id, mo.type, b.UserName as Buyer, p.UserName as Customer
+            return _sqlRepository.GetDataTable(@"select mo.Id, mo.type, b.UserName as Buyer, p.UserName as Customer
                 ,  mo.OrderYear as Year, mo.TotalQty as TotalQuantity
                     , uom.UserName as UnitOfMeasurement, mo.NoOfLineItem, mo.OrderWastagePercentage
                     , mo.ExtraOrderPercentage, mo.BuyerReferenceNo, mo.OwnReferenceNo, BDept.UserName as BuyerDepartment
@@ -1957,7 +1957,7 @@ LEFT JOIN[TRN].[RecipeGlobalMaster] RGM ON RGM.Id = PL.RecipeId WHERE PL.Active 
                     string ca = @"select E.SystemId from dbo.AuthorizationConfig A 
                           Inner JOIN dbo.EmployeeInformation E On E.systemId=A.EmployeeId 
                           where  A.ActionStatus='SalesOrderCheckedBy' AND E.EmployeeStatus='Active' AND E.SystemId=" + empId + "";
-                     dt = _sqlRepository.GetDataTable(ca); 
+                    dt = _sqlRepository.GetDataTable(ca);
                 }
                 else
                 {
@@ -2025,7 +2025,7 @@ Where SO.CheckByStatus IN('To Be Check','Reject'))) AS TEMP WHERE " + strkey + "
 
                 return _sqlRepository.GetDataCollection(sql, null);
             }
-            catch ( Exception ex)
+            catch (Exception ex)
             {
 
                 throw ex;
@@ -2269,7 +2269,7 @@ Where SO.CheckByStatus = 'Checked' AND ApprovedStatus='To Be Approve' AND SO.App
 
         public IEnumerable<object> GetCompanyCboList(string companyGroupId)
         {
-            var sql = @"select Id Value,UserName Text from ORG.Company Where CompanyGroupId='"+ companyGroupId + "' AND Active=1";
+            var sql = @"select Id Value,UserName Text from ORG.Company Where CompanyGroupId='" + companyGroupId + "' AND Active=1";
             return _sqlRepository.GetDataCollection(sql, null);
         }
 
@@ -2527,7 +2527,7 @@ OUTER APPLY(Select * from [dbo].[SalesAdditionalInfo] Where AdditionalInfoId=A.I
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "ExtraOrderPercentage"); int colExtraOrderPercentage = xlsCol; xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "Type"); int colType = xlsCol; xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "ProductionGrouping"); int colProductionGrouping = xlsCol; xlsCol += 1;
-                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "UOMId"); int colUOMId = xlsCol; 
+                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "UOMId"); int colUOMId = xlsCol;
 
                 endXlsCol = xlsCol;
 
@@ -2679,7 +2679,7 @@ OUTER APPLY(Select * from [dbo].[SalesAdditionalInfo] Where AdditionalInfoId=A.I
             {
                 string sql = @"Select B.FirstAccountHolderId,FirstAccountHolder=(E.EmployeeCode+'-'+E.EmployeeName) from MST.BuyerMaster B
 LEFT JOIN dbo.EmployeeInformation E ON E.SystemId=B.FirstAccountHolderId
-Where BuyerId='"+ buyerId + "'";
+Where BuyerId='" + buyerId + "'";
                 return _sqlRepository.GetDataCollection(sql);
             }
             catch (Exception ex)
@@ -3008,5 +3008,107 @@ Where S.OrderStatusId NOT IN('Closed','Cancelled')";
                 throw ex;
             }
         }
+
+        public IEnumerable<object> GetSKUMatrix(Dictionary<string, string> parameters, string materialTransferId)
+        {
+            try
+            {
+                string sql = @"DECLARE @MaterialTransferId varchar(30) = '" + materialTransferId + @"';
+SELECT
+    FC.SalesOrderId,FC.CharacteristicsValueId AS ColorId,CHV1.UserName AS ColorName,SC.CharacteristicsValueId AS SizeId,CHV2.UserName AS SizeName,
+    M.Id,ISNULL(M.Qty, 0) AS Qty,SC.Qty AS SKUQty,ISNULL(OT.UsedQty, 0) AS OtherTransferQty,SC.Qty - ISNULL(OT.UsedQty, 0) AS AvailableQty
+
+FROM TRN.FirstCharacteristics FC
+INNER JOIN HKP.CharacteristicsValue CHV1 ON FC.CharacteristicsValueId = CHV1.Id
+INNER JOIN TRN.SecondCharacteristics SC ON SC.FirstCharacteristicsId = FC.Id
+INNER JOIN HKP.CharacteristicsValue CHV2 ON SC.CharacteristicsValueId = CHV2.Id
+LEFT JOIN TRN.SalesOrderColorSizeMatrix M ON M.SalesOrderId = FC.SalesOrderId
+    AND M.ColorId = FC.CharacteristicsValueId
+    AND M.SizeId = SC.CharacteristicsValueId
+    AND M.MaterialTransferId = @MaterialTransferId
+
+OUTER APPLY
+(
+    SELECT SUM(M2.Qty) AS UsedQty
+    FROM TRN.SalesOrderColorSizeMatrix M2
+    WHERE M2.SalesOrderId = FC.SalesOrderId
+      AND M2.ColorId = FC.CharacteristicsValueId
+      AND M2.SizeId = SC.CharacteristicsValueId
+      AND (
+            @MaterialTransferId IS NULL
+            OR M2.MaterialTransferId <> @MaterialTransferId
+          )
+) OT
+WHERE FC.SalesOrderId in(" + parameters["SONo"] + @")
+ORDER BY FC.[Sequence], SC.[Sequence];";
+
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetMaterialTransferSKUMatrix(string materialTransferId)
+        {
+            try
+            {
+
+                string sql = @"DECLARE @MaterialTransferId varchar(30) = '" + materialTransferId + @"';
+
+SELECT
+    FC.SalesOrderId,FC.CharacteristicsValueId AS ColorId,CHV1.UserName AS ColorName,SC.CharacteristicsValueId AS SizeId,CHV2.UserName AS SizeName,
+    M.Id,ISNULL(M.Qty, 0) AS Qty,SC.Qty AS SKUQty,ISNULL(OT.UsedQty, 0) AS OtherTransferQty,SC.Qty - ISNULL(OT.UsedQty, 0) AS AvailableQty,M.MaterialTransferId
+
+FROM TRN.FirstCharacteristics FC
+INNER JOIN HKP.CharacteristicsValue CHV1 ON FC.CharacteristicsValueId = CHV1.Id
+INNER JOIN TRN.SecondCharacteristics SC ON SC.FirstCharacteristicsId = FC.Id
+INNER JOIN HKP.CharacteristicsValue CHV2 ON SC.CharacteristicsValueId = CHV2.Id
+LEFT JOIN TRN.SalesOrderColorSizeMatrix M ON M.SalesOrderId = FC.SalesOrderId
+    AND M.ColorId = FC.CharacteristicsValueId
+    AND M.SizeId = SC.CharacteristicsValueId
+    AND M.MaterialTransferId = @MaterialTransferId
+
+OUTER APPLY
+(
+    SELECT SUM(M2.Qty) AS UsedQty
+    FROM TRN.SalesOrderColorSizeMatrix M2
+    WHERE M2.SalesOrderId = FC.SalesOrderId
+      AND M2.ColorId = FC.CharacteristicsValueId
+      AND M2.SizeId = SC.CharacteristicsValueId
+      AND (
+            @MaterialTransferId IS NULL
+            OR M2.MaterialTransferId <> @MaterialTransferId
+          )
+) OT
+WHERE M.MaterialTransferId = @MaterialTransferId
+ORDER BY FC.[Sequence], SC.[Sequence];";
+
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public IEnumerable<object> GetColorSizeMatrixCarton(string materialTransferId)
+        {
+            try
+            {
+
+                string sql = @"Select C.*,E.EmployeeName PackedBy from [dbo].[ColorSizeMatrixCarton] C
+LEFT JOIN dbo.EmployeeInformation E ON E.Systemid=C.PackedById
+Where MaterialTransferId='"+ materialTransferId + "'";
+
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
     }
 }
