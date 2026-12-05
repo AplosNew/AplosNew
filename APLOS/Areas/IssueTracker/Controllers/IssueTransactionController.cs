@@ -1520,6 +1520,8 @@ namespace Aplos.Areas.IssueTracker.Controllers
         [HttpPost]
         public JsonResult Edit(IssueTransaction model)
         {
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+            model.CompanyId = identity.CompanyId;
             issueTransactionId = model.Id;
             _issueTransactionService.Update(model);
             return Json(new { IssueTransaction = model, Message = AplosMessage.Updated });

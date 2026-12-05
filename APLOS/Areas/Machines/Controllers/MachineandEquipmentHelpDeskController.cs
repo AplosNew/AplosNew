@@ -71,10 +71,8 @@ namespace Aplos.Areas.Machines.Controllers
                 strkey = column + " like '%" + value + "%'";
 
             var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
-            string sql = @"select  * from (SELECT TT.*,E.EmployeeName ResponsiblePerson,SD.UserName MachineCategory FROM dbo.MachineandEquipmentHelpDesk TT
-LEFT JOIN dbo.EmployeeInformation E ON E.SystemId=TT.ResponsiblePersonId
+            string sql = @"select  * from (SELECT TT.*,SD.UserName MachineCategory FROM dbo.MachineandEquipmentHelpDesk TT
 LEFT JOIN hkp.MachineCategory SD ON SD.Id=TT.MachineCategoryId) AS TEMP WHERE " + strkey + "";
-
             return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
         }
 
@@ -191,8 +189,8 @@ LEFT JOIN hkp.MachineCategory SD ON SD.Id=TT.MachineCategoryId) AS TEMP WHERE " 
             }
         }
 
-        [HttpPost]
-        public ActionResult DeleteResPerson(string id)
+        [HttpPost, Authorize]
+        public ActionResult DeleteMEHDResPerson(string id)
         {
             try
             {
@@ -215,6 +213,79 @@ LEFT JOIN hkp.MachineCategory SD ON SD.Id=TT.MachineCategoryId) AS TEMP WHERE " 
             }
         }
 
+        [HttpPost,Authorize]
+        public JsonResult CreateMEHDResPerson(List<Dictionary<string, object>> data, string masterId)
+        {
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+            ConnectionManager.DAL.ConManager objCon;
+            DataSet dsEntity;
+            try
+            {
+
+                #region Entity 
+                objCon = new ConnectionManager.DAL.ConManager("1");
+                objCon.OpenDataSetThroughAdapter("SELECT * FROM dbo.MachineandEquipmentHelpDeskResponsiblePerson Where MachineandEquipmentHelpDeskId='"+ masterId + "'", out dsEntity, false, "1");
+                if (data != null)
+                {
+                    foreach (var item in data)
+                    {
+                        DataView dv = new DataView(dsEntity.Tables[0]);
+                        dv.RowFilter = "Id='" + Convert.ToInt64(item["Id"]) + "' AND EmpSystemId='" + item["EmpSystemId"] + "'";
+
+                        if (dv.Count == 0)
+                        {
+                            AddNewRow(dsEntity.Tables[0], item);
+                        }
+                        else
+                        {
+                            DataRow drmo = dv[0].Row;
+                            EditRow(drmo, item);
+                        }
+                    }
+                }
+
+                #endregion
+
+                clsStaticInfo obj = new clsStaticInfo();
+                obj.SaveDataSets(dsEntity);
+
+                return Json(new { Error = false, Message = AplosMessage.Success });
+
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+        [HttpGet, Authorize]
+        public ActionResult GetMEHDResPersonList(string masterId)
+        {
+            string CmdText = @"SELECT SSU.*,EI.EmployeeName,EI.CompanyId,EI.PlantId,EI.GroupId,EI.EmployeeCode
+                                      ,EI.BudgetCode,E.UserName EntityName,D.UserName Designation,
+                                      PR.UserName PositionName,DEG.UserName GivenDesignation,DEPT.UserName Department,S.UserName Section,SS.UserName SubSection
+                                      ,PL.UserName Plant,LDEG.UserName LegalDesignation, L.UserName Line,EI.EmpPicPath,EI.EmployeeStatus,C.UserName Company
+									  FROM dbo.MachineandEquipmentHelpDeskResponsiblePerson SSU
+									  LEFT JOIN dbo.EmployeeInformation EI on ei.SystemId=ssu.EmpSystemId
+                                      LEFT JOIN MST.ManpowerBudget PMB ON EI.BudgetCode=PMB.Id
+                                      LEFT JOIN ORG.Position PR ON PMB.PositionId=PR.Id
+                                      LEFT JOIN ORG.Entity E ON PMB.EntityId=E.Id
+                                      LEFT JOIN ORG.Section S ON S.Id=PR.SectionId
+                                      LEFT JOIN ORG.SubSection SS ON SS.Id=PR.SubSectionId
+                                      LEFT JOIN HKP.Designation D ON PR.DesignationId=D.Id
+                                      LEFT JOIN ORG.Department DEPT ON PR.DepartmentId=DEPT.Id
+                                      LEFT JOIN ORG.Plant PL ON PL.Id=EI.PlantId
+                                      LEFT JOIN ORG.Company C ON C.Id=EI.CompanyId
+                                      LEFT JOIN ORG.Line L ON L.Id=PMB.LineId
+                                      LEFT JOIN HKP.Designation DEG ON EI.GivenDesignationId=DEG.Id
+                                      LEFT JOIN HKP.LegalDesignation LDEG ON EI.LegalDesignationId=LDEG.Id
+                                      Where SSU.MachineandEquipmentHelpDeskId='" + masterId + @"'
+									  ORDER BY EI.EmployeeStatus";
+            var jsondata = Json(_sqlRepository.GetDataCollection(CmdText), JsonRequestBehavior.AllowGet);
+            jsondata.MaxJsonLength = int.MaxValue;
+            return jsondata;
+        }
+
         [HttpPost]
         public JsonResult CreateResPerson(List<Dictionary<string, object>> data)
         {
@@ -226,7 +297,7 @@ LEFT JOIN hkp.MachineCategory SD ON SD.Id=TT.MachineCategoryId) AS TEMP WHERE " 
 
                 #region Entity 
                 objCon = new ConnectionManager.DAL.ConManager("1");
-                objCon.OpenDataSetThroughAdapter("SELECT * FROM dbo.MachineandEquipmentHelpDeskResponsiblePerson", out dsEntity, false, "1");
+                objCon.OpenDataSetThroughAdapter("SELECT * FROM dbo.MachineandEquipmentHelpDeskResponsiblePersonSetting", out dsEntity, false, "1");
                 if (data != null)
                 {
                     foreach (var item in data)
@@ -268,7 +339,7 @@ LEFT JOIN hkp.MachineCategory SD ON SD.Id=TT.MachineCategoryId) AS TEMP WHERE " 
                 DataSet dsMaster;
                 ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
 
-                con.OpenDataSetThroughAdapter("select * from dbo.MachineandEquipmentHelpDeskResponsiblePerson where Id='" + data["Id"] + "'", out dsMaster, false, "1");
+                con.OpenDataSetThroughAdapter("select * from dbo.MachineandEquipmentHelpDeskResponsiblePersonSetting where Id='" + data["Id"] + "'", out dsMaster, false, "1");
 
                 string _Id = "";
 
@@ -303,7 +374,7 @@ LEFT JOIN hkp.MachineCategory SD ON SD.Id=TT.MachineCategoryId) AS TEMP WHERE " 
                                       ,EI.BudgetCode,E.UserName EntityName,D.UserName Designation,
                                       PR.UserName PositionName,DEG.UserName GivenDesignation,DEPT.UserName Department,S.UserName Section,SS.UserName SubSection
                                       ,PL.UserName Plant,LDEG.UserName LegalDesignation, L.UserName Line,EI.EmpPicPath,EI.EmployeeStatus,C.UserName Company
-									  FROM dbo.MachineandEquipmentHelpDeskResponsiblePerson SSU
+									  FROM dbo.MachineandEquipmentHelpDeskResponsiblePersonSetting SSU
 									  LEFT JOIN dbo.EmployeeInformation EI on ei.SystemId=ssu.EmpSystemId
                                       LEFT JOIN MST.ManpowerBudget PMB ON EI.BudgetCode=PMB.Id
                                       LEFT JOIN ORG.Position PR ON PMB.PositionId=PR.Id
@@ -322,6 +393,7 @@ LEFT JOIN hkp.MachineCategory SD ON SD.Id=TT.MachineCategoryId) AS TEMP WHERE " 
             jsondata.MaxJsonLength = int.MaxValue;
             return jsondata;
         }
+
         #endregion
 
         #region RPCategory
