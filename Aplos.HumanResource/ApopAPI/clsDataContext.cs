@@ -15265,6 +15265,9 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
 
 
+
+
+
         public string UpdateMachineIssue(
     IEnumerable<MachineIssueControl> DataToUpdate,
     string UpdateType)
@@ -15364,6 +15367,77 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                     "UpdateMachineIssue failed: " + ex.Message, ex);
             }
         }
+
+
+        //   Notification 
+
+
+        #region Notification
+
+        public string SaveUserDeviceToken(
+     IEnumerable<UserDeviceTokenControl> DataToSave)
+        {
+            try
+            {
+                if (DataToSave == null)
+                    throw new ArgumentNullException(
+                        nameof(DataToSave), "UserDeviceToken data is null.");
+
+                List<UserDeviceTokenControl> items = DataToSave.ToList();
+
+                if (items.Count == 0)
+                    return "";
+
+                string tableName = "dbo.UserDeviceToken";
+
+                ConnectionManager.DAL.ConManager con =
+                    new ConnectionManager.DAL.ConManager("1");
+
+                // ------------------------------------------
+                // 1. Prepare ToolIssueControl Dataset
+                // ------------------------------------------
+
+                DataSet dsMaster;
+
+                con.OpenDataSetThroughAdapter(
+                    "SELECT * FROM " + tableName + " WHERE 1=2",
+                    out dsMaster,
+                    false,
+                    "1");
+
+                if (dsMaster.Tables.Count == 0)
+                    throw new Exception("UserId table not found.");
+
+                foreach (UserDeviceTokenControl item in items)
+                {
+                    if (string.IsNullOrWhiteSpace(item.UserId))
+                        throw new Exception("MachineMasterId is required.");
+
+                    DataRow dr = dsMaster.Tables[0].NewRow();
+
+                    // Id is IDENTITY, so do not assign it.
+
+                    dr["UserId"] = item.UserId.Trim();
+                    dr["DeviceToken"] = item.DeviceToken.Trim();
+                    dr["Platform"] = item.Platform.Trim();
+
+                    dsMaster.Tables[0].Rows.Add(dr);
+                }
+
+                // Save issue records.
+                clsStaticInfo info = new clsStaticInfo();
+
+                info.SaveDataSets(dsMaster);
+
+                return "UserDeviceToken successfully.";
+            }
+            catch (Exception)
+            {
+                throw;
+            }
+        }
+
+        #endregion Notification
 
 
 
@@ -17917,6 +17991,19 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
         public string AddedDate { get; set; }
         public string UpdatedBy { get; set; }
         public string UpdatedDate { get; set; }
+
+    }
+
+
+    public class UserDeviceTokenControl
+    {
+        public string Id { get; set; }
+        public string UserId { get; set; }
+        public string DeviceToken { get; set; }
+        public string Platform { get; set; }
+        public string IsActive { get; set; }
+        public string AddedDate { get; set; }
+        public string UpdatedDate { get; set; }\
 
     }
 

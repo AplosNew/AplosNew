@@ -3925,6 +3925,20 @@ where MI.IsClosed = '0'  and MI.ResponsiblePersonId is null "));
         }
 
         [HttpPost]
+        public string SaveUserDeviceToken([FromBody] IEnumerable<UserDeviceTokenControl> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.SaveUserDeviceToken(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+        [HttpPost]
         public string UpdateMachineIssue([FromBody] IEnumerable<MachineIssueControl> DataToSave , string UpdateType)
         {
             try
