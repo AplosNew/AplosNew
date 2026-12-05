@@ -15418,7 +15418,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                     dr["Remarks"] = item.Remarks ?? "";
 
                     // Your database column is NOT NULL.
-                    dr["ReturnDateTime"] = new DateTime(1900, 1, 1);
+                    //dr["ReturnDateTime"] = new DateTime(1900, 1, 1);
 
                     dr["AddedBy"] = item.AddedBy ?? "";
                     dr["AddedDate"] = DateTime.Now;
