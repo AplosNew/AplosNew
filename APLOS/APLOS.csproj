@@ -2013,6 +2013,7 @@
     <Content Include="Areas\HumanResource\Scripts\manpowerBudgetReportController.js" />
     <Content Include="Areas\HumanResource\Scripts\otApproveController.js" />
     <Content Include="Areas\HumanResource\Scripts\WeeklyStatusController.js" />
+    <Content Include="Areas\IE\Scripts\dailyBulletinManpowerController.js" />
     <Content Include="Areas\IE\Scripts\IncentiveTypeController.js" />
     <Content Include="Areas\Machines\Scripts\ToolMasterController.js" />
     <Content Include="Areas\Machines\Scripts\RPCategoryController.js" />
@@ -5190,6 +5191,7 @@
     <Content Include="Areas\Machines\Views\MachineandEquipmentHelpDesk\HandToolIssue.cshtml" />
     <Content Include="Areas\Machines\Views\MachineandEquipmentHelpDesk\ToolMasterSetup.cshtml" />
     <Content Include="Areas\Products\Views\GatePassRegister\GatePassReasonMaster.cshtml" />
+    <Content Include="Areas\IE\Views\Bulletin\DailyBulletinManpower.cshtml" />
     <None Include="Areas\Products\Views\InventoryReceive\Aplos.cshtml" />
     <Content Include="Areas\Accounts\Views\SalaryDisbursement\Aplos.cshtml" />
     <Content Include="POPResources\Templates\IssueWithReqPOGRNReport20181.docx" />

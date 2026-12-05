@@ -1,0 +1,123 @@
+﻿<togglable name="Daily Bulletin Manpower"></togglable>
+
+<div class="form-elements form-horizontal" ng-form id="dailyBulletinManpower" name="dailyBulletinManpowerForm">
+    <div class="col-xs-12 col-sm-6 col-md-6 form-horizontal">
+        <div class="form-group" show-errors>
+            <label class="col-sm-4 control-label">Target Date<sup>*</sup></label>
+            <div class="col-sm-8 show-message">
+                <input type="text" name="TargetDate" ng-model="header.TargetDate" datepicker class="form-control" required tabindex="1">
+            </div>
+        </div>
+    </div>
+    <div class="clearfix"></div>
+    <div class="col-xs-12 col-sm-6 col-md-6">
+        <ul class="list-inline text-left">
+            <li><button class="btn single-btn" ng-click="GetDetailList()"><i class="glyphicon glyphicon-search"></i> Load</button></li>
+            <li><button class="btn single-btn" ng-click="openPopupAngular('styleNoPopUp')"><i class="glyphicon glyphicon-search"></i> Select Style No</button></li>
+            @*<li><button class="btn single-btn" ng-click="addRow()"><i class="glyphicon glyphicon-plus"></i> Add Row</button></li>*@
+        </ul>
+    </div>
+
+    <div class="col-xs-12 col-sm-6 col-md-6">
+        <div class="common-btn">
+            <ul class="list-inline text-Right">
+                <li><button ng-click="DailyBulletinManpowerReport();" class="btn" tabindex="2"><i class="glyphicon glyphicon-cloud-download"></i> Download</button></li>
+            </ul>
+        </div>
+    </div>
+    <div class="clearfix"></div>
+    <div class="table-responsive modal-table">
+        <table class="table table-striped table-bordered">
+            <thead>
+                <tr>
+                    <th>Style No<sup>*</sup></th>
+                    <th class="text-right">MCRun</th>
+                    <th class="text-right">SMV</th>
+                    <th class="text-right">OP</th>
+                    <th class="text-right">Required Man Power</th>
+                    <th class="text-right">Operator</th>
+                    <th class="text-right">Helper</th>
+                    <th class="text-right">Iron</th>
+                    <th class="text-right">Achieve</th>
+                    <th class="text-right">Yesterday Committed Target</th>
+                    <th class="text-right">Working Hour</th>
+                    <th class="text-right">Today Forecast Target</th>
+                    <th class="text-right">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr ng-if="!detailList.length">
+                    <td colspan="10" class="text-center text-muted">No rows yet. Use the Select button to pick a Style No from the list.</td>
+                </tr>
+                <tr ng-repeat="x in detailList">
+                    <td><input type="text" class="form-control" ng-model="x.StyleNo" maxlength="50" readonly></td>
+                    <td><input type="text" class="form-control" ng-model="x.MCRun" maxlength="50" readonly></td>
+                    <td><input type="text" class="form-control" ng-model="x.SMV" maxlength="50" readonly></td>
+                    <td><input type="text" class="form-control" ng-model="x.OP" maxlength="50" readonly></td>
+                    <td><input type="text" class="form-control text-right" ng-model="x.RequiredManPower" n-decimals="2" autocomplete="off"></td>
+                    <td><input type="text" class="form-control text-right" ng-model="x.Operator" n-decimals="2" autocomplete="off"></td>
+                    <td><input type="text" class="form-control text-right" ng-model="x.Helper" n-decimals="2" autocomplete="off"></td>
+                    <td><input type="text" class="form-control text-right" ng-model="x.IRON" n-decimals="2" autocomplete="off"></td>
+                    <td><input type="text" class="form-control text-right" ng-model="x.Achieve" n-decimals="2" autocomplete="off"></td>
+                    <td><input type="text" class="form-control text-right" ng-model="x.YesterdayCommittedTarget" n-decimals="2" autocomplete="off"></td>
+                    <td><input type="text" class="form-control text-right" ng-model="x.WorkingHour" n-decimals="2" autocomplete="off"></td>
+                    <td><input type="text" class="form-control text-right" ng-model="x.TodayForecastTarget" n-decimals="2" autocomplete="off"></td>
+                    <td class="text-right">
+                        <button ng-click="removeRow($index)" class="btn btn-action tooltip-here" data-placement="top" title="Remove">
+                            <i class="glyphicon glyphicon-remove"></i>
+                        </button>
+                    </td>
+                </tr>
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="3" class="text-right">Total</td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'RequiredManPower' }}</b></td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'Operator' }}</b></td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'Helper' }}</b></td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'IRON' }}</b></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <div class="common-btn">
+        <ul class="list-inline text-right">
+            <li><button ng-click="Save();" class="btn" ng-disabled="!detailList.length" tabindex="2"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button></li>
+            <li><button ng-click="Clear();" class="btn" tabindex="3"><i class="glyphicon glyphicon-refresh"></i> Clear</button></li>
+        </ul>
+    </div>
+</div>
+
+    <div class="modal site-modal" id="styleNoPopUp" role="dialog" data-backdrop="static">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    Style List
+                    <button type="button" class="close" ng-click="closePopup('styleNoPopUp');">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted">Double-click a row to add it to the grid. The list stays open so you can add more. Rows added: <b>{{detailList.length}}</b></p>
+                    <div class="content-container-fluid" style="color:black;">
+                        <div style="color: black;" id="GridstyleNoPopUp" ej-grid e-actioncomplete="syncfusiongriddatabound" e-datasource="popupList" e-gridlines="vertical" e-allowfiltering="true" e-allowpaging="true" e-allowsorting="true"
+                             e-recorddoubleclick="setStyleNoData" e-allowselection="true" e-filtersettings-filterType="excel">
+                            <div e-columns>
+                                <div e-column e-type="string" e-field="StyleNo" e-headertext="Style No" e-width="80"></div>
+                                <div e-column e-type="string" e-field="MCRun" e-headertext="MCRun" e-width="80"></div>
+                                <div e-column e-type="string" e-field="SMV" e-headertext="SMV" e-width="80"></div>
+                                <div e-column e-type="string" e-field="OP" e-headertext="OP" e-width="80"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer common-btn">
+                    <button type="button" class="btn" ng-click="closePopup('styleNoPopUp');"><i class="glyphicon glyphicon-folder-close"></i> Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
