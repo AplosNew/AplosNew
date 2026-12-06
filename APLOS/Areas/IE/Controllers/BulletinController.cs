@@ -224,17 +224,56 @@ namespace Aplos.Areas.IE.Controllers
 
         #region DailyBulletinManPower
         [HttpGet, Authorize]
-        public ActionResult GetStyleNoList()
+        public ActionResult GetStyleNoList(string date)
         {
-            return Json(new { Rows = _sqlRepository.GetDataCollection(@"select  MOI.BuyerReferenceNo StyleNo,PDC.Id ProducitonBulletinCalculationId
-,PDC.TotalManpower MCRun,PDC.TotalSPT SMV,PDC.MCtotalMP OP,PDC.NonMCtotalMP HP
-FROM trn.MasterOrderItem MOI 
-LEFT JOIN TRN.SalesOrder SO ON SO.MasterOrderItemId=MOI.Id
-LEFT JOIN TRN.ProductionOrderdetail POD ON POD.SalesOrderId=SO.Id
-LEFT JOIN trn.ProductionBulletinTemplate PBT ON PBT.ProductionOrderId=POD.ProductionOrderId
-LEFT JOIN TRN.ProductionBulletinTemplateMaster PBTM ON PBTM.ProductionBulletinTemplateId=PBT.Id
-LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.ProductionBulletinTemplateMasterId=PBTM.Id
-WHERE PDC.Id<>'' ORDER BY MOI.BuyerReferenceNo", null) }, JsonRequestBehavior.AllowGet);
+            return Json(new { Rows = _sqlRepository.GetDataCollection(@"
+--select  MOI.BuyerReferenceNo StyleNo,PDC.Id ProducitonBulletinCalculationId
+--,PDC.TotalManpower MCRun,PDC.TotalSPT SMV,PDC.MCtotalMP OP,PDC.NonMCtotalMP HP
+--FROM trn.MasterOrderItem MOI 
+--LEFT JOIN TRN.SalesOrder SO ON SO.MasterOrderItemId=MOI.Id
+--LEFT JOIN TRN.ProductionOrderdetail POD ON POD.SalesOrderId=SO.Id
+--LEFT JOIN trn.ProductionBulletinTemplate PBT ON PBT.ProductionOrderId=POD.ProductionOrderId
+--LEFT JOIN TRN.ProductionBulletinTemplateMaster PBTM ON PBTM.ProductionBulletinTemplateId=PBT.Id
+--LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.ProductionBulletinTemplateMasterId=PBTM.Id
+--WHERE PDC.Id<>'' ORDER BY MOI.BuyerReferenceNo
+
+SELECT P.Id,P.ProductionOrderId,FORMAT(P.ProductionDate,'dd-MMM-yyyy') ProductionDate, P.Quantity Achieve
+								 ,PD.BuyerOrder StyleNo,WCM.UserName Line,PD.ProducitonBulletinCalculationId
+,PD.MCRun,PD.SMV,PD.OP,PD.HP
+                                 FROM TRN.ProductionSummary P
+                                 LEFT JOIN HKP.ProductionBookingPeriod PBP ON PBP.Id=P.ProductionBookingPeriodId
+								 LEFT JOIN SCS.WorkCenterMaster WCM ON WCM.Id=P.WorkCenterMasterId
+                                 LEFT JOIN TRN.ProductionOrder PO ON PO.Id=P.ProductionOrderId
+	                             LEFT JOIN  (select distinct POD.ProductionOrderId
+								    ,Buyer=  REPLACE(REPLACE(
+										            STUFF((select distinct ','+XB.UserName from 
+	                                                    trn.SalesOrder XSO 
+		                                                    JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+		                                                    left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
+		                                                    left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
+		                                                    left outer join [HKP].Buyer XB on XB.Id=XMO.BuyerId
+			                                                where pod.ProductionOrderId=Xpod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+										                            ,'&amp;','&'), 'amp;', '')	
+								
+                                ,BuyerOrder = REPLACE(REPLACE(
+										 STUFF((select distinct ','+XMOI.BuyerReferenceNo from 
+																			trn.MasterOrder XMOI 	 
+								                                INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id	 
+								                                INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id  
+								                                INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id                                                
+							                                where podx.ProductionOrderId=pod.ProductionOrderId	for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+								                		,'&amp;','&'), 'amp;', '')
+								,PDC.Id ProducitonBulletinCalculationId
+								,PDC.TotalManpower MCRun,PDC.TotalSPT SMV,PDC.MCtotalMP OP,PDC.NonMCtotalMP HP
+								FROM TRN.SalesOrder SO
+							    LEFT JOIN  TRN.ProductionOrderDetail POD ON POD.SalesOrderId=SO.Id
+								LEFT JOIN trn.ProductionBulletinTemplate PBT ON PBT.ProductionOrderId=POD.ProductionOrderId
+								LEFT JOIN TRN.ProductionBulletinTemplateMaster PBTM ON PBTM.ProductionBulletinTemplateId=PBT.Id
+								LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.ProductionBulletinTemplateMasterId=PBTM.Id
+								     ) PD ON PD.ProductionOrderId=PO.Id
+                                 WHERE 
+								  P.ProductionDate='"+ date + @"'  
+								 Order BY ISNULL(WCM.UserName,'')", null) }, JsonRequestBehavior.AllowGet);
         }
 
         [HttpPost, Authorize]
@@ -574,8 +613,8 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             var cmdText = @"DECLARE @ReportDate DATE = '" + reportDate.ToString("yyyy-MM-dd") + @"';
 SELECT
      [LineNo]         =DBM.Line
-    ,FloorNo          =NULL --ISNULL(FL.UserName, '')
-    ,NoOfDays         =0 --ISNULL(ND.NoOfDays, 0)
+    ,FloorNo          = NULL --ISNULL(FL.UserName, '')
+    ,NoOfDays         = ISNULL(DBM.NoOfDays, 0)
     ,MCRun            = ISNULL(DBM.Operator, 0)
     ,SMV              = ISNULL(PDC.TotalSPT, 0)
     ,Bulletin_OP      = ISNULL(PDC.MCtotalMP, 0)
