@@ -459,36 +459,14 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         });
     };
 
-    //$scope.validateQty = function (cell) {
-
-    //    console.log("Cell:", cell);
-    //    console.log("Input Qty:", cell.qty);
-
-    //    var qty = Number(cell.qty);
-
-    //    if (isNaN(qty) || cell.qty === null || cell.qty === '') {
-    //        cell.qty = 0;
-    //        return;
-    //    }
-
-    //    var availableQty = Number(cell.availableQty || 0);
-
-    //    if (qty < 0) {
-    //        cell.qty = 0;
-    //        ShowResult("Qty cannot be negative.", "failure");
-    //        return;
-    //    }
-
-    //    if (qty > availableQty) {
-
-    //        cell.qty = availableQty;
-
-    //        ShowResult(
-    //            "Maximum available Qty is " + availableQty,
-    //            "failure"
-    //        );
-    //    }
-    //};
+    $scope.getColor = function (item) {
+        var v = item;
+        if (v === 1 || v === '1' || v === true) {
+            return 'filled';
+        } else {
+            return 'empty';
+        }
+    };
 
 
     $scope.validateQty = function (cell) {
