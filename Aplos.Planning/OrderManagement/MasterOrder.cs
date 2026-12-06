@@ -3110,5 +3110,81 @@ Where MaterialTransferId='"+ materialTransferId + "'";
             }
         }
 
+        public IEnumerable<object> GetMatrixCartonList(string masterId)
+        {
+            try
+            {
+                string sql = @"SELECT 
+    Customer = STUFF((
+     SELECT DISTINCT ', ' + P.UserName
+     FROM [TRN].[SalesOrderColorSizeMatrix] D2
+     LEFT JOIN TRN.SalesOrder S ON S.Id=D2.SalesOrderId
+     LEFT JOIN TRN.MasterOrderItem MI ON MI.Id = S.MasterOrderItemId
+    LEFT JOIN TRN.MasterOrder MO ON MO.Id = MI.MasterOrderId
+    LEFT JOIN HKP.Party P ON P.Id = MO.PartyId
+     WHERE D2.MaterialTransferId = R.MaterialTransferId
+     FOR XML PATH('')
+ ), 1, 1, ''),
+ SOId = STUFF((
+     SELECT DISTINCT ', ' + D2.SalesOrderId
+     FROM [TRN].[SalesOrderColorSizeMatrix] D2
+     WHERE D2.MaterialTransferId = R.MaterialTransferId
+     FOR XML PATH('')
+ ), 1, 1, ''),
+    R.NoOfCarton,
+    R.CartonRefNo,
+ NoOfPcs = (
+    SELECT TOP 1 CG.NoOfPcs
+    FROM dbo.CartonGeneration CG
+    WHERE CG.ColorSizeMatrixCartonId = R.Id
+    ORDER BY CG.CartonNo DESC
+),
+
+ColorSize = STUFF((
+    SELECT
+        ' | ' + X.Color + '-' + X.Sizes
+    FROM
+    (
+        SELECT
+            M.ColorId,
+            FCV.UserName AS Color,
+            Sizes = STUFF((
+                SELECT DISTINCT
+                    ',' + SCV2.UserName
+                FROM TRN.SalesOrderColorSizeMatrix M2
+                INNER JOIN HKP.CharacteristicsValue SCV2
+                    ON SCV2.Id = M2.SizeId
+                WHERE M2.MaterialTransferId = R.MaterialTransferId
+                  AND M2.ColorId = M.ColorId
+                FOR XML PATH(''), TYPE
+            ).value('.', 'NVARCHAR(MAX)'), 1, 1, '')
+        FROM TRN.SalesOrderColorSizeMatrix M
+        INNER JOIN HKP.CharacteristicsValue FCV
+            ON FCV.Id = M.ColorId
+        WHERE M.MaterialTransferId = R.MaterialTransferId
+        GROUP BY M.ColorId, FCV.UserName
+    ) X
+    FOR XML PATH(''), TYPE
+).value('.', 'NVARCHAR(MAX)'), 1, 3, ''),
+
+PackRef=R.Id+'-',
+PackSeq = STUFF((
+    SELECT ', ' +CAST(CG.CartonNo as varchar(100))
+        FROM dbo.CartonGeneration CG
+        WHERE CG.ColorSizeMatrixCartonId = R.Id
+        ORDER BY CG.CartonNo DESC
+        FOR XML PATH(''), TYPE
+    ).value('.', 'NVARCHAR(MAX)'), 1, 1, '')
+FROM dbo.ColorSizeMatrixCarton R
+LEFT JOIN dbo.MaterialTransfer M ON R.MaterialTransferId = M.Id
+WHERE R.Id='"+ masterId + "'";
+
+                return _sqlRepository.GetDataCollection(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
     }
 }

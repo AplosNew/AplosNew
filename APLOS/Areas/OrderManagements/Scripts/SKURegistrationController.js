@@ -72,6 +72,7 @@ function SKURegistrationController(cboService, $window, commonMessage, $scope, $
     $scope.Get = function (args) {
         $scope.ModelNew = Object.assign({}, args.data);
         getSavedSalesOrderData($scope.ModelNew.Id);
+        $scope.comboList = [];
         $scope.Action = 'Update';
         if (!$rootScope.isCollapsed) {
             $rootScope.toggle();
