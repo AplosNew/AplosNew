@@ -61,6 +61,7 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
             row.MCRun = datarow.MCRun;
             row.SMV = datarow.SMV;
             row.OP = datarow.OP;
+            row.HP = datarow.HP;
             $scope.detailList.push(row);
         });
     };

@@ -227,7 +227,7 @@ namespace Aplos.Areas.IE.Controllers
         public ActionResult GetStyleNoList()
         {
             return Json(new { Rows = _sqlRepository.GetDataCollection(@"select  MOI.BuyerReferenceNo StyleNo,PDC.Id ProducitonBulletinCalculationId
-,PDC.TotalManpower MCRun,PDC.TotalSPT SMV,PDC.MCtotalMP OP,PDC.MCtotalMP HP,PDC.NonMCtotalMP Iron,PDC.MCtotalspt
+,PDC.TotalManpower MCRun,PDC.TotalSPT SMV,PDC.MCtotalMP OP,PDC.NonMCtotalMP HP
 FROM trn.MasterOrderItem MOI 
 LEFT JOIN TRN.SalesOrder SO ON SO.MasterOrderItemId=MOI.Id
 LEFT JOIN TRN.ProductionOrderdetail POD ON POD.SalesOrderId=SO.Id
@@ -240,7 +240,7 @@ WHERE PDC.Id<>'' ORDER BY MOI.BuyerReferenceNo", null) }, JsonRequestBehavior.Al
         [HttpPost, Authorize]
         public ActionResult GetBulletinManpowerList(string targetDate)
         {
-            string sql = @"SELECT DBM.*,PDC.MCtotalMP OP,PDC.TotalManpower [MCRun],PDC.TotalSPT SMV from [dbo].[DailyBulletinManpower] DBM 
+            string sql = @"SELECT DBM.*,PDC.MCtotalMP OP,PDC.NonMCtotalMP HP,PDC.TotalManpower [MCRun],PDC.TotalSPT SMV from [dbo].[DailyBulletinManpower] DBM 
 LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBulletinCalculationId WHERE " + "DBM.[TargetDate]='" + SqlEsc(targetDate) + "'" + " ORDER BY DBM.Id";
             return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
         }
@@ -414,26 +414,24 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
 
         private void BuildDailyBulletinManpowerSheet(IWorksheet sheet, ReportUtility reportUtility, DataTable dt, DateTime reportDate, string userName)
         {
-            // ---- কলাম নম্বর (স্ক্রিনশটের ক্রম) -----------------------------------
+            // ---- কলাম নম্বর ----
             const int cLine = 1, cStyle = 2, cDays = 3, cMc = 4, cSmv = 5;
-            const int cBOp = 6, cBHp = 7, cBIron = 8, cReq = 9;
-            const int cPOp = 10, cPHp = 11, cPIron = 12, cPTot = 13;
-            const int cSOp = 14, cSHp = 15, cSIron = 16;
-            const int cAch = 17, cYes = 18, cWh1 = 19, cToday = 20;
-            const int cWh2 = 21, cAlloc = 22;
+            const int cBOp = 6, cBHp = 7, cReq = 8;
+            const int cPOp = 9, cPHp = 10, cPTot = 11;
+            const int cSOp = 12, cSHp = 13;
+            const int cAch = 14, cYes = 15, cWh1 = 16, cToday = 17;
+            const int cWh2 = 18, cAlloc = 19;
             const int colLast = cAlloc;
 
-            const int hdr1 = 4, hdr2 = 5;      // দুই লেয়ারের হেডার
+            const int hdr1 = 4, hdr2 = 5;
             int row = hdr2 + 1;
 
-            // ---- হেডার ---------------------------------------------------------
-            // একক হেডার: দুই রো merge
+            // ---- হেডার ----
             Action<int, string, int> single = (col, text, width) =>
             {
                 reportUtility.SetHeaderText(ref sheet, hdr1, col, text, width);
                 sheet.Range[hdr1, col, hdr2, col].Merge();
             };
-            // গ্রুপ হেডার: কয়েকটি কলাম জুড়ে merge, নিচে সাব-হেডার
             Action<int, int, string, string[]> group = (fromCol, toCol, text, subs) =>
             {
                 reportUtility.SetHeaderText(ref sheet, hdr1, fromCol, text, 8);
@@ -443,16 +441,15 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             };
 
             single(cLine, "Line", 6);
-            single(cStyle, "Style", 10);
+            single(cStyle, "Style", 15);
             single(cDays, "No Of Day", 7);
             single(cMc, "M/C Run", 7);
             single(cSmv, "SMV", 8);
-            group(cBOp, cBIron, "Bulletin M/P", new[] { "Op", "Hp", "Iron" });
+            group(cBOp, cBHp, "Bulletin M/P", new[] { "Op", "Hp" });
             single(cReq, "Total rqd manpower", 10);
-            group(cPOp, cPIron, "Present M/P", new[] { "Op", "Hp", "Iron" });
+            group(cPOp, cPHp, "Present M/P", new[] { "Op", "Hp" });
             single(cPTot, "Total present", 9);
-            group(cSOp, cSIron, "Short/Excess", new[] { "Op", "Hp", "Iron" });
-            // Target & achievement: Achieve, Yesterday, Working hour, Today focus target
+            group(cSOp, cSHp, "Short/Excess", new[] { "Op", "Hp" });
             reportUtility.SetHeaderText(ref sheet, hdr1, cAch, "Target & achievement", 9);
             sheet.Range[hdr1, cAch, hdr1, cToday].Merge();
             reportUtility.SetHeaderText(ref sheet, hdr2, cAch, "Achieve", 9);
@@ -471,15 +468,9 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             hdrRange.BorderAround(ExcelLineStyle.Thin);
             sheet.Range[hdr2, 1].RowHeight = 28;
 
-            // ---- ডেটা: ফ্লোর অনুযায়ী গ্রুপ (SQL আগেই Floor, Line অনুযায়ী সাজানো) ----
-            // যেসব কলামের যোগফল দেখাবে (স্ক্রিনশট অনুযায়ী)
-            int[] floorSumCols = { cMc, cSmv, cBOp, cBHp, cBIron, cReq, cPOp, cPHp, cPIron, cPTot,
-                                   cSOp, cSHp, cSIron, cAch, cYes, cToday };
-            // গ্র্যান্ড টোটালে M/C Run ও SMV থাকে না
-            int[] grandSumCols = { cBOp, cBHp, cBIron, cReq, cPOp, cPHp, cPIron, cPTot,
-                                   cSOp, cSHp, cSIron, cAch, cYes, cToday };
-
-            var floorTotalRows = new System.Collections.Generic.List<int>();
+            // গ্র্যান্ড টোটালের কলাম (M/C Run ও SMV বাদে)
+            int[] grandSumCols = { cBOp, cBHp, cReq, cPOp, cPHp, cPTot,
+                           cSOp, cSHp, cAch, cYes, cToday };
 
             if (dt == null || dt.Rows.Count == 0)
             {
@@ -489,89 +480,59 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             }
             else
             {
-                var floors = dt.AsEnumerable().GroupBy(r => r["FloorNo"].ToString());   // প্রথম আসার ক্রম বজায় থাকে
-
-                foreach (var fl in floors)
+                int first = row;
+                foreach (DataRow r in dt.Rows)
                 {
-                    // ফ্লোর বার (ধূসর)
-                    reportUtility.SetText(ref sheet, row, 1, fl.Key);
-                    var bar = sheet.Range[row, 1, row, colLast];
-                    bar.Merge();
-                    bar.CellStyle.ColorIndex = ExcelKnownColors.Grey_25_percent;
-                    bar.CellStyle.Font.Bold = true;
-                    bar.CellStyle.Font.Size = 11;
-                    bar.CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
-                    row++;
+                    reportUtility.SetText(ref sheet, row, cLine, r["LineNo"].ToString());
+                    reportUtility.SetText(ref sheet, row, cStyle, r["StyleNo"].ToString());
+                    reportUtility.SetText(ref sheet, row, cDays, DbmToD(r["NoOfDays"]));
+                    reportUtility.SetText(ref sheet, row, cMc, DbmToD(r["MCRun"]));
+                    reportUtility.SetText(ref sheet, row, cSmv, DbmToD(r["SMV"]));
+                    reportUtility.SetText(ref sheet, row, cBOp, DbmToD(r["Bulletin_OP"]));
+                    reportUtility.SetText(ref sheet, row, cBHp, DbmToD(r["Bulletin_HP"]));
+                    reportUtility.SetText(ref sheet, row, cReq, DbmToD(r["TotalRequired"]));
+                    reportUtility.SetText(ref sheet, row, cPOp, DbmToD(r["Present_OP"]));
+                    reportUtility.SetText(ref sheet, row, cPHp, DbmToD(r["Present_HP"]));
+                    reportUtility.SetText(ref sheet, row, cPTot, DbmToD(r["TotalPresent"]));
+                    reportUtility.SetText(ref sheet, row, cSOp, DbmToD(r["Short_Access_OP"]));
+                    reportUtility.SetText(ref sheet, row, cSHp, DbmToD(r["Short_Access_HP"]));
+                    reportUtility.SetText(ref sheet, row, cAch, DbmToD(r["Achieve"]));
+                    reportUtility.SetText(ref sheet, row, cYes, DbmToD(r["YesterdayCommittedTarget"]));
+                    reportUtility.SetText(ref sheet, row, cWh1, DbmToD(r["WorkingHour"]));
+                    reportUtility.SetText(ref sheet, row, cToday, DbmToD(r["TodayForecastTarget"]));
+                    reportUtility.SetText(ref sheet, row, cWh2, DbmToD(r["WorkingHour"]));
+                    reportUtility.SetText(ref sheet, row, cAlloc, r["Allocate_Excess"].ToString());
 
-                    int first = row;
-                    foreach (var r in fl)
-                    {
-                        reportUtility.SetText(ref sheet, row, cLine, r["LineNo"].ToString());
-                        reportUtility.SetText(ref sheet, row, cStyle, r["StyleNo"].ToString());
-                        reportUtility.SetText(ref sheet, row, cDays, DbmToD(r["NoOfDays"]));
-                        reportUtility.SetText(ref sheet, row, cMc, DbmToD(r["MCRun"]));
-                        reportUtility.SetText(ref sheet, row, cSmv, DbmToD(r["SMV"]));
-                        reportUtility.SetText(ref sheet, row, cBOp, DbmToD(r["Bulletin_OP"]));
-                        reportUtility.SetText(ref sheet, row, cBHp, DbmToD(r["Bulletin_HP"]));
-                        reportUtility.SetText(ref sheet, row, cBIron, DbmToD(r["Bulletin_Iron"]));
-                        reportUtility.SetText(ref sheet, row, cReq, DbmToD(r["TotalRequired"]));
-                        reportUtility.SetText(ref sheet, row, cPOp, DbmToD(r["Present_OP"]));
-                        reportUtility.SetText(ref sheet, row, cPHp, DbmToD(r["Present_HP"]));
-                        reportUtility.SetText(ref sheet, row, cPIron, DbmToD(r["Present_Iron"]));
-                        reportUtility.SetText(ref sheet, row, cPTot, DbmToD(r["TotalPresent"]));
-                        reportUtility.SetText(ref sheet, row, cSOp, DbmToD(r["Short_Access_OP"]));
-                        reportUtility.SetText(ref sheet, row, cSHp, DbmToD(r["Short_Access_HP"]));
-                        reportUtility.SetText(ref sheet, row, cSIron, DbmToD(r["Short_Access_Iron"]));
-                        reportUtility.SetText(ref sheet, row, cAch, DbmToD(r["Achieve"]));
-                        reportUtility.SetText(ref sheet, row, cYes, DbmToD(r["YesterdayCommittedTarget"]));
-                        reportUtility.SetText(ref sheet, row, cWh1, DbmToD(r["WorkingHour"]));
-                        reportUtility.SetText(ref sheet, row, cToday, DbmToD(r["TodayForecastTarget"]));
-                        reportUtility.SetText(ref sheet, row, cWh2, DbmToD(r["WorkingHour"]));
-                        reportUtility.SetText(ref sheet, row, cAlloc, r["Allocate_Excess"].ToString());
-
-                        sheet.Range[row, 1, row, colLast].BorderInside(ExcelLineStyle.Hair);
-                        sheet.Range[row, 1, row, colLast].BorderAround(ExcelLineStyle.Hair);
-                        row++;
-                    }
-                    int last = row - 1;
-
-                    // ফ্লোর টোটাল (লাল, বোল্ড) - SUM ফর্মুলা
-                    reportUtility.SetText(ref sheet, row, 1, "Total");
-                    foreach (int c in floorSumCols)
-                        sheet.Range[row, c].FormulaR1C1 = "=SUM(R" + first + "C" + c + ":R" + last + "C" + c + ")";
-                    DbmStyleTotalRow(sheet, row, colLast);
-                    floorTotalRows.Add(row);
+                    sheet.Range[row, 1, row, colLast].BorderInside(ExcelLineStyle.Hair);
+                    sheet.Range[row, 1, row, colLast].BorderAround(ExcelLineStyle.Hair);
                     row++;
                 }
+                int last = row - 1;
 
-                // গ্র্যান্ড টোটাল = ফ্লোর টোটালগুলোর যোগফল (দ্বিগুণ গোনা এড়াতে সরাসরি ডেটা রো নয়)
+                // গ্র্যান্ড টোটাল
                 reportUtility.SetText(ref sheet, row, 1, "Total");
                 foreach (int c in grandSumCols)
-                {
-                    var parts = floorTotalRows.Select(tr => "R" + tr + "C" + c);
-                    sheet.Range[row, c].FormulaR1C1 = "=" + string.Join("+", parts);
-                }
+                    sheet.Range[row, c].FormulaR1C1 = "=SUM(R" + first + "C" + c + ":R" + last + "C" + c + ")";
                 DbmStyleTotalRow(sheet, row, colLast);
                 sheet.Range[row, 1, row, colLast].CellStyle.Font.Size = 11;
                 row++;
             }
 
-            // ---- নম্বর ফরম্যাট ----------------------------------------------------
+            // ---- নম্বর ফরম্যাট ----
             int dataEnd = row - 1;
             Action<int, string> fmt = (c, f) => sheet.Range[hdr2 + 1, c, dataEnd, c].NumberFormat = f;
             fmt(cDays, "0");
             fmt(cMc, "0.0");
             fmt(cSmv, "0.00");
             fmt(cBOp, "0.0"); fmt(cReq, "0.0"); fmt(cPOp, "0.0"); fmt(cPTot, "0.0"); fmt(cSOp, "0.0");
-            fmt(cBHp, "General"); fmt(cBIron, "General"); fmt(cPHp, "General"); fmt(cPIron, "General");
-            fmt(cSHp, "General"); fmt(cSIron, "General");
+            fmt(cBHp, "General"); fmt(cPHp, "General"); fmt(cSHp, "General");
             fmt(cAch, "0"); fmt(cYes, "0"); fmt(cToday, "0");
             sheet.Range[hdr2 + 1, cDays, dataEnd, cWh2].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
             sheet.Range[hdr2 + 1, cLine, dataEnd, cStyle].CellStyle.Font.Bold = true;
 
             sheet.UsedRange.CellStyle.Font.Size = 9;
 
-            // ---- টাইটেল ---------------------------------------------------------
+            // ---- টাইটেল ----
             string lastCol = reportUtility.GetColumnNameForXls(colLast);
             sheet.Range["A1"].RowHeight = 22;
             sheet.Range["A1:" + lastCol + "1"].Merge();
@@ -589,7 +550,6 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
 
             reportUtility.PageSetup(ref sheet, colLast, ExcelPageOrientation.Landscape);
         }
-
         private void DbmStyleTotalRow(IWorksheet sheet, int row, int colLast)
         {
             var rng = sheet.Range[row, 1, row, colLast];
@@ -613,22 +573,19 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             //                          PDC.HelperTotalMP, PDC.IronTotalMP
             var cmdText = @"DECLARE @ReportDate DATE = '" + reportDate.ToString("yyyy-MM-dd") + @"';
 SELECT
-     [LineNo]         =NULL --ISNULL(WC.UserName, '')
+     [LineNo]         =DBM.Line
     ,FloorNo          =NULL --ISNULL(FL.UserName, '')
     ,NoOfDays         =0 --ISNULL(ND.NoOfDays, 0)
     ,MCRun            = ISNULL(DBM.Operator, 0)
     ,SMV              = ISNULL(PDC.TotalSPT, 0)
     ,Bulletin_OP      = ISNULL(PDC.MCtotalMP, 0)
-    ,Bulletin_HP      = ISNULL(PDC.MCtotalMP, 0)
-    ,Bulletin_Iron    = ISNULL(PDC.MCtotalMP, 0)
+    ,Bulletin_HP      = ISNULL(PDC.NonMCtotalMP, 0)
     ,TotalRequired    = ISNULL(DBM.RequiredManPower, 0)
     ,Present_OP       = ISNULL(DBM.Operator, 0)
     ,Present_HP       = ISNULL(DBM.Helper, 0)
-    ,Present_Iron     = ISNULL(DBM.IRON, 0)
-    ,TotalPresent     = ISNULL(DBM.Operator, 0) + ISNULL(DBM.Helper, 0) + ISNULL(DBM.IRON, 0)
+    ,TotalPresent     = ISNULL(DBM.Operator, 0) + ISNULL(DBM.Helper, 0) 
     ,Short_Access_OP   = ISNULL(DBM.Operator, 0) - ISNULL(PDC.MCtotalMP, 0)
-    ,Short_Access_HP   = ISNULL(DBM.Helper, 0)   - ISNULL(PDC.MCtotalMP, 0)
-    ,Short_Access_Iron = ISNULL(DBM.IRON, 0)     - ISNULL(PDC.MCtotalMP, 0)
+    ,Short_Access_HP   = ISNULL(PDC.NonMCtotalMP, 0)   - ISNULL(DBM.Helper, 0)
     ,Achieve                  = ISNULL(DBM.Achieve, 0)
     ,YesterdayCommittedTarget = ISNULL(DBM.YesterdayCommittedTarget, 0)
     ,WorkingHour              = ISNULL(DBM.WorkingHour, 0)
