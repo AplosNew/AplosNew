@@ -15411,7 +15411,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 foreach (UserDeviceTokenControl item in items)
                 {
                     if (string.IsNullOrWhiteSpace(item.UserId))
-                        throw new Exception("MachineMasterId is required.");
+                        throw new Exception("UserId is required.");
 
                     DataRow dr = dsMaster.Tables[0].NewRow();
 

@@ -34,10 +34,11 @@
                     <th class="text-right">MCRun</th>
                     <th class="text-right">SMV</th>
                     <th class="text-right">OP</th>
+                    <th class="text-right">HP</th>
+                    <th class="text-right">Line</th>
                     <th class="text-right">Required Man Power</th>
                     <th class="text-right">Operator</th>
                     <th class="text-right">Helper</th>
-                    <th class="text-right">Iron</th>
                     <th class="text-right">Achieve</th>
                     <th class="text-right">Yesterday Committed Target</th>
                     <th class="text-right">Working Hour</th>
@@ -54,10 +55,11 @@
                     <td><input type="text" class="form-control" ng-model="x.MCRun" maxlength="50" readonly></td>
                     <td><input type="text" class="form-control" ng-model="x.SMV" maxlength="50" readonly></td>
                     <td><input type="text" class="form-control" ng-model="x.OP" maxlength="50" readonly></td>
+                    <td><input type="text" class="form-control" ng-model="x.HP" maxlength="50" readonly></td>
+                    <td><input type="text" class="form-control text-right" ng-model="x.Line" n-decimals="0" autocomplete="off"></td>
                     <td><input type="text" class="form-control text-right" ng-model="x.RequiredManPower" n-decimals="2" autocomplete="off"></td>
                     <td><input type="text" class="form-control text-right" ng-model="x.Operator" n-decimals="2" autocomplete="off"></td>
                     <td><input type="text" class="form-control text-right" ng-model="x.Helper" n-decimals="2" autocomplete="off"></td>
-                    <td><input type="text" class="form-control text-right" ng-model="x.IRON" n-decimals="2" autocomplete="off"></td>
                     <td><input type="text" class="form-control text-right" ng-model="x.Achieve" n-decimals="2" autocomplete="off"></td>
                     <td><input type="text" class="form-control text-right" ng-model="x.YesterdayCommittedTarget" n-decimals="2" autocomplete="off"></td>
                     <td><input type="text" class="form-control text-right" ng-model="x.WorkingHour" n-decimals="2" autocomplete="off"></td>
@@ -111,6 +113,7 @@
                                 <div e-column e-type="string" e-field="MCRun" e-headertext="MCRun" e-width="80"></div>
                                 <div e-column e-type="string" e-field="SMV" e-headertext="SMV" e-width="80"></div>
                                 <div e-column e-type="string" e-field="OP" e-headertext="OP" e-width="80"></div>
+                                <div e-column e-type="string" e-field="HP" e-headertext="HP" e-width="80"></div>
                             </div>
                         </div>
                     </div>

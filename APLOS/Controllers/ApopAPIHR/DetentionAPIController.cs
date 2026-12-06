@@ -3882,7 +3882,7 @@ Where EI.[Status] <> 'Closed' "));
         }
 
 
-        public IHttpActionResult GetAllMachineIssue()
+        public IHttpActionResult GetAllMachineIssue(string Systemid)
         {
             /* clsDataContext clsData = new clsDataContext();
              clsData.GetTNAReport(out List<TNAGetSet> activelists);
@@ -3896,7 +3896,61 @@ from MachineIssue MI
 left join mst.MachineMaster MM on MM.Id = Mi.MachineMasterId
 left join MachineandEquipmentHelpDesk MEH on MEH.Id = MI.MachineandEquipmentHelpDeskId 
 left join scs.WorkCenterMaster Wcm on Wcm.Id = MI.WCMId
-where MI.IsClosed = '0'  and MI.ResponsiblePersonId is null "));
+left join MachineandEquipmentHelpDeskResponsiblePerson Mer on Mer.MachineandEquipmentHelpDeskId = Meh.Id
+where MI.IsClosed = '0'  and MI.ResponsiblePersonId is null and Mer.EmpSystemId = '" +  Systemid + "'"));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
+        public IHttpActionResult GetAllMachineIssueByUser(string Systemid)
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel, Wcm.UserName LineNum 
+,MI.Remarks 
+from MachineIssue MI 
+left join mst.MachineMaster MM on MM.Id = Mi.MachineMasterId
+left join MachineandEquipmentHelpDesk MEH on MEH.Id = MI.MachineandEquipmentHelpDeskId 
+left join scs.WorkCenterMaster Wcm on Wcm.Id = MI.WCMId
+where MI.IsClosed = '0'  and MI.ResponsiblePersonId = '" + Systemid + "'"));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
+        public IHttpActionResult GetMachineIssueResponsiblePersonId(string IssueId)
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select Us.UserId Value from [dbo].[MachineandEquipmentHelpDeskResponsiblePerson] MER
+left join EmployeeInformation Ei on Ei.Systemid = Mer.EmpSystemid
+left join sec.[User] Us on Us.EmployeeId = Mer.EmpSystemid
+where Ei.Employeestatus = 'Active' and Mer.MachineandEquipmentHelpDeskId = '" + IssueId + "'"));
             }
             catch (Exception ex)
             {
