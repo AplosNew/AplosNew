@@ -564,6 +564,7 @@
     <Compile Include="Areas\HumanResource\Controllers\WebBasedPackingController.cs" />
     <Compile Include="Areas\Machines\Controllers\MachineandEquipmentHelpDeskController.cs" />
     <Compile Include="Areas\Materials\Controllers\BarcodeGeneratorSettingController.cs" />
+    <Compile Include="Areas\Materials\Controllers\QuickInventoryController.cs" />
     <Compile Include="Areas\Materials\Controllers\LOTCreationController.cs" />
     <Compile Include="Areas\Materials\Controllers\QRCodeGeneratorController.cs" />
     <Compile Include="Areas\Materials\Controllers\WeighingScaleMasterController.cs" />
@@ -2019,6 +2020,7 @@
     <Content Include="Areas\Machines\Scripts\RPCategoryController.js" />
     <Content Include="Areas\Machines\Scripts\MachineandEquipmentHelpDeskController.js" />
     <Content Include="Areas\Materials\Scripts\BarcodeGeneratorSettingController.js" />
+    <Content Include="Areas\Materials\Scripts\QuickInventoryController.js" />
     <Content Include="Areas\Materials\Scripts\machineTransferController.js" />
     <Content Include="Areas\Materials\Scripts\FabricGroupingController.js" />
     <Content Include="Areas\Materials\Scripts\ProcessConstraintController.js" />
@@ -5192,6 +5194,7 @@
     <Content Include="Areas\Machines\Views\MachineandEquipmentHelpDesk\ToolMasterSetup.cshtml" />
     <Content Include="Areas\Products\Views\GatePassRegister\GatePassReasonMaster.cshtml" />
     <Content Include="Areas\IE\Views\Bulletin\DailyBulletinManpower.cshtml" />
+    <Content Include="Areas\Materials\Views\QuickInventory\Aplos.cshtml" />
     <None Include="Areas\Products\Views\InventoryReceive\Aplos.cshtml" />
     <Content Include="Areas\Accounts\Views\SalaryDisbursement\Aplos.cshtml" />
     <Content Include="POPResources\Templates\IssueWithReqPOGRNReport20181.docx" />

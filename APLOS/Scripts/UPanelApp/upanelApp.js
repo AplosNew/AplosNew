@@ -1369,6 +1369,7 @@ upanelApp.controller("RPCategoryController", RPCategoryController)
 upanelApp.controller("ToolMasterController", ToolMasterController)
 upanelApp.controller("GatePassReasonMasterController", GatePassReasonMasterController)
 upanelApp.controller("dailyBulletinManpowerController", dailyBulletinManpowerController)
+upanelApp.controller("QuickInventoryController", QuickInventoryController)
 
 
 
