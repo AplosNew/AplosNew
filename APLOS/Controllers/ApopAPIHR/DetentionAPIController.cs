@@ -3939,6 +3939,45 @@ where MI.IsClosed = '0'  and MI.ResponsiblePersonId = '" + Systemid + "'"));
         }
 
 
+
+
+        public IHttpActionResult GetNotificationHistory(string AplosId)
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"SELECT
+                    Id,
+                    UserId,
+                    Title,
+                    Message,
+                    NotificationType,
+                    ReferenceId,
+                    Priority,
+                    IsRead,
+                    AddedDate,
+                    ReadDate
+                FROM dbo.NotificationHistory
+                WHERE UserId = '" + AplosId + @"'
+                ORDER BY AddedDate DESC, Id DESC"));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
+
+
         public IHttpActionResult GetMachineIssueResponsiblePersonId(string IssueId)
         {
             /* clsDataContext clsData = new clsDataContext();
