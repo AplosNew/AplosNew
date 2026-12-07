@@ -314,9 +314,7 @@ function SKUUploadController(commonMessage, $scope, $rootScope, baseService, $ro
    
     $scope.SaveSOData = function () {
         try {
-            if (baseService.isUndefinedOrNull($scope.SalesOrder)) {
-                throw "SalesOrder is required.";
-            }
+            
             $scope.SKU1List = [];
             $scope.SKU1List = groupSoBySku1($scope.soData);
             $scope.ShowSaveBtn = true;
