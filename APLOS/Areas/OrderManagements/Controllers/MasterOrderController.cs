@@ -4061,8 +4061,9 @@ WHERE " + strkey + "  and MO.PlantId='" + identity.PlantId + @"' AND MO.EntityId
             // Pad only the numeric part with leading zeros, then append it to the master ID
             return masterId.Trim() + currentId.ToString().PadLeft(padLeft, '0');
         }
+        
         [HttpPost]
-        public JsonResult SaveUploadedData(List<Dictionary<string, object>> sku1List, List<Dictionary<string, object>> dataList, string salesOrderId)
+        public JsonResult SaveUploadedData(List<Dictionary<string, object>> sku1List, List<Dictionary<string, object>> dataList, string salesOrderId = null)
         {
             var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
             ConnectionManager.DAL.ConManager objCon;
@@ -4070,87 +4071,121 @@ WHERE " + strkey + "  and MO.PlantId='" + identity.PlantId + @"' AND MO.EntityId
             DataSet dsSKU2;
             try
             {
+                if (sku1List == null || dataList == null)
+                    return Json(new { Error = true, Message = "No data found." });
+
+                // 1. প্রতিটা রো-এর SalesOrderId সেট করা (না থাকলে fallback)
+                foreach (var sku1 in sku1List)
+                {
+                    if (!sku1.ContainsKey("SalesOrderId") || sku1["SalesOrderId"] == null || string.IsNullOrWhiteSpace(sku1["SalesOrderId"].ToString()))
+                        sku1["SalesOrderId"] = salesOrderId;
+                }
+
+                // 2. Distinct সেলস অর্ডার থেকে IN ক্লজের query string
+                var salesOrderIds = sku1List
+                    .Select(r => Convert.ToString(r["SalesOrderId"]))
+                    .Where(s => !string.IsNullOrWhiteSpace(s))
+                    .Distinct()
+                    .ToList();
+
+                if (salesOrderIds.Count == 0)
+                    return Json(new { Error = true, Message = "Sales Order not found." });
+
+                string soInClause = string.Join(",", salesOrderIds.Select(s => "'" + UploadSqlEsc(s) + "'"));
+
                 #region Entity
                 objCon = new ConnectionManager.DAL.ConManager("1");
-                objCon.OpenDataSetThroughAdapter("SELECT * FROM [TRN].[FirstCharacteristics] where SalesOrderId='" + UploadSqlEsc(salesOrderId) + "'", out dsSKU1, false, "1");
-                objCon.OpenDataSetThroughAdapter("SELECT * FROM [TRN].[SecondCharacteristics] where SalesOrderId='" + UploadSqlEsc(salesOrderId) + "'", out dsSKU2, false, "1");
+                objCon.OpenDataSetThroughAdapter("SELECT * FROM [TRN].[FirstCharacteristics] WHERE SalesOrderId IN (" + soInClause + ")", out dsSKU1, false, "1");
+                objCon.OpenDataSetThroughAdapter("SELECT * FROM [TRN].[SecondCharacteristics] WHERE SalesOrderId IN (" + soInClause + ")", out dsSKU2, false, "1");
 
-                if (dataList != null)
+                // 3. প্রতিটা সেলস অর্ডারের max number আলাদা
+                var maxSku1 = new Dictionary<string, int>();
+                var maxSku2 = new Dictionary<string, int>();
+                foreach (var so in salesOrderIds)
                 {
-                    var maxnumbersku1 = _masterOrderService.GetSKU1MaxNumber(salesOrderId);
-                    var maxnumbersku2 = _masterOrderService.GetSKU2MaxNumber(salesOrderId);
+                    maxSku1[so] = Convert.ToInt32(_masterOrderService.GetSKU1MaxNumber(so));
+                    maxSku2[so] = Convert.ToInt32(_masterOrderService.GetSKU2MaxNumber(so));
+                }
 
-                    foreach (var sku1 in sku1List)
+                foreach (var sku1 in sku1List)
+                {
+                    string soId = Convert.ToString(sku1["SalesOrderId"]);
+                    string characteristisValId = GetCboPK(sku1["SKU1Id"].ToString());
+
+                    dsSKU1.Tables[0].DefaultView.RowFilter =
+                        "[CharacteristicsValueId]=" + UploadNum(characteristisValId) +
+                        " AND [SalesOrderId]=" + UploadNum(soId);
+
+                    if (dsSKU1.Tables[0].DefaultView.Count == 0)
                     {
-                        sku1["SalesOrderId"] = salesOrderId;
-                        string characteristisValId = GetCboPK(sku1["SKU1Id"].ToString());
-                        dsSKU1.Tables[0].DefaultView.RowFilter = "[CharacteristicsValueId]=" + UploadNum(characteristisValId) + " AND [SalesOrderId]=" + UploadNum(sku1["SalesOrderId"]) + "";
+                        maxSku1[soId]++;
+                        sku1["Id"] = MakePK(soId, maxSku1[soId], 2);
+                        sku1["CharacteristicsId"] = 1;
+                        sku1["CharacteristicsValueId"] = characteristisValId;
+                        sku1["Sequence"] = maxSku1[soId];
+                        AddNewRow(dsSKU1.Tables[0], sku1);
+                    }
+                    else
+                    {
+                        DataRow dr = dsSKU1.Tables[0].DefaultView[0].Row;
+                        sku1["Id"] = dr["Id"].ToString();
+                        dr.BeginEdit();
+                        dr["SalesOrderId"] = UploadVal(soId);
+                        dr["CharacteristicsId"] = 1;
+                        dr["CharacteristicsValueId"] = characteristisValId;
+                        dr["Qty"] = UploadVal(sku1["Qty"]);
+                        dr["UpdatedBy"] = identity.Name;
+                        dr["UpdatedDate"] = System.DateTime.Now.ToString();
+                        dr["UpdatedFromIP"] = identity.IPAddress;
+                        dr.EndEdit();
+                    }
 
-                        if (dsSKU1.Tables[0].DefaultView.Count == 0)
+                    // চাইল্ড রো: একই SKU1Id এবং একই SalesOrderId
+                    var children = dataList.Where(r =>
+                        Equals(r["SKU1Id"], sku1["SKU1Id"]) &&
+                        (!r.ContainsKey("SalesOrderId") || r["SalesOrderId"] == null ||
+                         string.IsNullOrWhiteSpace(r["SalesOrderId"].ToString()) ||
+                         Convert.ToString(r["SalesOrderId"]) == soId));
+
+                    foreach (var item in children)
+                    {
+                        item["SalesOrderId"] = soId;
+                        string characteristisValId2 = GetCboPK(item["SKU2Id"].ToString());
+
+                        dsSKU2.Tables[0].DefaultView.RowFilter =
+                            "[CharacteristicsValueId]=" + UploadNum(characteristisValId2) +
+                            " AND [SalesOrderId]=" + UploadNum(soId) +
+                            " AND [FirstCharacteristicsId]='" + UploadSqlEsc(sku1["Id"].ToString()) + "'";
+
+                        if (dsSKU2.Tables[0].DefaultView.Count == 0)
                         {
-                            maxnumbersku1++;
-                            sku1["Id"] = MakePK(sku1["SalesOrderId"].ToString(), maxnumbersku1, 2);
-                            sku1["CharacteristicsId"] = 1;
-                            sku1["CharacteristicsValueId"] = characteristisValId;
-                            sku1["Sequence"] = maxnumbersku1;
-                            AddNewRow(dsSKU1.Tables[0], sku1);
+                            maxSku2[soId]++;
+                            item["Id"] = MakePK(sku1["Id"].ToString(), maxSku2[soId], 2);
+                            item["CharacteristicsId"] = 2;
+                            item["CharacteristicsValueId"] = characteristisValId2;
+                            item["FirstCharacteristicsId"] = sku1["Id"].ToString();
+                            item["ValueFreeText"] = UploadVal(item["Qty"]);
+                            item["Sequence"] = maxSku2[soId];
+                            AddNewRow(dsSKU2.Tables[0], item);
                         }
                         else
                         {
-                            DataRow dr = dsSKU1.Tables[0].DefaultView[0].Row;      // fix 1: dsSKU1
-                            sku1["Id"] = dr["Id"].ToString();                      // fix 1: keep existing Id for children
-                            dr.BeginEdit();
-                            dr["SalesOrderId"] = UploadVal(sku1["SalesOrderId"]);
-                            dr["CharacteristicsId"] = 1;
-                            dr["CharacteristicsValueId"] = characteristisValId;
-                            dr["Qty"] = UploadVal(sku1["Qty"]);
-                            dr["UpdatedBy"] = identity.Name;
-                            dr["UpdatedDate"] = System.DateTime.Now.ToString();
-                            dr["UpdatedFromIP"] = identity.IPAddress;
-                            dr.EndEdit();
-                        }
-
-                        foreach (var item in dataList.Where(r => Equals(r["SKU1Id"], sku1["SKU1Id"])))
-                        {
-                            item["SalesOrderId"] = salesOrderId;
-                            string characteristisValId2 = GetCboPK(item["SKU2Id"].ToString());
-
-                            // fix 3: also filter by parent SKU1 row
-                            dsSKU2.Tables[0].DefaultView.RowFilter =
-                                "[CharacteristicsValueId]=" + UploadNum(characteristisValId2) +
-                                " AND [SalesOrderId]=" + UploadNum(item["SalesOrderId"]) +
-                                " AND [FirstCharacteristicsId]='" + UploadSqlEsc(sku1["Id"].ToString()) + "'";
-
-                            if (dsSKU2.Tables[0].DefaultView.Count == 0)
-                            {
-                                maxnumbersku2++;                                                    // fix 2
-                                item["Id"] = MakePK(sku1["Id"].ToString(), maxnumbersku2, 2);
-                                item["CharacteristicsId"] = 2;
-                                item["CharacteristicsValueId"] = characteristisValId2;              // main fix
-                                item["FirstCharacteristicsId"] = sku1["Id"].ToString();
-                                item["ValueFreeText"] = UploadVal(item["Qty"]);
-                                item["Sequence"] = maxnumbersku2;
-                                AddNewRow(dsSKU2.Tables[0], item);
-                            }
-                            else
-                            {
-                                DataRow dr2 = dsSKU2.Tables[0].DefaultView[0].Row;
-                                dr2.BeginEdit();
-                                dr2["SalesOrderId"] = UploadVal(item["SalesOrderId"]);
-                                dr2["CharacteristicsId"] = 2;
-                                dr2["CharacteristicsValueId"] = characteristisValId2;
-                                dr2["Qty"] = UploadVal(item["Qty"]);
-                                dr2["ValueFreeText"] = UploadVal(item["Qty"]);
-                                dr2["UpdatedBy"] = identity.Name;
-                                dr2["UpdatedDate"] = System.DateTime.Now.ToString();
-                                dr2["UpdatedFromIP"] = identity.IPAddress;
-                                dr2.EndEdit();
-                            }
+                            DataRow dr2 = dsSKU2.Tables[0].DefaultView[0].Row;
+                            dr2.BeginEdit();
+                            dr2["SalesOrderId"] = UploadVal(soId);
+                            dr2["CharacteristicsId"] = 2;
+                            dr2["CharacteristicsValueId"] = characteristisValId2;
+                            dr2["Qty"] = UploadVal(item["Qty"]);
+                            dr2["ValueFreeText"] = UploadVal(item["Qty"]);
+                            dr2["UpdatedBy"] = identity.Name;
+                            dr2["UpdatedDate"] = System.DateTime.Now.ToString();
+                            dr2["UpdatedFromIP"] = identity.IPAddress;
+                            dr2.EndEdit();
                         }
                     }
-
                 }
                 #endregion
+
                 OTSBD.clsStaticInfo obj = new OTSBD.clsStaticInfo();
                 obj.SaveDataSets(dsSKU1, dsSKU2);
                 return Json(new { Error = false, Data = dataList, Message = AplosMessage.Updated });
@@ -4160,8 +4195,6 @@ WHERE " + strkey + "  and MO.PlantId='" + identity.PlantId + @"' AND MO.EntityId
                 return Json(new { Error = true, Message = ex.Message });
             }
         }
-
-
 
         string GetCboPK(string colvalue)
         {

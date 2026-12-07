@@ -3820,7 +3820,7 @@ Where EI.[Status] <> 'Closed' "));
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select Id Value , IssueType Name from [dbo].[MachineandEquipmentHelpDesk] where  MachineCategoryId = '" + MachineCategoryId + "'"));
+                return Json(_sqlRepository.GetDataTable(@"Select Id Value , IssueType Name from [dbo].[MachineandEquipmentHelpDesk] where  MachineCategoryId = '" + MachineCategoryId + "'   where Active = 1"));
             }
             catch (Exception ex)
             {
@@ -3890,7 +3890,7 @@ Where EI.[Status] <> 'Closed' "));
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel, Wcm.UserName LineNum 
+                return Json(_sqlRepository.GetDataTable(@"Select Mi.MachineMasterId, MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel, Wcm.UserName LineNum 
 ,MI.Remarks 
 from MachineIssue MI 
 left join mst.MachineMaster MM on MM.Id = Mi.MachineMasterId
