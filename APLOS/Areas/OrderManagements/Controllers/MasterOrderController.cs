@@ -4614,7 +4614,106 @@ LEFT JOIN mst.MaterialMovementMaster M ON M.PurposeId=P.Id) AS TEMP WHERE " + st
             }
         }
 
-      
+        [HttpPost, Authorize]
+        public JsonResult GenerateCarton(Dictionary<string, object> data)
+        {
+            try
+            {
+                var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+                ConnectionManager.DAL.ConManager objCon;
+                DataSet dspackCat,dsNOP = null;
+                string sql = "SELECT * FROM [dbo].[CartonGeneration] where ColorSizeMatrixCartonId='" + data["ColorSizeMatrixCartonId"] + "'";
+                objCon = new ConnectionManager.DAL.ConManager("1");
+                objCon.OpenDataSetThroughAdapter(sql, out dspackCat, false, "1");
+
+                string nopsql = @"SELECT NoOfPcs=CAST(SUM(M.Qty)/C.NoOfCarton as int) FROM [TRN].[SalesOrderColorSizeMatrix] M
+                                LEFT JOIN ColorSizeMatrixCarton C ON C.MaterialTransferId = M.MaterialTransferId
+                                WHERE C.MaterialTransferId ='" + data["MaterialTransferId"] + @"'
+                                GROUP BY C.NoOfCarton";
+                objCon.OpenDataSetThroughAdapter(nopsql, out dsNOP, false, "1");
+
+                int totalCartons = Convert.ToInt32(data["NoOfPack"]) + 1;
+                int existingCartons = dspackCat.Tables[0].AsEnumerable().Count(r => r["ColorSizeMatrixCartonId"].ToString() == data["ColorSizeMatrixCartonId"].ToString());
+
+                if (existingCartons < totalCartons)
+                {
+                    for (int i = existingCartons; i < totalCartons; i++)
+                    {
+                        DataRow dr = dspackCat.Tables[0].NewRow();
+
+                        dr["Id"] = data["ColorSizeMatrixCartonId"] + "-" + (i + 1);
+                        dr["ColorSizeMatrixCartonId"] = data["ColorSizeMatrixCartonId"];
+                        dr["NoOfPcs"] = dsNOP.Tables[0].Rows[0]["NoOfPcs"];
+                        dr["CartonNo"] = i + 1;
+                        dr["Code"] = data["ColorSizeMatrixCartonId"] + "-" + (i + 1);
+
+                        dr["AddedBy"] = identity.Name;
+                        dr["AddedDate"] = DateTime.Now;
+                        dr["AddedFromIP"] = identity.IPAddress;
+
+                        dspackCat.Tables[0].Rows.Add(dr);
+                    }
+                }
+
+                clsStaticInfo obj = new clsStaticInfo();
+                obj.SaveDataSets(dspackCat);
+
+                return Json(new { Error = false, Message = AplosMessage.Success });
+            }
+            catch (Exception ex)
+            {
+
+                throw ex;
+            }
+        }
+
+        [HttpPost, Authorize]
+        public ActionResult DeleteCombo(string id)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(id))
+                    throw new Exception("Select entry first");
+
+                var useddata = GetComboUsedData(id);
+                if (useddata.Rows.Count > 0)
+                {
+                    throw new Exception("This Carton No already scanned, delete not allowed.");
+                }
+
+                ConnectionManager.clsConnection con = new ConnectionManager.clsConnection();
+                con.BeginTransaction();
+                con.executeQuery("delete from ColorSizeMatrixCarton where id='" + id + "'");
+                con.CommitTransaction();
+
+                return Json(new { Error = false, Message = AplosMessage.Deleted }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        public DataTable GetComboUsedData(string id)
+        {
+            try
+            {
+                string sql = @"Select * from ItemScanChild Where RefNo IN(Select Id from dbo.CartonGeneration Where ColorSizeMatrixCartonId='" + id + "')";
+                return _sqlRepository.GetDataTable(sql);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public ActionResult GetMatrixCartonList(string masterId)
+        {
+            var jsondata = Json(MasterOrder.GetMatrixCartonList(masterId), JsonRequestBehavior.AllowGet);
+            jsondata.MaxJsonLength = int.MaxValue;
+            return jsondata;
+        }
+
         #endregion
     }
 
