@@ -15374,8 +15374,10 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
         #region Notification
 
+
+
         public string SaveUserDeviceToken(
-     IEnumerable<UserDeviceTokenControl> DataToSave)
+            IEnumerable<UserDeviceTokenControl> DataToSave)
         {
             try
             {
@@ -15393,49 +15395,91 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 ConnectionManager.DAL.ConManager con =
                     new ConnectionManager.DAL.ConManager("1");
 
-                // ------------------------------------------
-                // 1. Prepare ToolIssueControl Dataset
-                // ------------------------------------------
-
-                DataSet dsMaster;
-
-                con.OpenDataSetThroughAdapter(
-                    "SELECT * FROM " + tableName + " WHERE 1=2",
-                    out dsMaster,
-                    false,
-                    "1");
-
-                if (dsMaster.Tables.Count == 0)
-                    throw new Exception("UserId table not found.");
+                clsStaticInfo info = new clsStaticInfo();
 
                 foreach (UserDeviceTokenControl item in items)
                 {
                     if (string.IsNullOrWhiteSpace(item.UserId))
                         throw new Exception("UserId is required.");
 
-                    DataRow dr = dsMaster.Tables[0].NewRow();
+                    if (string.IsNullOrWhiteSpace(item.DeviceToken))
+                        throw new Exception("DeviceToken is required.");
 
-                    // Id is IDENTITY, so do not assign it.
+                    if (string.IsNullOrWhiteSpace(item.Platform))
+                        throw new Exception("Platform is required.");
 
-                    dr["UserId"] = item.UserId.Trim();
-                    dr["DeviceToken"] = item.DeviceToken.Trim();
-                    dr["Platform"] = item.Platform.Trim();
+                    string userId = item.UserId.Trim();
 
-                    dsMaster.Tables[0].Rows.Add(dr);
+                    // Check whether UserId already exists
+                    DataSet dsCheck;
+
+                    string checkQuery =
+                        "SELECT * FROM " + tableName +
+                        " WHERE UserId = '" +
+                        userId.Replace("'", "''") + "'";
+
+                    con.OpenDataSetThroughAdapter(
+                        checkQuery,
+                        out dsCheck,
+                        false,
+                        "1");
+
+                    if (dsCheck.Tables.Count == 0)
+                        throw new Exception("UserDeviceToken table not found.");
+
+                    if (dsCheck.Tables[0].Rows.Count > 0)
+                    {
+                        // ---------------------------------
+                        // UPDATE EXISTING USER TOKEN
+                        // ---------------------------------
+
+                        DataRow dr = dsCheck.Tables[0].Rows[0];
+
+                        dr["DeviceToken"] = item.DeviceToken.Trim();
+                        dr["Platform"] = item.Platform.Trim();
+                        dr["UpdatedDate"] = DateTime.Now;
+
+                        info.SaveDataSets(dsCheck);
+                    }
+                    else
+                    {
+                        // ---------------------------------
+                        // INSERT NEW USER TOKEN
+                        // ---------------------------------
+
+                        DataSet dsInsert;
+
+                        con.OpenDataSetThroughAdapter(
+                            "SELECT * FROM " + tableName + " WHERE 1=2",
+                            out dsInsert,
+                            false,
+                            "1");
+
+                        if (dsInsert.Tables.Count == 0)
+                            throw new Exception("UserDeviceToken table not found.");
+
+                        DataRow dr = dsInsert.Tables[0].NewRow();
+
+                        dr["UserId"] = userId;
+                        dr["DeviceToken"] = item.DeviceToken.Trim();
+                        dr["Platform"] = item.Platform.Trim();
+                        dr["AddedDate"] = DateTime.Now;
+
+                        dsInsert.Tables[0].Rows.Add(dr);
+
+                        info.SaveDataSets(dsInsert);
+                    }
                 }
 
-                // Save issue records.
-                clsStaticInfo info = new clsStaticInfo();
-
-                info.SaveDataSets(dsMaster);
-
-                return "UserDeviceToken successfully.";
+                return "UserDeviceToken saved successfully.";
             }
             catch (Exception)
             {
                 throw;
             }
         }
+
+
 
         #endregion Notification
 
