@@ -459,36 +459,14 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         });
     };
 
-    //$scope.validateQty = function (cell) {
-
-    //    console.log("Cell:", cell);
-    //    console.log("Input Qty:", cell.qty);
-
-    //    var qty = Number(cell.qty);
-
-    //    if (isNaN(qty) || cell.qty === null || cell.qty === '') {
-    //        cell.qty = 0;
-    //        return;
-    //    }
-
-    //    var availableQty = Number(cell.availableQty || 0);
-
-    //    if (qty < 0) {
-    //        cell.qty = 0;
-    //        ShowResult("Qty cannot be negative.", "failure");
-    //        return;
-    //    }
-
-    //    if (qty > availableQty) {
-
-    //        cell.qty = availableQty;
-
-    //        ShowResult(
-    //            "Maximum available Qty is " + availableQty,
-    //            "failure"
-    //        );
-    //    }
-    //};
+    $scope.getColor = function (item) {
+        var v = item;
+        if (v === 1 || v === '1' || v === true) {
+            return 'filled';
+        } else {
+            return 'empty';
+        }
+    };
 
 
     $scope.validateQty = function (cell) {
@@ -685,5 +663,130 @@ function MaterialsTransferController(commonMessage, $scope, $rootScope, baseServ
         } catch (e) {
             ShowResult(e, 'failure');
         }
+    }
+
+    $scope.GenerateCarton = function (data) {
+        try {
+            var obj = {
+                Id: null,
+                ColorSizeMatrixCartonId: data.data.Id,
+                MaterialTransferId: data.data.MaterialTransferId,
+                NoOfPcs: 0,
+                NoOfPack: data.data.NoOfCarton,
+                CartonNo: 0,
+                AddedBy: null,
+                AddedDate: null,
+                AddedFromIP: null,
+                UpdatedBy: null,
+                UpdatedDate: null,
+                UpdatedFromIP: null
+            }
+            $http({
+                method: 'POST',
+                url: "OrderManagements/MasterOrder/GenerateCarton",
+                data: { 'data': obj },
+                dataType: 'JSON'
+            }).then(function successCallback(response) {
+                if (response.data.Error == true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult(response.data.Message, 'success');
+                }
+            }, function errorCallback(response) {
+                ShowResult(response.data.Message, 'failure');
+            });
+
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
+    }
+
+    $scope.MatrixCartonList = [];
+    $scope.GetCartonList = function (data) {
+        $scope.CartonMasterId = data.data.Id;
+        $http({
+            method: 'POST',
+            url: 'OrderManagements/MasterOrder/GetMatrixCartonList?masterId=' + data.data.Id
+        }).then(function successCallback(response) {
+            $scope.MatrixCartonList = response.data;
+            $scope.columns = [];
+
+            if ($scope.MatrixCartonList.length > 0) {
+                angular.forEach(Object.keys($scope.MatrixCartonList[0]), function (key) {
+                    $scope.columns.push({
+                        field: key,
+                        headerText: key,
+                        width: 140
+                    });
+                });
+            }
+
+
+            angular.element(document.querySelector('#CartonPopUp')).modal('show');
+        });
+    }
+
+    $scope.removeCombo = function (data) {
+        $scope.SOobj = data.data;
+        $scope.message_confirmation = 'Are you sure want to delete Carton Ref No [ ' + $scope.SOobj.CartonRefNo + ' ]';
+        angular.element(document.querySelector('#confirmComboDelPopUp')).modal('show');
+    };
+    $scope.DeleteCombo = function () {
+        if (!baseService.isUndefinedOrNull($scope.SOobj.Id)) {
+            $http({
+                method: 'POST',
+                url: 'OrderManagements/MasterOrder/DeleteCombo?id=' + $scope.SOobj.Id
+            }).then(function successCallback(response) {
+                if (response.data.Error === true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult(response.data.Message, 'success');
+                    $scope.GetColorSizeMatrixCarton();
+                }
+            }, function () {
+                ShowResult(commonMessage.NetworkError, 'failure');
+            }).finally(function () {
+            });
+        }
+
+    };
+
+    $scope.exportcombogriddataUrl = 'GridReports/ExcelExportWithoutAddress';
+    $scope.downloadgriddataUrl = 'GridReports/Download';
+    $scope.CartonReportExcel = function () {
+        var dataListUnDisbursed = [];
+        var gUnDisbursed = $("#GridC").data("ejGrid");
+        dataListUnDisbursed = gUnDisbursed.getFilteredRecords();
+
+        if (dataListUnDisbursed.length == 0) {
+            dataListUnDisbursed = $scope.MatrixCartonList;
+        }
+        $scope.fileName = 'CartonList';
+        $http({
+            method: "POST",
+            url: $scope.exportcombogriddataUrl,
+            data: {
+                'data': dataListUnDisbursed,
+                'reportFileName': $scope.fileName
+            },
+            dataType: 'JSON',
+        }).then(function successCallback(response) {
+            if (response.data.Error === true) {
+                ShowResult(response.data.Message, 'failure');
+            }
+            else {
+                $window.open($scope.downloadgriddataUrl + "?FileName=" + response.data.FileName);
+
+            }
+        }, function errorCallback(response) {
+            ShowResult(response.data.Message, 'failure');
+        });
+
+    };
+
+    $scope.CloseCG = function () {
+        angular.element(document.querySelector('#CartonPopUp')).modal('hide');
     }
 }

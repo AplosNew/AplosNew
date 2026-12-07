@@ -4,7 +4,9 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
     $rootScope.title = "Daily Bulletin Manpower";
     $scope.path = "IE/bulletin/";
 
-
+    $scope.header = {
+        TargetDate: null
+    };
     // ------------------- Detail grid (list of rows) -------------------
     $scope.detailList = [];
 
@@ -36,21 +38,22 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
     $scope.getPopupList = function () {
         $http({
             method: "GET",
-            url: "IE/bulletin/getstylenolist"
+            url: "IE/bulletin/getstylenolist?date=" + $scope.header.TargetDate
         }).then(function successCallback(response) {
             $scope.popupList = response.data.Rows || response.data;
         });
+        angular.element(document.querySelector('#styleNoPopUp')).modal('show');
     };
-    $scope.getPopupList();
-
+    
     // keeps the popup open so several rows can be added one after another
     $scope.setStyleNoData = function (obj) {
         $scope.$evalAsync(function () {
             var datarow = obj.data;
             var key = obj.data.StyleNo;
+            var line = obj.data.Line;
             for (var i = 0; i < $scope.detailList.length; i++) {
-                if ($scope.detailList[i].StyleNo === key) {
-                    ShowResult("Style No " + key + " is already added.", "failure");
+                if ($scope.detailList[i].StyleNo === key && $scope.detailList[i].Line === line) {
+                    ShowResult("Style No " + key + " and  "+ line+" is already added.", "failure");
                     return;
                 }
             }
@@ -62,6 +65,8 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
             row.SMV = datarow.SMV;
             row.OP = datarow.OP;
             row.HP = datarow.HP;
+            row.Achieve = datarow.Achieve;
+            row.Line = datarow.Line;
             $scope.detailList.push(row);
         });
     };
@@ -99,9 +104,7 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
     }
 
     // header keys: they pick which rows are loaded and are stamped onto every saved row
-    $scope.header = {
-        TargetDate: null
-    };
+   
 
     function headerValid() {
         if (isEmpty($scope.header.TargetDate)) { ShowResult("Target Date is required.", "failure"); return false; }
