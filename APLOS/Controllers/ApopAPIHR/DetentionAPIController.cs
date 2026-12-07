@@ -3820,7 +3820,7 @@ Where EI.[Status] <> 'Closed' "));
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select Id Value , IssueType Name from [dbo].[MachineandEquipmentHelpDesk] where  MachineCategoryId = '" + MachineCategoryId + "'   where Active = 1"));
+                return Json(_sqlRepository.GetDataTable(@"Select Id Value , IssueType Name from [dbo].[MachineandEquipmentHelpDesk] where  MachineCategoryId = '" + MachineCategoryId + "'  and  Active = 1"));
             }
             catch (Exception ex)
             {
@@ -3937,6 +3937,45 @@ where MI.IsClosed = '0'  and MI.ResponsiblePersonId = '" + Systemid + "'"));
             }
 
         }
+
+
+
+
+        public IHttpActionResult GetNotificationHistory(string AplosId)
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"SELECT
+                    Id,
+                    UserId,
+                    Title,
+                    Message,
+                    NotificationType,
+                    ReferenceId,
+                    Priority,
+                    IsRead,
+                    AddedDate,
+                    ReadDate
+                FROM dbo.NotificationHistory
+                WHERE UserId = '" + AplosId + @"'
+                ORDER BY AddedDate DESC, Id DESC"));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
 
 
         public IHttpActionResult GetMachineIssueResponsiblePersonId(string IssueId)

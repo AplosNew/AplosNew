@@ -15328,7 +15328,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                             dr["ResponsiblePersonId"] =
                                 item.ResponsiblePersonId ?? "";
 
-                            dr["Responsiblepersonscantime"] =
+                            dr["ResponsiblePersonScanDate"] =
                                 DateTime.Now;
                         }
                         else if (UpdateType == "2")

@@ -376,4 +376,8 @@ function MaterialConfig($routeProvider, $locationProvider) {
             templateUrl: 'materials/FabricRoll/FabricGrouping',
             controller: 'FabricGroupingController'
         })
+        .when('/quick-inventory', {
+            templateUrl: 'materials/QuickInventory/Aplos',
+            controller: 'QuickInventoryController'
+        })
 };
