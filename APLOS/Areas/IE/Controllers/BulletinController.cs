@@ -432,12 +432,14 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
                 throw ex;
             }
         }
+
         // =====================================================================================
         //  Daily Bulletin Manpower Report  (Manpower Summary + নিচের সামারি অংশ)
         //  - উপরের অংশ (হেডার, লাইন ডাটা, Total) আগের মতোই আছে, শুধু totalRow ধরে রাখা হয়েছে।
         //  - নতুন: BuildDailyBulletinManpowerSummary(...)  -> Total এর নিচে পুরো সামারি অংশ।
         //  - নতুন: GetDailyBulletinFinishingCuttingSQL(...) -> Finishing / Cutting present সংখ্যা।
         //  - নতুন: GetDailyBulletinManpowerSummaryData(...) -> সব placeholder ভ্যালু এক জায়গায়।
+        //  - আপডেট (০৮-ডিসেম্বর): Quality ও Payroll present (OP/HP/Ironer) এখন SQL থেকে আসে।
         //  এই মেম্বারগুলো আগের ক্লাসের ভেতরে বসবে (আগের ৫টা মেথড রিপ্লেস + নতুনগুলো যোগ)।
         // =====================================================================================
 
@@ -754,22 +756,17 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             num(rHpOv, pHp1, pHp2, s.HpOverlappingHp);
             num(rHpOv, pIr, pIr, s.HpOverlappingIroner);
 
-            // Grand total = Payroll + CPU + HP overlapping
+            // Grand total ও Short / Excess Workers আপাতত ফাঁকা থাকবে (শুধু লেবেল + মার্জ করা ঘর)
             txt(rGrand, pLbl1, pLbl2, "Grand total");
-            fx(rGrand, pOp1, pOp2, "=SUM(" + A(rPayroll, pOp1) + "," + A(rCpu, pOp1) + "," + A(rHpOv, pOp1) + ")");
-            fx(rGrand, pHp1, pHp2, "=SUM(" + A(rPayroll, pHp1) + "," + A(rCpu, pHp1) + "," + A(rHpOv, pHp1) + ")");
-            fx(rGrand, pIr, pIr, "=SUM(" + A(rPayroll, pIr) + "," + A(rCpu, pIr) + "," + A(rHpOv, pIr) + ")");
+            sheet.Range[rGrand, pOp1, rGrand, pOp2].Merge();
+            sheet.Range[rGrand, pHp1, rGrand, pHp2].Merge();
 
-            // TOTAL কলাম = OP + HP + Ironer (Payroll, CPU, HP overlapping, Grand total)
-            foreach (int r in new[] { rPayroll, rCpu, rHpOv, rGrand })
-                fx(r, pTot, pTot, "=" + A(r, pOp1) + "+" + A(r, pHp1) + "+" + A(r, pIr));
+            // TOTAL কলাম = OP + HP + Ironer (শুধু Payroll present রো)
+            fx(rPayroll, pTot, pTot, "=" + A(rPayroll, pOp1) + "+" + A(rPayroll, pHp1) + "+" + A(rPayroll, pIr));
 
-            // Short / Excess = Grand total - G.Total এর Bulletin (Op / Hp)
-            // মেইন টেবিলে Iron কলাম নেই, তাই Ironer এর বুলেটিন s.BulletinIroner (placeholder)
             txt(rShort, pLbl1, pLbl2, "Short / Excess  Workers");
-            fx(rShort, pOp1, pOp2, "=" + A(rGrand, pOp1) + "-" + A(gTotalRow, cBOp));
-            fx(rShort, pHp1, pHp2, "=" + A(rGrand, pHp1) + "-" + A(gTotalRow, cBHp));
-            fx(rShort, pIr, pIr, "=" + A(rGrand, pIr) + "-" + s.BulletinIroner.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            sheet.Range[rShort, pOp1, rShort, pOp2].Merge();
+            sheet.Range[rShort, pHp1, rShort, pHp2].Merge();
             sheet.Range[rShort, pTot].CellStyle.ColorIndex = ExcelKnownColors.Grey_25_percent;   // ধূসর ঘর
 
             txt(rPad, pLbl1, pLbl2, "PAD");
@@ -822,7 +819,7 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             txt(r0, 17, 18, "Quality");
             num(r0 + 1, 13, 14, s.Finishing);   // SQL থেকে
             num(r0 + 1, 15, 16, s.Cutting);     // SQL থেকে
-            num(r0 + 1, 17, 18, s.Quality);     // placeholder (পরে আসবে)
+            num(r0 + 1, 17, 18, s.Quality);     // SQL থেকে (GetDailyBulletinQualitySQL)
             box(r0, 13, r0 + 1, 18);
             bold(r0, 13, r0 + 1, 18);
             center(r0, 13, r0 + 1, 18);
@@ -894,14 +891,15 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
         }
 
         // =================================================================================
-        //  NEW: সামারির সব ভ্যালু এক জায়গায়।
-        //  Finishing / Cutting এখন SQL থেকে আসে, বাকি সব 0 / ফাঁকা (placeholder)।
-        //  পরে কোনো ভ্যালুর SQL পেলে শুধু এখানে বসিয়ে দিলেই রিপোর্টে চলে আসবে।
+        //  সামারির সব ভ্যালু এক জায়গায়।
+        //  SQL থেকে আসে: Finishing, Cutting, Quality, Payroll present (OP / HP / Ironer)
+        //  বাকি সব এখনো 0 / ফাঁকা (placeholder)।
         // =================================================================================
         private DbmSummaryData GetDailyBulletinManpowerSummaryData(DateTime reportDate, string plantId)
         {
             var s = new DbmSummaryData();
 
+            // ---- Finishing / Cutting ----
             var dtFc = GetDailyBulletinFinishingCuttingSQL(reportDate, plantId);
             if (dtFc != null)
             {
@@ -914,9 +912,224 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
                 }
             }
 
-            // TODO: Quality, Payroll present, CPU, HP overlapping, PAD, Allocation, Production,
+            // ---- NEW: Quality (Worker + 'Quality & Audit') ----
+            var dtQ = GetDailyBulletinQualitySQL(reportDate, plantId);
+            if (dtQ != null)
+            {
+                foreach (DataRow r in dtQ.Rows)
+                    s.Quality += DbmToD(r["TotalPresentEmployee"]);
+            }
+
+            // ---- Payroll present -> OP / HP / Ironer (UserDefineReportDesignation অনুযায়ী) ----
+            // কোয়েরির ভ্যালু: "Sewing Operator" -> OP, "Helper" -> HP, "Ironer" -> Ironer
+            // প্রতি Unit এর জন্য আলাদা রো আসে, তাই যোগ (+=) করা হচ্ছে।
+            var dtP = GetDailyBulletinPayrollPresentSQL(reportDate, plantId);
+            if (dtP != null && dtP.Columns.Contains("UserDefineReportDesignation") && dtP.Columns.Contains("TotalPresentEmployee"))
+            {
+                foreach (DataRow r in dtP.Rows)
+                {
+                    string desig = r["UserDefineReportDesignation"] == DBNull.Value
+                                   ? "" : Convert.ToString(r["UserDefineReportDesignation"]).Trim().ToUpperInvariant();
+                    double v = DbmToD(r["TotalPresentEmployee"]);
+
+                    if (desig == "SEWING OPERATOR" || desig == "OPERATOR")
+                        s.PayrollOp += v;
+                    else if (desig == "HELPER" || desig == "SEWING HELPER")
+                        s.PayrollHp += v;
+                    else if (desig == "IRONER" || desig == "IRON")
+                        s.PayrollIroner += v;
+                    // অন্য কোনো ডেজিগনেশন হলে কোনো কলামে যোগ হবে না
+                }
+            }
+
+            // TODO: CPU, HP overlapping, PAD, Allocation, Production,
             //       Medical, Alter Repair, Leave, Hr, ৪টা অতিরিক্ত রো -> ভ্যালু পেলে এখানে সেট করুন।
             return s;
+        }
+
+        // =================================================================================
+        //  NEW: Quality present (EmployeeCategory = 'Worker', UserDefineGroup1 = 'Quality & Audit')
+        // =================================================================================
+        private DataTable GetDailyBulletinQualitySQL(DateTime reportDate, string plantId)
+        {
+            string safePlantId = (plantId ?? "").Replace("'", "''");
+
+            var cmdText = @"DECLARE @date DATETIME = '" + reportDate.ToString("yyyy-MM-dd") + @"'
+       ,@plantId VARCHAR(10) = '" + safePlantId + @"';
+SELECT EmployeeCategoryId,EmployeeCategory,UserDefineGroup1
+      ,SUM(OnRoleEmployee) OnRoleEmployee
+      ,SUM(TotalPresentEmployee) TotalPresentEmployee
+FROM
+(
+    SELECT
+         FORMAT(MAIN.Date,'dd-MMM-yyyy') Date,PL.UserName Plant,P.Id PositionId,P.Code PositionCode,EmpC.Id EmployeeCategoryId,EmpC.UserName EmployeeCategory,GDes.Id StandardDeignationId,GDes.UserName StandardDeignation
+        ,P.UserDefineGroup1,P.UserDefineGroup2,P.UserDefineGroup3,P.UserDefineGroup4,LD.UserName LegalDesignation, LD.UserDefineReportDesignation
+        ,MAIN.OnRoleEmployee,MAIN.TotalPresentEmployee
+    FROM
+    (
+        SELECT
+             @date AS [Date],ONROLL.PositionId,ONROLL.LegalDesignationId
+            ,ISNULL(ONROLL.TotalEmployee,0) OnRoleEmployee
+            ,ISNULL(PRESENT.TotalPresentEmployee,0) TotalPresentEmployee
+            ,ISNULL(TABSENT.TotalAbsentEmployee,0) TotalAbsentEmployee
+            ,ONROLL.PlantId
+        FROM
+        (
+            SELECT COUNT(E.SystemId) TotalEmployee,P.Id PositionId,E.LegalDesignationId,E.PlantId
+            FROM EmployeeInformation E
+            LEFT JOIN MST.ManpowerBudget MB ON MB.Id = E.BudgetCode
+            INNER JOIN ORG.Position P ON P.Id = MB.PositionId
+            WHERE PlantId = @plantId
+              AND (E.EmployeeStatus != 'Separated' OR ISNULL(E.DOS,'') = '' OR ISNULL(E.DOS,'') > CONVERT(DATE, @date))
+              AND CONVERT(DATE,E.DOJ) <= CONVERT(DATE,@date)
+            GROUP BY P.Id,E.LegalDesignationId,E.PlantId
+        ) ONROLL
+        LEFT JOIN
+        (
+            SELECT COUNT(E.SystemId) TotalPresentEmployee,P.Id PositionId,E.LegalDesignationId
+            FROM ORG.CompanyGroup CG
+            LEFT OUTER JOIN ORG.Company C ON CG.Id = C.CompanyGroupId
+            LEFT OUTER JOIN
+            (
+                SELECT E.SystemId,E.GroupID,E.CompanyId,E.BudgetCode,E.LegalDesignationId,E.PlantId
+                FROM AttdnProcessData APD
+                LEFT JOIN EmployeeInformation E ON E.SystemId = APD.EmpSystemID
+                LEFT JOIN DayType DT ON APD.DayStatus = DT.DayType
+                WHERE DT.Category = 'Present' AND CONVERT(DATE,WorkDate) = CONVERT(DATE,@date)
+            ) E ON E.GroupID = CG.Id AND C.Id = E.CompanyId
+            LEFT JOIN MST.ManpowerBudget MB ON MB.Id = E.BudgetCode
+            INNER JOIN ORG.Position P ON P.Id = MB.PositionId
+            WHERE E.PlantId = @plantId
+            GROUP BY P.Id,E.LegalDesignationId
+        ) PRESENT ON ONROLL.PositionId = PRESENT.PositionId AND ONROLL.LegalDesignationId = PRESENT.LegalDesignationId
+        LEFT JOIN
+        (
+            SELECT COUNT(E.SystemId) TotalAbsentEmployee,P.Id PositionId,LD.Id LegalDesignationId
+            FROM ORG.CompanyGroup CG
+            LEFT OUTER JOIN ORG.Company C ON CG.Id = C.CompanyGroupId
+            LEFT OUTER JOIN
+            (
+                SELECT E.SystemId,E.GroupID,E.CompanyId,E.BudgetCode,E.LegalDesignationId,E.PlantId
+                FROM AttdnProcessData APD
+                LEFT JOIN EmployeeInformation E ON E.SystemId = APD.EmpSystemID
+                LEFT JOIN DayType DT ON APD.DayStatus = DT.DayType
+                WHERE DT.Category = 'Absent' AND CONVERT(DATE,WorkDate) = CONVERT(DATE,@date)
+            ) E ON E.GroupID = CG.Id AND C.Id = E.CompanyId
+            LEFT JOIN MST.ManpowerBudget MB ON MB.Id = E.BudgetCode
+            LEFT JOIN [HKP].[LegalDesignation] AS LD ON LD.Id = E.LegalDesignationId
+            INNER JOIN ORG.Position P ON P.Id = MB.PositionId
+            WHERE E.PlantId = @plantId
+            GROUP BY P.Id,LD.Id
+        ) TABSENT ON ONROLL.PositionId = TABSENT.PositionId AND ONROLL.LegalDesignationId = TABSENT.LegalDesignationId
+    ) MAIN
+    LEFT JOIN ORG.Position P ON P.Id = MAIN.PositionId
+    LEFT JOIN [HKP].[LegalDesignation] AS LD ON LD.Id = MAIN.LegalDesignationId
+    LEFT JOIN [MST].DesignationMasterLegalDesignation LDM ON LDM.LegalDesignationId = MAIN.LegalDesignationId
+    LEFT JOIN [MST].DesignationMaster DesM ON DesM.Id = LDM.DesignationMasterId
+    LEFT JOIN [HKP].EmployeeCategory EmpC ON EmpC.Id = DesM.EmployeeCategoryId
+    LEFT JOIN [HKP].Designation GDes ON GDes.Id = DesM.DesignationId
+    LEFT JOIN ORG.Plant PL ON PL.Id = MAIN.PlantId
+    WHERE EmpC.UserName = 'Worker' AND P.UserDefineGroup1 = 'Quality & Audit'
+    GROUP BY MAIN.PositionId,MAIN.Date,PL.UserName,EmpC.Id,EmpC.UserName,GDes.Id,GDes.UserName
+        ,P.UserDefineGroup1,P.UserDefineGroup2,P.UserDefineGroup3,P.UserDefineGroup4,LD.UserName,LD.UserDefineReportDesignation
+        ,MAIN.OnRoleEmployee,MAIN.TotalPresentEmployee,MAIN.TotalAbsentEmployee
+        ,P.Id,P.Code
+) dd
+GROUP BY EmployeeCategoryId,EmployeeCategory,UserDefineGroup1;";
+
+            return _sqlRepository.GetDataTable(cmdText);
+        }
+
+        // =================================================================================
+        //  NEW: Payroll present (Sewing, Present + Late), UserDefineReportDesignation অনুযায়ী
+        // =================================================================================
+        private DataTable GetDailyBulletinPayrollPresentSQL(DateTime reportDate, string plantId)
+        {
+            string safePlantId = (plantId ?? "").Replace("'", "''");
+
+            var cmdText = @"DECLARE @date DATETIME = '" + reportDate.ToString("yyyy-MM-dd") + @"'
+       ,@plantId VARCHAR(10) = '" + safePlantId + @"';
+SELECT EmployeeCategoryId,EmployeeCategory,UserDefineGroup1,UserDefineGroup2,UserDefineGroup3,UserDefineReportDesignation
+      ,SUM(TotalPresentEmployee) TotalPresentEmployee
+FROM
+(
+    SELECT
+         FORMAT(MAIN.Date,'dd-MMM-yyyy') Date,PL.UserName Plant,P.Id PositionId,P.Code PositionCode,EmpC.Id EmployeeCategoryId,EmpC.UserName EmployeeCategory,GDes.Id StandardDeignationId,GDes.UserName StandardDeignation
+        ,P.UserDefineGroup1,P.UserDefineGroup2,P.UserDefineGroup3,P.UserDefineGroup4,LD.UserName LegalDesignation, LD.UserDefineReportDesignation
+        ,MAIN.OnRoleEmployee,MAIN.TotalPresentEmployee
+    FROM
+    (
+        SELECT
+             @date AS [Date],ONROLL.PositionId,ONROLL.LegalDesignationId
+            ,ISNULL(ONROLL.TotalEmployee,0) OnRoleEmployee
+            ,ISNULL(PRESENT.TotalPresentEmployee,0) + ISNULL(LATE.TotalLateEmployee,0) TotalPresentEmployee
+            ,ONROLL.PlantId
+        FROM
+        (
+            SELECT COUNT(E.SystemId) TotalEmployee,P.Id PositionId,E.LegalDesignationId,E.PlantId
+            FROM EmployeeInformation E
+            LEFT JOIN MST.ManpowerBudget MB ON MB.Id = E.BudgetCode
+            INNER JOIN ORG.Position P ON P.Id = MB.PositionId
+            WHERE PlantId = @plantId
+              AND (E.EmployeeStatus != 'Separated' OR ISNULL(E.DOS,'') = '' OR ISNULL(E.DOS,'') > CONVERT(DATE, @date))
+              AND CONVERT(DATE,E.DOJ) <= CONVERT(DATE,@date)
+            GROUP BY P.Id,E.LegalDesignationId,E.PlantId
+        ) ONROLL
+        LEFT JOIN
+        (
+            SELECT COUNT(E.SystemId) TotalPresentEmployee,P.Id PositionId,E.LegalDesignationId
+            FROM ORG.CompanyGroup CG
+            LEFT OUTER JOIN ORG.Company C ON CG.Id = C.CompanyGroupId
+            LEFT OUTER JOIN
+            (
+                SELECT E.SystemId,E.GroupID,E.CompanyId,E.BudgetCode,E.LegalDesignationId,E.PlantId
+                FROM AttdnProcessData APD
+                LEFT JOIN EmployeeInformation E ON E.SystemId = APD.EmpSystemID
+                LEFT JOIN DayType DT ON APD.DayStatus = DT.DayType
+                WHERE DT.Category = 'Present' AND CONVERT(DATE,WorkDate) = CONVERT(DATE,@date)
+            ) E ON E.GroupID = CG.Id AND C.Id = E.CompanyId
+            LEFT JOIN MST.ManpowerBudget MB ON MB.Id = E.BudgetCode
+            INNER JOIN ORG.Position P ON P.Id = MB.PositionId
+            WHERE E.PlantId = @plantId
+            GROUP BY P.Id,E.LegalDesignationId
+        ) PRESENT ON ONROLL.PositionId = PRESENT.PositionId AND ONROLL.LegalDesignationId = PRESENT.LegalDesignationId
+        LEFT JOIN
+        (
+            SELECT COUNT(E.SystemId) TotalLateEmployee,P.Id PositionId,LD.Id LegalDesignationId
+            FROM ORG.CompanyGroup CG
+            LEFT OUTER JOIN ORG.Company C ON CG.Id = C.CompanyGroupId
+            LEFT OUTER JOIN
+            (
+                SELECT E.SystemId,E.GroupID,E.CompanyId,E.BudgetCode,E.LegalDesignationId,E.PlantId
+                FROM AttdnProcessData APD
+                LEFT JOIN EmployeeInformation E ON E.SystemId = APD.EmpSystemID
+                LEFT JOIN DayType DT ON APD.DayStatus = DT.DayType
+                WHERE DT.Category = 'Late' AND CONVERT(DATE,WorkDate) = CONVERT(DATE,@date)
+            ) E ON E.GroupID = CG.Id AND C.Id = E.CompanyId
+            LEFT JOIN MST.ManpowerBudget MB ON MB.Id = E.BudgetCode
+            LEFT JOIN [HKP].[LegalDesignation] AS LD ON LD.Id = E.LegalDesignationId
+            INNER JOIN ORG.Position P ON P.Id = MB.PositionId
+            WHERE E.PlantId = @plantId
+            GROUP BY P.Id,LD.Id
+        ) LATE ON ONROLL.PositionId = LATE.PositionId AND ONROLL.LegalDesignationId = LATE.LegalDesignationId
+        -- (মূল কোয়েরির Absent ও Leave জয়েন এই সংখ্যায় কাজে লাগে না, তাই বাদ — ফলাফল একই)
+    ) MAIN
+    LEFT JOIN ORG.Position P ON P.Id = MAIN.PositionId
+    LEFT JOIN [HKP].[LegalDesignation] AS LD ON LD.Id = MAIN.LegalDesignationId
+    LEFT JOIN [MST].DesignationMasterLegalDesignation LDM ON LDM.LegalDesignationId = MAIN.LegalDesignationId
+    LEFT JOIN [MST].DesignationMaster DesM ON DesM.Id = LDM.DesignationMasterId
+    LEFT JOIN [HKP].EmployeeCategory EmpC ON EmpC.Id = DesM.EmployeeCategoryId
+    LEFT JOIN [HKP].Designation GDes ON GDes.Id = DesM.DesignationId
+    LEFT JOIN ORG.Plant PL ON PL.Id = MAIN.PlantId
+    WHERE ISNULL(UserDefineGroup4,'') <> '' AND UserDefineGroup2 = 'Sewing'
+    GROUP BY MAIN.PositionId,MAIN.Date,PL.UserName,EmpC.Id,EmpC.UserName,GDes.Id,GDes.UserName
+        ,P.UserDefineGroup1,P.UserDefineGroup2,P.UserDefineGroup3,P.UserDefineGroup4,LD.UserName,LD.UserDefineReportDesignation
+        ,MAIN.OnRoleEmployee,MAIN.TotalPresentEmployee,P.Id,P.Code
+) dd
+GROUP BY EmployeeCategoryId,EmployeeCategory,UserDefineGroup1,UserDefineGroup2,UserDefineGroup3,UserDefineReportDesignation
+ORDER BY UserDefineReportDesignation;";
+
+            return _sqlRepository.GetDataTable(cmdText);
         }
 
         // =================================================================================
