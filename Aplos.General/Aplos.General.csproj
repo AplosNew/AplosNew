@@ -102,6 +102,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="AdministrationTasks\VehicleMovementLocationsService.cs" />
+    <Compile Include="Materials\clsMaterials.cs" />
     <Compile Include="Conversions\CurrencyConversions.cs" />
     <Compile Include="Conversions\UOMConversion.cs" />
     <Compile Include="Commercial\clsContract.cs" />

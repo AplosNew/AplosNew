@@ -12,6 +12,7 @@ using Library.Crosscutting.Security;
 using System;
 using System.Threading;
 using OTSBD;
+using Library.General.Materials;
 
 #endregion
 
@@ -21,6 +22,7 @@ namespace Aplos.Areas.Materials.Controllers
     {
         #region -- Constructor
         private readonly ISqlRepository _sqlRepository;
+        clsMaterials materials = new clsMaterials();
         public QuickInventoryController(ISqlRepository R)
         {
             _sqlRepository = R;
@@ -38,18 +40,29 @@ namespace Aplos.Areas.Materials.Controllers
         #region -- Operations
         string TableName = "dbo.QuickInventory";
 
-        [HttpPost]
+        [HttpPost, Authorize]
         public ActionResult GetList(string column, string value)
         {
-            string strkey = "1=1";
-            if (string.IsNullOrEmpty(column) == false && string.IsNullOrEmpty(value) == false)
-                strkey = column + " like '%" + value + "%'";
-
             var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
-            string sql = @"select top 100 * from (SELECT * FROM " + TableName + ") AS TEMP WHERE " + strkey + "";
-            return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
+            JsonResult json = Json(materials.GetQuickInventoryList(column, value), JsonRequestBehavior.AllowGet);
+            json.MaxJsonLength = int.MaxValue;
+            return json;
         }
 
+        [HttpGet, Authorize]
+        public ActionResult GetCostingItem()
+        {
+            return Json(materials.GetCostingItem(), JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpGet, Authorize]
+        public ActionResult GetSalesOrder()
+        {
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+            JsonResult json = Json(materials.GetSalesOrder(identity.PlantId), JsonRequestBehavior.AllowGet);
+            json.MaxJsonLength = int.MaxValue;
+            return json;
+        }
 
         [HttpPost]
         public JsonResult Create(Dictionary<string, object> data)
@@ -81,7 +94,7 @@ namespace Aplos.Areas.Materials.Controllers
                 clsStaticInfo _info = new clsStaticInfo();
                 _info.SaveDataSets(dsMaster);
 
-                return Json(new { Error = false, Data = data, Message = AplosMessage.Updated });
+                return Json(new { Error = false, Data = data, Message = AplosMessage.Success });
 
             }
             catch (Exception ex)
@@ -118,7 +131,6 @@ namespace Aplos.Areas.Materials.Controllers
 
 
         }
-
 
         private void AddNewRow(DataTable dt, Dictionary<string, object> sourceData)
         {
