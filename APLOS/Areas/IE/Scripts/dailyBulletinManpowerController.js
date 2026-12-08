@@ -182,4 +182,36 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
             ShowResult(e, 'failure');
         }
     };
+
+    // ===== Controller: Operator + Helper => RequiredManPower =====
+    function toNum(v) {
+        if (v === null || v === undefined || v === '') return 0;
+        var n = parseFloat(String(v).replace(/,/g, ''));
+        return isNaN(n) ? 0 : n;
+    }
+
+    $scope.calcRequiredManPower = function (x) {
+        if (!x) return;
+        x.RequiredManPower = toNum(x.Operator) + toNum(x.Helper);
+    };
+
+    // Edit mode: after $scope.detailList is loaded, recalc existing rows once
+    // angular.forEach($scope.detailList, function (x) { $scope.calcRequiredManPower(x); });
+
+
+    // ===== sumByKey filter (add only if your project doesn't already have it) =====
+    // Replace "app" with your module variable/name.
+    app.filter('sumByKey', function () {
+        return function (list, key) {
+            if (!angular.isArray(list)) return 0;
+            var total = 0;
+            for (var i = 0; i < list.length; i++) {
+                var v = list[i][key];
+                var n = parseFloat(String(v == null ? '' : v).replace(/,/g, ''));
+                total += isNaN(n) ? 0 : n;
+            }
+            return total;
+        };
+    });
+
 }
