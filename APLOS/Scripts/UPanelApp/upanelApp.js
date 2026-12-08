@@ -1369,6 +1369,8 @@ upanelApp.controller("RPCategoryController", RPCategoryController)
 upanelApp.controller("ToolMasterController", ToolMasterController)
 upanelApp.controller("GatePassReasonMasterController", GatePassReasonMasterController)
 upanelApp.controller("QuickInventoryController", QuickInventoryController)
+upanelApp.controller("SpareAndConsumableItemManagementController", SpareAndConsumableItemManagementController)
+upanelApp.controller("SpareAndConsumableItemCategoryController", SpareAndConsumableItemCategoryController)
 
 
 upanelApp.config(AccessControllerConfig);
