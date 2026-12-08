@@ -69,11 +69,65 @@ namespace Aplos.Areas.Materials.Controllers
         {
             try
             {
+                string _Id = GetStr(data, "Id");
+
                 DataSet dsMaster;
                 ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
-                con.OpenDataSetThroughAdapter("select * from " + TableName + " where Id='" + data["Id"] + "'", out dsMaster, false, "1");
+                con.OpenDataSetThroughAdapter("select * from " + TableName + " where Id='" + SqlSafe(_Id) + "'", out dsMaster, false, "1");
 
-                string _Id = "";
+                #region issue qty validation
+                string purpose = GetStr(data, "Purpose");
+                if (purpose.Equals("Issue", StringComparison.OrdinalIgnoreCase))
+                {
+                    string soId = GetStr(data, "SalesOrderId");
+                    string itemId = GetStr(data, "CostingItemId");
+
+                    decimal issueQty;
+                    if (!decimal.TryParse(GetStr(data, "Qty"), System.Globalization.NumberStyles.Any,
+                            System.Globalization.CultureInfo.InvariantCulture, out issueQty) || issueQty <= 0)
+                    {
+                        return Json(new { Error = true, Message = "Issue Qty must be greater than 0." });
+                    }
+
+                    // Balance = Receive + Return - Issue - Reject (current row excluded when editing)
+                    string sqlBal = @"select
+                    isnull(sum(case when Purpose = 'Receive' then Qty else 0 end), 0) as ReceiveQty,
+                    isnull(sum(case when Purpose = 'Issue'   then Qty else 0 end), 0) as IssueQty,
+                    isnull(sum(case when Purpose = 'Return'  then Qty else 0 end), 0) as ReturnQty,
+                    isnull(sum(case when Purpose = 'Reject'  then Qty else 0 end), 0) as RejectQty
+                from dbo.QuickInventory
+                where SalesOrderId = '" + SqlSafe(soId) + @"'
+                  and isnull(CostingItemId, '') = '" + SqlSafe(itemId) + @"'
+                  and Id <> '" + SqlSafe(_Id) + "'";
+
+                    DataSet dsBal;
+                    con.OpenDataSetThroughAdapter(sqlBal, out dsBal, false, "1");
+
+                    decimal receiveQty = 0, issuedQty = 0, returnQty = 0, rejectQty = 0;
+                    if (dsBal.Tables[0].Rows.Count > 0)
+                    {
+                        DataRow r = dsBal.Tables[0].Rows[0];
+                        receiveQty = Convert.ToDecimal(r["ReceiveQty"]);
+                        issuedQty = Convert.ToDecimal(r["IssueQty"]);
+                        returnQty = Convert.ToDecimal(r["ReturnQty"]);
+                        rejectQty = Convert.ToDecimal(r["RejectQty"]);
+                    }
+                    decimal available = receiveQty + returnQty - issuedQty - rejectQty;
+
+                    if (issueQty > available)
+                    {
+                        return Json(new
+                        {
+                            Error = true,
+                            Message = "Issue Qty (" + issueQty.ToString("0.##") + ") cannot exceed available balance ("
+                                      + available.ToString("0.##") + "). Received: " + receiveQty.ToString("0.##")
+                                      + ", Returned: " + returnQty.ToString("0.##")
+                                      + ", Issued: " + issuedQty.ToString("0.##")
+                                      + ", Rejected: " + rejectQty.ToString("0.##") + "."
+                        });
+                    }
+                }
+                #endregion issue qty validation
 
                 #region data update
                 if (dsMaster.Tables[0].Rows.Count == 0)
@@ -86,7 +140,6 @@ namespace Aplos.Areas.Materials.Controllers
                 }
                 else
                 {
-                    _Id = data["Id"].ToString();
                     EditRow(dsMaster.Tables[0].Rows[0], data);
                 }
                 #endregion data update
@@ -95,15 +148,26 @@ namespace Aplos.Areas.Materials.Controllers
                 _info.SaveDataSets(dsMaster);
 
                 return Json(new { Error = false, Data = data, Message = AplosMessage.Success });
-
             }
             catch (Exception ex)
             {
-
                 return Json(new { Error = true, Message = ex.Message });
-
             }
         }
+
+        private static string GetStr(Dictionary<string, object> data, string key)
+        {
+            if (data == null || !data.ContainsKey(key) || data[key] == null) return "";
+            return Convert.ToString(data[key], System.Globalization.CultureInfo.InvariantCulture).Trim();
+        }
+
+        // Escapes single quotes since ConManager takes a plain SQL string (SQL injection safety)
+        private static string SqlSafe(string value)
+        {
+            return (value ?? "").Replace("'", "''");
+        }
+
+       
 
         public ActionResult Delete(string id)
         {
