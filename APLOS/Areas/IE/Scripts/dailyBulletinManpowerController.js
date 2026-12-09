@@ -72,13 +72,26 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
         });
     };
     // -------------------------------------------------------------------------------------------
+    $scope.deleteIndex = -1;
 
-    $scope.removeRow = function (index) {
+    // Remove চাপলে শুধু পপআপ খুলবে
+    $scope.confirmRemoveRow = function (index) {
+        $scope.deleteIndex = index;
+        $("#confirmDeletePopUp").modal("show");
+    };
+    $scope.message_delete_confirmation = "Are you sure you want to delete?"
+
+    // পপআপে Yes চাপলে ডিলিট হবে
+    $scope.removeRow = function () {
+        var index = $scope.deleteIndex;
         var row = $scope.detailList[index];
-        if (row && !isEmpty(row.Id)) {
+        $("#confirmDeletePopUp").modal("hide");
+        if (!row) return;
+
+        if (!isEmpty(row.Id)) {
             $http({
                 method: "POST",
-                url: $scope.path + "deletedetail/" + row.Id,
+                url: $scope.path + "DeleteBulletinManpower?id=" + row.Id,
                 dataType: "JSON"
             }).then(function successCallback(response) {
                 if (response.data.Error === true) {
@@ -87,12 +100,14 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
                 else {
                     $scope.detailList.splice(index, 1);
                 }
+                $scope.deleteIndex = -1;
             }, function errorCallback() {
                 ShowResult(commonMessage.NetworkError, "failure");
             });
         }
         else {
             $scope.detailList.splice(index, 1);
+            $scope.deleteIndex = -1;
         }
     };
 
