@@ -291,3 +291,14 @@
 
 
 <!--filterMultiple:{ ProcessId: processIds }:true-->
+<!--Show Dynamic syncfussion grid js in js.js-->
+<div class="col-xs-12">
+    <div id="GridEmpIss" ng-if="gridColumns.length > 0" ej-grid
+         e-datasource="EmployeeIssuesList"
+         e-columns="gridColumns"
+         e-allowscrolling="true" e-minwidth="450" e-minheight="400"
+         e-allowfiltering="true" e-allowpaging="true" e-allowsorting="true"
+         e-enabletouch="false" e-responsive="true"
+         e-allowselection="true" e-filtersettings-filterType="excel" e-allowtextwrap="true">
+    </div>
+</div>
