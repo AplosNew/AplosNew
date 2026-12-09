@@ -227,16 +227,6 @@ namespace Aplos.Areas.IE.Controllers
         public ActionResult GetStyleNoList(string date)
         {
             return Json(new { Rows = _sqlRepository.GetDataCollection(@"
---select  MOI.BuyerReferenceNo StyleNo,PDC.Id ProducitonBulletinCalculationId
---,PDC.TotalManpower MCRun,PDC.TotalSPT SMV,PDC.MCtotalMP OP,PDC.NonMCtotalMP HP
---FROM trn.MasterOrderItem MOI 
---LEFT JOIN TRN.SalesOrder SO ON SO.MasterOrderItemId=MOI.Id
---LEFT JOIN TRN.ProductionOrderdetail POD ON POD.SalesOrderId=SO.Id
---LEFT JOIN trn.ProductionBulletinTemplate PBT ON PBT.ProductionOrderId=POD.ProductionOrderId
---LEFT JOIN TRN.ProductionBulletinTemplateMaster PBTM ON PBTM.ProductionBulletinTemplateId=PBT.Id
---LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.ProductionBulletinTemplateMasterId=PBTM.Id
---WHERE PDC.Id<>'' ORDER BY MOI.BuyerReferenceNo
-
 SELECT P.Id,P.ProductionOrderId,FORMAT(P.ProductionDate,'dd-MMM-yyyy') ProductionDate, P.Quantity Achieve
 								 ,PD.BuyerOrder StyleNo,WCM.UserName Line,PD.ProducitonBulletinCalculationId
 ,PD.MCRun,PD.SMV,PD.OP,PD.HP,RequiredManPower=ISNULL(PD.OP,0)+ISNULL(PD.HP,0)
@@ -440,6 +430,7 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
         //  - নতুন: GetDailyBulletinFinishingCuttingSQL(...) -> Finishing / Cutting present সংখ্যা।
         //  - নতুন: GetDailyBulletinManpowerSummaryData(...) -> সব placeholder ভ্যালু এক জায়গায়।
         //  - আপডেট (০৮-ডিসেম্বর): Quality ও Payroll present (OP/HP/Ironer) এখন SQL থেকে আসে।
+        //  - আপডেট (০৯-ডিসেম্বর): দ্বিতীয় Working hour কলাম বাদ; Short/Excess Hp = Present - Bulletin।
         //  এই মেম্বারগুলো আগের ক্লাসের ভেতরে বসবে (আগের ৫টা মেথড রিপ্লেস + নতুনগুলো যোগ)।
         // =====================================================================================
 
@@ -472,7 +463,7 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             const int cPOp = 9, cPHp = 10, cPTot = 11;
             const int cSOp = 12, cSHp = 13;
             const int cAch = 14, cYes = 15, cWh1 = 16, cToday = 17;
-            const int cWh2 = 18, cAlloc = 19;
+            const int cAlloc = 18;   // CHANGED (০৯-ডিসেম্বর): দ্বিতীয় Working hour কলাম (cWh2) বাদ
             const int colLast = cAlloc;
 
             const int hdr1 = 4, hdr2 = 5;
@@ -509,7 +500,6 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             reportUtility.SetHeaderText(ref sheet, hdr2, cYes, "Yesterday committed tgt", 11);
             reportUtility.SetHeaderText(ref sheet, hdr2, cWh1, "Working hour", 8);
             reportUtility.SetHeaderText(ref sheet, hdr2, cToday, "Today focus target", 10);
-            single(cWh2, "Working hour", 8);
             single(cAlloc, "Allocate (Excess)", 22);
 
             var hdrRange = sheet.Range[hdr1, 1, hdr2, colLast];
@@ -553,7 +543,6 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
                     reportUtility.SetText(ref sheet, row, cYes, DbmToD(r["YesterdayCommittedTarget"]));
                     reportUtility.SetText(ref sheet, row, cWh1, DbmToD(r["WorkingHour"]));
                     reportUtility.SetText(ref sheet, row, cToday, DbmToD(r["TodayForecastTarget"]));
-                    reportUtility.SetText(ref sheet, row, cWh2, DbmToD(r["WorkingHour"]));
                     reportUtility.SetText(ref sheet, row, cAlloc, r["Allocate_Excess"].ToString());
 
                     sheet.Range[row, 1, row, colLast].BorderInside(ExcelLineStyle.Hair);
@@ -581,7 +570,7 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             fmt(cBOp, "0.0"); fmt(cReq, "0.0"); fmt(cPOp, "0.0"); fmt(cPTot, "0.0"); fmt(cSOp, "0.0");
             fmt(cBHp, "General"); fmt(cPHp, "General"); fmt(cSHp, "General");
             fmt(cAch, "0"); fmt(cYes, "0"); fmt(cToday, "0");
-            sheet.Range[hdr2 + 1, cDays, dataEnd, cWh2].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+            sheet.Range[hdr2 + 1, cDays, dataEnd, cToday].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
             sheet.Range[hdr2 + 1, cLine, dataEnd, cStyle].CellStyle.Font.Bold = true;
 
             sheet.UsedRange.CellStyle.Font.Size = 9;
@@ -678,9 +667,9 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
                 num(row, cPOp, cPOp, e.PresentOp);
                 num(row, cPHp, cPHp, e.PresentHp);
                 fx(row, cPTot, cPTot, "=" + A(row, cPOp) + "+" + A(row, cPHp));
-                // মেইন SQL এর মতো: Op = Present - Bulletin, Hp = Bulletin - Present
+                // Short/Excess = Present - Bulletin (Op ও Hp দুটোতেই)
                 fx(row, cSOp, cSOp, "=" + A(row, cPOp) + "-" + A(row, cBOp));
-                fx(row, cSHp, cSHp, "=" + A(row, cBHp) + "-" + A(row, cPHp));
+                fx(row, cSHp, cSHp, "=" + A(row, cPHp) + "-" + A(row, cBHp));
                 num(row, cAch, cAch, e.Achieve);
                 num(row, cYes, cYes, e.YesterdayCommittedTarget);
                 num(row, cToday, cToday, e.TodayFocusTarget);
@@ -1260,7 +1249,7 @@ SELECT
     ,Present_HP       = ISNULL(DBM.Helper, 0)
     ,TotalPresent     = ISNULL(DBM.Operator, 0) + ISNULL(DBM.Helper, 0) 
     ,Short_Access_OP   = ISNULL(DBM.Operator, 0) - ISNULL(PDC.MCtotalMP, 0)
-    ,Short_Access_HP   = ISNULL(PDC.NonMCtotalMP, 0)   - ISNULL(DBM.Helper, 0)
+    ,Short_Access_HP   = ISNULL(DBM.Helper, 0)   - ISNULL(PDC.NonMCtotalMP, 0)   -- CHANGED: Present - Bulletin
     ,Achieve                  = ISNULL(DBM.Achieve, 0)
     ,YesterdayCommittedTarget = ISNULL(DBM.YesterdayCommittedTarget, 0)
     ,WorkingHour              = ISNULL(DBM.WorkingHour, 0)

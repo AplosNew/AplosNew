@@ -72,7 +72,7 @@
                     <td><input type="text" class="form-control text-right" ng-model="x.WorkingHour" n-decimals="2" autocomplete="off"></td>
                     <td><input type="text" class="form-control text-right" ng-model="x.TodayForecastTarget" n-decimals="2" autocomplete="off"></td>
                     <td class="text-right">
-                        <button ng-click="removeRow($index)" class="btn btn-action tooltip-here" data-placement="top" title="Remove">
+                        <button ng-click="confirmRemoveRow($index)" class="btn btn-action tooltip-here" data-placement="top" title="Remove">
                             <i class="glyphicon glyphicon-remove"></i>
                         </button>
                     </td>
@@ -84,10 +84,10 @@
                     <td class="text-right"><b>{{ detailList | sumByKey:'RequiredManPower' | number:2 }}</b></td>
                     <td class="text-right"><b>{{ detailList | sumByKey:'Operator' | number:2 }}</b></td>
                     <td class="text-right"><b>{{ detailList | sumByKey:'Helper' | number:2 }}</b></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'Achieve' | number:2 }}</b></td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'YesterdayCommittedTarget' | number:2 }}</b></td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'WorkingHour' | number:2 }}</b></td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'TodayForecastTarget' | number:2 }}</b></td>
                     <td></td>
                 </tr>
             </tfoot>
@@ -131,3 +131,5 @@
             </div>
         </div>
     </div>
+
+    <confirm-archive-generic modalid="confirmDeletePopUp" title="Confirmation" message={{message_delete_confirmation}} data-ng-click-right-button="removeRow()"></confirm-archive-generic>
