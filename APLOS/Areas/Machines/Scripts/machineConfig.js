@@ -173,6 +173,10 @@ function MachineConfig($routeProvider, $locationProvider) {
             templateUrl: 'Machines/SpareAndConsumableItemManagement/Aplos',
             controller: 'SpareAndConsumableItemManagementController'
         })
+        .when('/spare-consumable-transation', {
+            templateUrl: 'Machines/SpareAndConsumableItemManagement/Transation',
+            controller: 'SpareAndConsumableTransationController'
+        })
         ;
 
 
