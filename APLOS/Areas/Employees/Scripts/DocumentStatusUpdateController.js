@@ -39,19 +39,20 @@ function DocumentStatusUpdateController(fileReader, cboService, commonMessage, $
                 throw ("Please Select Employee Category ...");
             }
 
-            $scope.popUpDataList = [];
-            $http({
-                method: 'GET',
-                url: 'employees/employeedocumentassignment/GetDocumentEmployeeData',
-                params: {
-                    'FromDate': $scope.modalNew.FromDate,
-                    'ToDate': $scope.modalNew.ToDate,
-                    'EmpCategory': $scope.EmpCategoryString
-                }
+            if ($scope.popUpDataList.length == 0) {
+                $http({
+                    method: 'GET',
+                    url: 'employees/employeedocumentassignment/GetDocumentEmployeeData',
+                    params: {
+                        'FromDate': $scope.modalNew.FromDate,
+                        'ToDate': $scope.modalNew.ToDate,
+                        'EmpCategory': $scope.EmpCategoryString
+                    }
 
-            }).then(function successCallback(response) {
-                $scope.popUpDataList = response.data;
-            });
+                }).then(function successCallback(response) {
+                    $scope.popUpDataList = response.data;
+                });
+            }
             angular.element(document.querySelector('#popUp')).modal('show');
         } catch (e) {
             ShowResult(e, 'failure');
@@ -128,7 +129,7 @@ function DocumentStatusUpdateController(fileReader, cboService, commonMessage, $
             //url: 'employees/employeedocumentassignment/DeleteMultiDocument?id=' + $scope.sqlInStatement
             // method: 'POST',
             url: "employees/employeedocumentassignment/DeleteUpdateMultiDocument",
-            data: { 'id': $scope.sqlInStatement, 'data': $scope.List, 'EmpId': $scope.modalNew.EmployeeId},
+            data: { 'id': $scope.sqlInStatement, 'data': $scope.List, 'EmpId': $scope.modalNew.EmployeeId },
             dataType: 'JSON'
         }).then(function successCallback(response) {
             if (response.data.Error === true) {

@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.Data;
 using OTSBD;
 using System;
+using Library.General.Materials;
 
 #endregion
 
@@ -21,6 +22,7 @@ namespace Aplos.Areas.Machines.Controllers
     public class SpareAndConsumableItemManagementController : Controller
     {
         #region -- Constrator
+        clsMaterials materials = new clsMaterials();
         private readonly ISqlRepository _sqlRepository;
         string TableName = "dbo.SpareAndConsumableItemCategory";
         public SpareAndConsumableItemManagementController(ISqlRepository R)
@@ -31,13 +33,18 @@ namespace Aplos.Areas.Machines.Controllers
         #endregion
 
         #region -- Pages
-       
+
         public ActionResult Aplos()
         {
             return View();
         }
-     
+        [Authorize]
         public ActionResult Category()
+        {
+            return View();
+        }
+
+        public ActionResult Transation()
         {
             return View();
         }
@@ -175,7 +182,7 @@ LEFT JOIN SCS.UnitOfMeasurement U ON U.Id=M.UOMId) AS TEMP WHERE " + strkey + ""
             }
         }
 
-       
+
 
         #endregion
 
@@ -201,7 +208,7 @@ LEFT JOIN HKP.MachineCategory M ON M.Id=C.MachineCategoryId) AS TEMP WHERE " + s
             return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
         }
 
-       
+
         [HttpPost]
         public JsonResult CreateCategory(Dictionary<string, object> data)
         {
@@ -262,7 +269,7 @@ LEFT JOIN HKP.MachineCategory M ON M.Id=C.MachineCategoryId) AS TEMP WHERE " + s
                 con.executeQuery("delete from " + TableName + " where Id='" + id + "'");
                 con.CommitTransaction();
 
-                return Json(new { Error = false,  Message = AplosMessage.Deleted }, JsonRequestBehavior.AllowGet);
+                return Json(new { Error = false, Message = AplosMessage.Deleted }, JsonRequestBehavior.AllowGet);
 
             }
             catch (Exception ex)
@@ -273,5 +280,151 @@ LEFT JOIN HKP.MachineCategory M ON M.Id=C.MachineCategoryId) AS TEMP WHERE " + s
 
         #endregion
 
+        #region -- Transation
+        string TableName1 = "dbo.SpareAndConsumableTransation";
+
+        [HttpPost, Authorize]
+        public ActionResult GetTransationList(string column, string value)
+        {
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+            JsonResult json = Json(materials.GetSpareAndConsumableTransationList(column, value), JsonRequestBehavior.AllowGet);
+            json.MaxJsonLength = int.MaxValue;
+            return json;
+        }
+
+        [HttpPost]
+        public JsonResult CreateTransation(Dictionary<string, object> data)
+        {
+            try
+            {
+                string _Id = GetStr(data, "Id");
+
+                DataSet dsMaster;
+                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
+                con.OpenDataSetThroughAdapter("select * from " + TableName1 + " where Id='" + SqlSafe(_Id) + "'", out dsMaster, false, "1");
+
+                #region issue qty validation
+                string purpose = GetStr(data, "Purpose");
+                if (purpose.Equals("Issue", StringComparison.OrdinalIgnoreCase))
+                {
+                    string soId = GetStr(data, "SalesOrderId");
+                    string itemId = GetStr(data, "CostingItemId");
+
+                    decimal issueQty;
+                    if (!decimal.TryParse(GetStr(data, "Qty"), System.Globalization.NumberStyles.Any,
+                            System.Globalization.CultureInfo.InvariantCulture, out issueQty) || issueQty <= 0)
+                    {
+                        return Json(new { Error = true, Message = "Issue Qty must be greater than 0." });
+                    }
+
+                    // Balance = Receive + Return - Issue - Reject (current row excluded when editing)
+                    string sqlBal = @"select
+                    isnull(sum(case when Purpose = 'Receive' then Qty else 0 end), 0) as ReceiveQty,
+                    isnull(sum(case when Purpose = 'Issue'   then Qty else 0 end), 0) as IssueQty,
+                    isnull(sum(case when Purpose = 'Return'  then Qty else 0 end), 0) as ReturnQty,
+                    isnull(sum(case when Purpose = 'Reject'  then Qty else 0 end), 0) as RejectQty
+                from dbo.QuickInventory
+                where SalesOrderId = '" + SqlSafe(soId) + @"'
+                  and isnull(CostingItemId, '') = '" + SqlSafe(itemId) + @"'
+                  and Id <> '" + SqlSafe(_Id) + "'";
+
+                    DataSet dsBal;
+                    con.OpenDataSetThroughAdapter(sqlBal, out dsBal, false, "1");
+
+                    decimal receiveQty = 0, issuedQty = 0, returnQty = 0, rejectQty = 0;
+                    if (dsBal.Tables[0].Rows.Count > 0)
+                    {
+                        DataRow r = dsBal.Tables[0].Rows[0];
+                        receiveQty = Convert.ToDecimal(r["ReceiveQty"]);
+                        issuedQty = Convert.ToDecimal(r["IssueQty"]);
+                        returnQty = Convert.ToDecimal(r["ReturnQty"]);
+                        rejectQty = Convert.ToDecimal(r["RejectQty"]);
+                    }
+                    decimal available = receiveQty + returnQty - issuedQty - rejectQty;
+
+                    if (issueQty > available)
+                    {
+                        return Json(new
+                        {
+                            Error = true,
+                            Message = "Issue Qty (" + issueQty.ToString("0.##") + ") cannot exceed available balance ("
+                                      + available.ToString("0.##") + "). Received: " + receiveQty.ToString("0.##")
+                                      + ", Returned: " + returnQty.ToString("0.##")
+                                      + ", Issued: " + issuedQty.ToString("0.##")
+                                      + ", Rejected: " + rejectQty.ToString("0.##") + "."
+                        });
+                    }
+                }
+                #endregion issue qty validation
+
+                #region data update
+                if (dsMaster.Tables[0].Rows.Count == 0)
+                {
+                    bplib.clsGenID genid = new bplib.clsGenID();
+                    genid.GenID(TableName, out _Id);
+
+                    data["Id"] = _Id;
+                    AddNewRow(dsMaster.Tables[0], data);
+                }
+                else
+                {
+                    EditRow(dsMaster.Tables[0].Rows[0], data);
+                }
+                #endregion data update
+
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(dsMaster);
+
+                return Json(new { Error = false, Data = data, Message = AplosMessage.Success });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+        private static string GetStr(Dictionary<string, object> data, string key)
+        {
+            if (data == null || !data.ContainsKey(key) || data[key] == null) return "";
+            return Convert.ToString(data[key], System.Globalization.CultureInfo.InvariantCulture).Trim();
+        }
+
+        // Escapes single quotes since ConManager takes a plain SQL string (SQL injection safety)
+        private static string SqlSafe(string value)
+        {
+            return (value ?? "").Replace("'", "''");
+        }
+
+
+
+        public ActionResult DeleteTransation(string id)
+        {
+
+            try
+            {
+
+                if (string.IsNullOrEmpty(id))
+                    throw new Exception("Select entry first");
+
+                ConnectionManager.clsConnection con = new ConnectionManager.clsConnection();
+                con.BeginTransaction();
+                con.executeQuery("delete from " + TableName1 + " where Id='" + id + "'");
+                con.CommitTransaction();
+
+                return Json(new { Error = false, Message = AplosMessage.Deleted }, JsonRequestBehavior.AllowGet);
+
+            }
+            catch (Exception ex)
+            {
+
+                return Json(new { Error = true, Message = ex.Message }, JsonRequestBehavior.AllowGet);
+
+            }
+
+
+        }
+
+
+        #endregion
     }
 }

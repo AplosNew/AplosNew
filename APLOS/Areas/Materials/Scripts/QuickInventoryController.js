@@ -142,15 +142,15 @@ function QuickInventoryController(cboService, commonMessage, $scope, $rootScope,
     $scope.getEmpPopUpData = function (name) {
         try {
             $scope.name = name;
+            if ($scope.popUpDataList.length == 0) {
+                $http({
+                    method: 'GET',
+                    url: 'employees/authorizationconfig/getallemployeedata'
 
-            $scope.popUpDataList = [];
-            $http({
-                method: 'GET',
-                url: 'employees/authorizationconfig/getallemployeedata'
-
-            }).then(function successCallback(response) {
-                $scope.popUpDataList = response.data;
-            });
+                }).then(function successCallback(response) {
+                    $scope.popUpDataList = response.data;
+                });
+            }
             angular.element(document.querySelector('#popUp')).modal('show');
         } catch (e) {
             ShowResult(e, 'failure');

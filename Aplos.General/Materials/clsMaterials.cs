@@ -161,6 +161,31 @@ WHERE 1=1  and MO.PlantId='"+plantId+@"' AND  TEMP.SalesOrderId IN(Select SalesO
             }
         }
 
+        public IEnumerable<object> GetSpareAndConsumableTransationList(string column, string value)
+        {
+            try
+            {
+                string strkey = "1=1";
+                if (string.IsNullOrEmpty(column) == false && string.IsNullOrEmpty(value) == false)
+                    strkey = column + " like '%" + value + "%'";
+
+                string sql = @"select * from (Select QI.Id,FORMAT(QI.[Date],'dd-MMM-yyyy')[Date],CONVERT(varchar(5),QI.[Time],108)[Time],QI.Purpose,QI.SalesOrderId,QI.CostingItemId,QI.UOMId,
+QI.Qty,QI.GRNNo,QI.ReciveById,QI.IssueById,QI.IssueToId,QI.ReturnById,QI.Remarks,
+U.Code UoM,CI.UserName CostingItem,RB.EmployeeName ReciveBy,IB.EmployeeName	IssueBy,IT.EmployeeName IssueTo,RIB.EmployeeName ReturnBy
+from [dbo].[SpareAndConsumableTransation] QI
+LEFT JOIN HKP.CostingItem CI ON CI.Id=QI.CostingItemId
+LEFT JOIN dbo.EmployeeInformation RB ON RB.SystemId=QI.ReciveById
+LEFT JOIN dbo.EmployeeInformation IB ON IB.SystemId=QI.IssueById
+LEFT JOIN dbo.EmployeeInformation IT ON IT.SystemId=QI.IssueToId
+LEFT JOIN dbo.EmployeeInformation RIB ON RIB.SystemId=QI.ReturnById
+LEFT JOIN SCS.UnitOfMeasurement U ON U.Id=QI.UOMId) AS TEMP WHERE " + strkey + "";
+                return _sqlRepository.GetDataCollection(sql, null);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
     }
 }
 
