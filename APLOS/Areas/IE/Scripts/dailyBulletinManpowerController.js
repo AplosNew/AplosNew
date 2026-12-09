@@ -65,6 +65,7 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
             row.SMV = datarow.SMV;
             row.OP = datarow.OP;
             row.HP = datarow.HP;
+            row.RequiredManPower = datarow.RequiredManPower;
             row.Achieve = datarow.Achieve;
             row.Line = datarow.Line;
             $scope.detailList.push(row);

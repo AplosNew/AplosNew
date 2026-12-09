@@ -239,7 +239,7 @@ namespace Aplos.Areas.IE.Controllers
 
 SELECT P.Id,P.ProductionOrderId,FORMAT(P.ProductionDate,'dd-MMM-yyyy') ProductionDate, P.Quantity Achieve
 								 ,PD.BuyerOrder StyleNo,WCM.UserName Line,PD.ProducitonBulletinCalculationId
-,PD.MCRun,PD.SMV,PD.OP,PD.HP
+,PD.MCRun,PD.SMV,PD.OP,PD.HP,RequiredManPower=ISNULL(PD.OP,0)+ISNULL(PD.HP,0)
                                  FROM TRN.ProductionSummary P
                                  LEFT JOIN HKP.ProductionBookingPeriod PBP ON PBP.Id=P.ProductionBookingPeriodId
 								 LEFT JOIN SCS.WorkCenterMaster WCM ON WCM.Id=P.WorkCenterMasterId
@@ -272,7 +272,7 @@ SELECT P.Id,P.ProductionOrderId,FORMAT(P.ProductionDate,'dd-MMM-yyyy') Productio
 								LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.ProductionBulletinTemplateMasterId=PBTM.Id
 								     ) PD ON PD.ProductionOrderId=PO.Id
                                  WHERE 
-								  P.ProductionDate='"+ date + @"'  
+								  P.ProductionDate='" + date + @"'  
 								 Order BY ISNULL(WCM.UserName,'')", null) }, JsonRequestBehavior.AllowGet);
         }
 
