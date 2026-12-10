@@ -4,11 +4,9 @@ function SpareAndConsumableTransationController(cboService, commonMessage, $scop
     $rootScope.title = 'Spare & Consumable Transation';
     $scope.Action = 'Save';
     $scope.ModelList = [];
-    $scope.path = 'Materials/SpareAndConsumableItemManagement/';
-    $scope.getListUrl = $scope.path + 'GetTransationList';
+    $scope.path = 'Machines/SpareAndConsumableItemManagement/';
     $scope.saveUrl = $scope.path + 'createTransation';
     $scope.deleteUrl = $scope.path + 'deleteTransation/';
-    baseService.init($scope.getListUrl);
     $scope.searchBy = "Purpose"; $scope.search = "";
     $scope.searchByList = [{ value: 'Id', name: "Id" }, { value: 'Purpose', name: "Purpose" }, { value: 'Remarks', name: "Remarks" }];
 
@@ -23,7 +21,7 @@ function SpareAndConsumableTransationController(cboService, commonMessage, $scop
             $scope.ModelList = response.data;
         });
     }
-   // $scope.getData();
+    $scope.getData();
 
     $scope.ModelTemp = {
         Id: null,
@@ -143,14 +141,15 @@ function SpareAndConsumableTransationController(cboService, commonMessage, $scop
         try {
             $scope.name = name;
 
-            $scope.popUpDataList = [];
-            $http({
-                method: 'GET',
-                url: 'employees/authorizationconfig/getallemployeedata'
+            if ($scope.popUpDataList.length == 0) {
+                $http({
+                    method: 'GET',
+                    url: 'employees/authorizationconfig/getallemployeedata'
 
-            }).then(function successCallback(response) {
-                $scope.popUpDataList = response.data;
-            });
+                }).then(function successCallback(response) {
+                    $scope.popUpDataList = response.data;
+                });
+            }
             angular.element(document.querySelector('#popUp')).modal('show');
         } catch (e) {
             ShowResult(e, 'failure');

@@ -5,10 +5,8 @@ function QuickInventoryController(cboService, commonMessage, $scope, $rootScope,
     $scope.Action = 'Save';
     $scope.ModelList = [];
     $scope.path = 'Materials/QuickInventory/';
-    $scope.getListUrl = $scope.path + 'getlist';
     $scope.saveUrl = $scope.path + 'create';
     $scope.deleteUrl = $scope.path + 'delete/';
-    baseService.init($scope.getListUrl);
     $scope.searchBy = "Purpose"; $scope.search = "";
     $scope.searchByList = [{ value: 'Id', name: "Id" }, { value: 'Purpose', name: "Purpose" }, { value: 'Remarks', name: "Remarks" }];
 
