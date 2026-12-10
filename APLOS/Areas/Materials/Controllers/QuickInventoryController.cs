@@ -30,7 +30,7 @@ namespace Aplos.Areas.Materials.Controllers
         #endregion
 
         #region Pages
-        [Authorize]
+   
         public ActionResult Aplos()
         {
             return View();

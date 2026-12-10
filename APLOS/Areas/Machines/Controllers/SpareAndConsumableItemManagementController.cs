@@ -194,7 +194,7 @@ LEFT JOIN SCS.UnitOfMeasurement U ON U.Id=M.UOMId) AS TEMP WHERE " + strkey + ""
             return Json(_sqlRepository.GetDataCollection("SELECT Id as Value,UserName AS Text FROM " + TableName + ""), JsonRequestBehavior.AllowGet);
         }
 
-        [HttpPost]
+        [HttpPost, Authorize]
         public ActionResult GetCategoryList(string column, string value)
         {
             string strkey = "1=1";
