@@ -15154,6 +15154,8 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 // 1. Update Responsible Person
                 dr["ResponsiblePersonId"] =
                     item.ResponsiblePersonId ?? "";
+                dr["ResponsiblePersonRemarks"] =
+    item.ResponsiblePersonRemarks ?? "";
 
                 // 2. Update Status only when provided
                 if (!string.IsNullOrWhiteSpace(item.Status))
@@ -15174,6 +15176,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                         dr["Status"] = newStatus;
 
                         dr["Updateby"] = item.UpdatedBy ?? "";
+                        dr["ResponsiblePersonRemarks"] = item.ResponsiblePersonRemarks ?? "";
 
                         dr["Updatedate"] = DateTime.Now;
                     }
@@ -17998,6 +18001,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
         public string AddedDate { get; set; }
         public string UpdatedBy { get; set; }
         public string UpdatedDate { get; set; }
+        public string ResponsiblePersonRemarks { get; set; }
 
     }
 

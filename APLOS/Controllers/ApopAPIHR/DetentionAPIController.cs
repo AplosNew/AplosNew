@@ -3716,7 +3716,20 @@ where EMp.EmployeeStatus = 'Active' and EMp.PlantId = '" + PlantId + "'"));
 from EmployeeIssues EI 
 Left join EmployeeInformation EMP on EMP.Systemid = Ei.EmployeeId
 left join [dbo].[EmployeeDailyIssue] EDI on EDI.Id = EI.IssueId 
-Where EI.[Status] <> 'Closed' "));
+Where EI.[Status] <> 'Closed'
+
+Union all 
+
+Select EI.Id , EMP.EmployeeCode Code , EMp.EmployeeName [Name],EDI.IssueType , Us.EmployeeId ResponsiblePersonId , EI.[Status], 
+
+Concat(EI.Remarks, '--- HR-Remarks --- ', EI.ResponsiblePersonRemarks) Remarks 
+from EmployeeIssues EI 
+left join sec.[User] us on us.UserId = Ei.Addedby
+Left join EmployeeInformation EMP on EMP.Systemid = Ei.EmployeeId
+left join [dbo].[EmployeeDailyIssue] EDI on EDI.Id = EI.IssueId 
+Where EI.[Status] = 'Closed' and CONVERT(DATE, Ei.AddedDate) BETWEEN 
+    CONVERT(DATE, DATEADD(DAY, -10, GETDATE()))
+    AND CONVERT(DATE, GETDATE()) "));
 
             }
             catch (Exception ex)
