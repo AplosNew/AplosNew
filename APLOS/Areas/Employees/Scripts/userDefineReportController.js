@@ -529,6 +529,54 @@ function userDefineReportController(commonMessage, $scope, $rootScope, baseServi
     }
 
 
+    /*< !--Show Dynamic syncfussion grid-- >*/
 
+    $scope.EmployeeIssuesList = [];
+    $scope.GetEmployeeIssuesData = function () {
+        try {
+            $http({
+                method: 'GET',
+                url: 'Employees/EmployeeInFoReport/GetEmployeeIssuesData',
+                dataType: 'JSON'
+            }).then(function successCallback(response) {
+                $scope.EmployeeIssuesList = response.data;
+                $scope.gridColumns = buildColumnsFromData(response.data);
+            });
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
+    }
+
+    $scope.GetEmployeeIssuesReport = function () {
+        var dataListUnDisbursed = [];
+        var gUnDisbursed = $("#GridEmpIss").data("ejGrid");
+        dataListUnDisbursed = gUnDisbursed.getFilteredRecords();
+
+        if (dataListUnDisbursed.length == 0) {
+            dataListUnDisbursed = $scope.EmployeeIssuesList;
+        }
+        $scope.fileName = 'EmployeeIssuesReport';
+        $http({
+            method: "POST",
+            url: $scope.exportgriddataUrl,
+            data: {
+                'data': dataListUnDisbursed,
+                'reportFileName': $scope.fileName
+            },
+            dataType: 'JSON',
+        }).then(function successCallback(response) {
+            if (response.data.Error === true) {
+                ShowResult(response.data.Message, 'failure');
+            }
+            else {
+                $window.open($scope.downloadgriddataUrl + "?FileName=" + response.data.FileName);
+
+            }
+        }, function errorCallback(response) {
+            ShowResult(response.data.Message, 'failure');
+        });
+
+    };
+    
 
 }

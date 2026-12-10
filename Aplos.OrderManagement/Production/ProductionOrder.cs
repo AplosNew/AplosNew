@@ -1176,43 +1176,6 @@ Where SO.OrderStatusId NOT IN('Closed,Cancelled')";
         {
             try
             {
-                //                string sql = @";WITH BaseData AS
-                //(
-                //    SELECT PR.Id,SC.SalesOrderId,FC.CharacteristicsValueId AS SKU1Id,SC.CharacteristicsValueId AS SKU2Id,
-                //        FCV.UserName AS SKUColor,SCV.UserName AS SKUSize,
-                //        CEILING((SUM(SC.Qty) * CM.PlanPercentage / 100.0) + SUM(SC.Qty)) AS NoOfUnit,
-                //        SUM(SC.Qty) AS Qty,
-                //        UnitPerPack = ISNULL(PR.UnitPerPack,PT.NoOfUnitPerPack),
-                //        PR.BarCode,PR.QRCode,PR.RFID,PR.Remark,
-                //        PR.ComboRefNo,
-                //        NoOfPack = CEILING(ISNULL(PR.NoOfPack,((SUM(SC.Qty) * CM.PlanPercentage / 100.0)+ SUM(SC.Qty))/ ISNULL(PR.UnitPerPack,PT.NoOfUnitPerPack))),
-                //        LineItemReference = COALESCE(PR.LineItemReference,CM.LineItemReference,MOI.BuyerReferenceNo)
-                //    FROM TRN.SecondCharacteristics SC
-                //    LEFT JOIN TRN.FirstCharacteristics FC ON FC.Id = SC.FirstCharacteristicsId
-                //    LEFT JOIN HKP.CharacteristicsValue FCV ON FCV.Id = FC.CharacteristicsValueId
-                //    LEFT JOIN HKP.CharacteristicsValue SCV ON SCV.Id = SC.CharacteristicsValueId
-                //    LEFT JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId = SC.SalesOrderId
-                //    LEFT JOIN dbo.PacketRegistration PR ON PR.SalesOrderId = SC.SalesOrderId 
-                //        AND FC.CharacteristicsValueId = PR.SKU1Id AND SC.CharacteristicsValueId = PR.SKU2Id
-                //        AND PR.PacketRegistrationTypeId =  '" + packetRegistrationTypeId + @"'
-                //    LEFT JOIN dbo.PacketRegistrationType PT ON PT.Id =  '" + packetRegistrationTypeId + @"'
-                //    LEFT JOIN dbo.PacketRegistrationMaster CM ON CM.Id = PT.PacketRegistrationMasterId
-                //    LEFT JOIN TRN.MasterOrderItem MOI ON MOI.Id = (SELECT MasterOrderItemId FROM TRN.SalesOrder WHERE Id " + soId + @")
-                //    WHERE SC.SalesOrderId " + soId + @"
-                //    GROUP BY PR.Id,SC.SalesOrderId,FC.CharacteristicsValueId,SC.CharacteristicsValueId,FCV.UserName,SCV.UserName,
-                //        PR.UnitPerPack,PT.NoOfUnitPerPack,PR.BarCode,PR.QRCode,PR.RFID,PR.Remark,CM.PlanPercentage,
-                //        PR.NoOfPack,PR.LineItemReference,CM.LineItemReference,MOI.BuyerReferenceNo,PR.ComboRefNo
-                //    HAVING SUM(SC.Qty) <> 0
-                //)
-                //SELECT 
-                //    ComboRefNo AS [ComboNo],
-                //    STRING_AGG(SKUColor + '/' + SKUSize + '-' + CAST(NoOfPack AS VARCHAR(20)), ' , ') 
-                //        WITHIN GROUP (ORDER BY SKUColor) AS [Combo]
-                //FROM BaseData
-                //WHERE ComboRefNo IS NOT NULL
-                //GROUP BY ComboRefNo
-                //ORDER BY ComboRefNo;";
-
                 string sql = @"SELECT P.*,S.UserName Process,NoOfSKU=(select Count(Id) from PackingComboSKUDetail Where PackingComboReferenceId=P.Id),P.IsQRPrinted 
 FROM PackingComboReference P 
 LEFT JOIN HKP.Process S ON S.Id=P.ProcessId

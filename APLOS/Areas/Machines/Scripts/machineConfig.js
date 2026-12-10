@@ -169,6 +169,14 @@ function MachineConfig($routeProvider, $locationProvider) {
             templateUrl: 'Machines/MachineandEquipmentHelpDesk/ToolMasterSetup',
             controller: 'ToolMasterController'
         })
+        .when('/spare-consumable-item', {
+            templateUrl: 'Machines/SpareAndConsumableItemManagement/Aplos',
+            controller: 'SpareAndConsumableItemManagementController'
+        })
+        .when('/spare-consumable-transation', {
+            templateUrl: 'Machines/SpareAndConsumableItemManagement/Transation',
+            controller: 'SpareAndConsumableTransationController'
+        })
         ;
 
 

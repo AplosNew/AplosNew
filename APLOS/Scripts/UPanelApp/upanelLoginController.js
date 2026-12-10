@@ -15,6 +15,10 @@ function upanelLoginController($scope, $rootScope, $routeParams, $http, $filter,
     $scope.companyName = null;
     $scope.companyGroupLogo = "images/group-alt.png";
     $scope.errorText = null;
+    // PERF: guard so that one click/Enter sends only ONE login request.
+    // (Enter in the password box fired ng-enter AND the submit button's ng-click => 2 parallel logins,
+    //  which ASP.NET session locking then serializes => login felt twice as slow.)
+    $scope.isLoggingIn = false;
 
     $http.get("Organizations/companygroup/getnameandlogo/" + $scope.companyGroupId)
         .then(function (response) {
@@ -43,12 +47,14 @@ function upanelLoginController($scope, $rootScope, $routeParams, $http, $filter,
     };
 
     $scope.Login = function () {
+        if ($scope.isLoggingIn) return true;
         $cookies.put("CompanyFullName", null);
         $cookies.put("CompanyImage", null);
         $scope.errorText = null;
         $scope.$broadcast("show-errors-check-validity");
         if ($scope.upanelLoginForm.$valid) {
             $scope.getCompanyName($scope.companyId);
+            $scope.isLoggingIn = true;
             //if (!navigator.onLine)
             //    return $scope.errorText = "No internet connection.Please check your internet connection.";
             $http({
@@ -67,6 +73,7 @@ function upanelLoginController($scope, $rootScope, $routeParams, $http, $filter,
                 }
             }).then(function successCallback(response) {
                 if (response.data.Error === true || response.data.Status === "Fail") {
+                    $scope.isLoggingIn = false;
                     $scope.errorText = response.data.ErrorText || response.data.Message;
                 }
                 else {
@@ -86,12 +93,15 @@ function upanelLoginController($scope, $rootScope, $routeParams, $http, $filter,
                         } else
                             $cookies.put("userImage", response.data.Image);
 
-                       
-                        $window.location = "applicationpanel";
-                      
+                        // replace() = no extra history entry (Back button won't return to the login form)
+                        $window.location.replace("applicationpanel");
+                    }
+                    else {
+                        $scope.isLoggingIn = false;
                     }
                 }
             }, function errorCallback(response) {
+                $scope.isLoggingIn = false;
                 $scope.errorText = response.statusText;
             });
         }

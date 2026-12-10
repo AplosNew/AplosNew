@@ -30,7 +30,7 @@
         <table class="table table-striped table-bordered">
             <thead>
                 <tr>
-                    <th class="text-right">Line</th>
+                    <th class="text-right">Line No</th>
                     <th class="text-right">Days</th>
                     <th class="text-right">Style No</th>
                     <th class="text-right">MCRun</th>
@@ -59,15 +59,20 @@
                     <td><input type="text" class="form-control" ng-model="x.SMV" maxlength="50" readonly></td>
                     <td><input type="text" class="form-control" ng-model="x.OP" maxlength="50" readonly></td>
                     <td><input type="text" class="form-control" ng-model="x.HP" maxlength="50" readonly></td>
-                    <td><input type="text" class="form-control text-right" ng-model="x.RequiredManPower" n-decimals="2" autocomplete="off"></td>
-                    <td><input type="text" class="form-control text-right" ng-model="x.Operator" n-decimals="2" autocomplete="off"></td>
-                    <td><input type="text" class="form-control text-right" ng-model="x.Helper" n-decimals="2" autocomplete="off"></td>
+                    <td><input type="text" class="form-control text-right" ng-model="x.RequiredManPower" n-decimals="2" autocomplete="off" readonly></td>
+                    <td>
+                        <input type="text" class="form-control text-right" ng-model="x.Operator" n-decimals="2" autocomplete="off">
+                    </td>
+                    <td>
+                        <input type="text" class="form-control text-right" ng-model="x.Helper" n-decimals="2" autocomplete="off">
+                    </td>
+
                     <td><input type="text" class="form-control text-right" ng-model="x.Achieve" n-decimals="2" autocomplete="off"></td>
                     <td><input type="text" class="form-control text-right" ng-model="x.YesterdayCommittedTarget" n-decimals="2" autocomplete="off"></td>
                     <td><input type="text" class="form-control text-right" ng-model="x.WorkingHour" n-decimals="2" autocomplete="off"></td>
                     <td><input type="text" class="form-control text-right" ng-model="x.TodayForecastTarget" n-decimals="2" autocomplete="off"></td>
                     <td class="text-right">
-                        <button ng-click="removeRow($index)" class="btn btn-action tooltip-here" data-placement="top" title="Remove">
+                        <button ng-click="confirmRemoveRow($index)" class="btn btn-action tooltip-here" data-placement="top" title="Remove">
                             <i class="glyphicon glyphicon-remove"></i>
                         </button>
                     </td>
@@ -75,13 +80,14 @@
             </tbody>
             <tfoot>
                 <tr>
-                    <td colspan="6" class="text-right">Total</td>
-                    <td class="text-right"><b>{{ detailList | sumByKey:'RequiredManPower' }}</b></td>
-                    <td class="text-right"><b>{{ detailList | sumByKey:'Operator' }}</b></td>
-                    <td class="text-right"><b>{{ detailList | sumByKey:'Helper' }}</b></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
+                    <td colspan="7" class="text-right"><b>Total</b></td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'RequiredManPower' | number:2 }}</b></td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'Operator' | number:2 }}</b></td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'Helper' | number:2 }}</b></td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'Achieve' | number:2 }}</b></td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'YesterdayCommittedTarget' | number:2 }}</b></td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'WorkingHour' | number:2 }}</b></td>
+                    <td class="text-right"><b>{{ detailList | sumByKey:'TodayForecastTarget' | number:2 }}</b></td>
                     <td></td>
                 </tr>
             </tfoot>
@@ -125,3 +131,5 @@
             </div>
         </div>
     </div>
+
+    <confirm-archive-generic modalid="confirmDeletePopUp" title="Confirmation" message={{message_delete_confirmation}} data-ng-click-right-button="removeRow()"></confirm-archive-generic>

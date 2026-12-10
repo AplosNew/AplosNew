@@ -477,7 +477,6 @@ upanelApp.controller("workStationDailyController", workStationDailyController);
 upanelApp.controller('ActivityMasterController', ActivityMasterController);
 upanelApp.controller('actualOTAndPlantController', actualOTAndPlantController);
 upanelApp.controller('advanceAndTDSController', advanceAndTDSController);
-upanelApp.controller('allowanceDailyController', allowanceDailyController);
 upanelApp.controller('ApprovalController', ApprovalController);
 upanelApp.controller('AttendanceDeviceZoneController', AttendanceDeviceZoneController);
 upanelApp.controller('attendanceEntryController', attendanceEntryController);
@@ -535,11 +534,9 @@ upanelApp.controller('EarnLeavePaySlipController', EarnLeavePaySlipController);
 upanelApp.controller('empActiveInActiveController', empActiveInActiveController);
 upanelApp.controller('empActiveInActiveNewController', empActiveInActiveNewController);
 upanelApp.controller('EmployeeBankInfoInformationController', EmployeeBankInfoInformationController);
-upanelApp.controller('employeeBankInformationController', employeeBankInformationController);
 upanelApp.controller('employeeDeleteController', employeeDeleteController);
 upanelApp.controller('employeeDisciplinaryActionController', employeeDisciplinaryActionController);
 upanelApp.controller('employeeDisciplinaryActionTransactionController', employeeDisciplinaryActionTransactionController);
-upanelApp.controller('employeedocumentAddRemoveController', employeedocumentAddRemoveController);
 upanelApp.controller('EmployeeDOJChangeController', EmployeeDOJChangeController);
 upanelApp.controller('EmployeeFixedServicTransactionController', EmployeeFixedServicTransactionController);
 upanelApp.controller('employeeInFoReportController', employeeInFoReportController);
@@ -639,7 +636,6 @@ upanelApp.controller('MultipleLeaveEncashmentController', MultipleLeaveEncashmen
 upanelApp.controller('nationalFestivalController', nationalFestivalController);
 upanelApp.controller('offDutyApproveController', offDutyApproveController);
 upanelApp.controller('offDutyHoursController', offDutyHoursController);
-upanelApp.controller('openingBalanceReportController', openingBalanceReportController);
 upanelApp.controller('OrderControlController', OrderControlController);
 upanelApp.controller('OrderCostingController', OrderCostingController);
 upanelApp.controller('OrderReportController', OrderReportController);
@@ -663,7 +659,6 @@ upanelApp.controller('paySlipsNewController', paySlipsNewController);
 upanelApp.controller('pFEmployeeAppliedController', PFEmployeeAppliedController);
 upanelApp.controller('pFEmployeeVoluntaryValueController', PFEmployeeVoluntaryValueController);
 upanelApp.controller('PFPolicyController', PFPolicyController);
-upanelApp.controller('PhysicalStockAdjustmentMasterController', PhysicalStockAdjustmentMasterController);
 upanelApp.controller('plantWiseGateController', plantWiseGateController);
 upanelApp.controller('preallocatedOTController', preallocatedOTController);
 upanelApp.controller('preallocatedOTReportController', preallocatedOTReportController);
@@ -720,7 +715,6 @@ upanelApp.controller('separatedsalaryStructureController', separatedsalaryStruct
 upanelApp.controller('servicePayableController', servicePayableController);
 upanelApp.controller('SFBonusSheetGridReportController', SFBonusSheetGridReportController);
 upanelApp.controller('SFBonusSheetReportController', SFBonusSheetReportController);
-upanelApp.controller('shiftAssignmentController', shiftAssignmentController);
 upanelApp.controller('shiftAssignmentDeleteController', shiftAssignmentDeleteController);
 upanelApp.controller('shiftCreationController', shiftCreationController);
 upanelApp.controller('ShiftRosterCreationController', ShiftRosterCreationController);
@@ -745,7 +739,6 @@ upanelApp.controller('tbsAssignController', tbsAssignController);
 upanelApp.controller('tBSController', tBSController);
 upanelApp.controller('tiffinBillReportController', tiffinBillReportController);
 upanelApp.controller('tiffinBillReportSummaryController', tiffinBillReportSummaryController);
-upanelApp.controller('userPasswordChangeController', UserPasswordChangeController);
 upanelApp.controller('vendorChargeWriteOffController', vendorChargeWriteOffController);
 upanelApp.controller('welfareReportsController', welfareReportsController);
 upanelApp.controller('welfareReturnController', welfareReturnController);
@@ -756,7 +749,6 @@ upanelApp.controller("elementCodeController", ElementCodeController);
 upanelApp.controller("sewingCodeController", SewingCodeController);
 upanelApp.controller("productionSystemAllowanceController", ProductionSystemAllowanceController);
 upanelApp.controller("vASElementTypeController", VASElementTypeController);
-upanelApp.controller("timeCaptureController", TimeCaptureController);
 upanelApp.controller("bartackCodeController", BartackCodeController);
 upanelApp.controller("vasReportController", VASReportController);
 upanelApp.controller("vasSAMCompareController", VASSAMCompareController);
@@ -769,16 +761,9 @@ upanelApp.controller('CropCategoryController', CropCategoryController);
 upanelApp.controller('CropSubCategoryController', CropSubCategoryController);
 upanelApp.controller('FarmingProcessController', FarmingProcessController);
 upanelApp.controller('LandCategoryController', LandCategoryController);
-upanelApp.controller('CropMasterController', CropMasterController);
-upanelApp.controller('FarmerMasterController', FarmerMasterController);
-upanelApp.controller('ICSMasterController', ICSMasterController);
 upanelApp.controller('TalukController', TalukController);
 upanelApp.controller('VillageController', VillageController);
 upanelApp.controller('CropPlanningController', CropPlanningController);
-upanelApp.controller('PurchaseBookingSodaController', PurchaseBookingSodaController);
-upanelApp.controller('PaymentController', PaymentController);
-upanelApp.controller('ConfirmationController', ConfirmationController);
-upanelApp.controller('ApprovalController', ApprovalController);
 upanelApp.controller('CropRateLocationController', CropRateLocationController);
 upanelApp.controller('machineBudgetController', machineBudgetController);
 upanelApp.controller('machineTransferController', machineTransferController);
@@ -796,7 +781,6 @@ upanelApp.controller('ArrearApprovalController', ArrearApprovalController);
 upanelApp.controller('BulkIncrementSalaryStructureDataUploadController', BulkIncrementSalaryStructureDataUploadController);
 upanelApp.controller('chourlyOTReportController', chourlyOTReportController);
 upanelApp.controller('ProcessAndResourcesConstraintController', ProcessAndResourcesConstraintController);
-upanelApp.controller("interCompanyPartyController", InterCompanyPartyController);
 upanelApp.controller('EmployeePlantTransferController', EmployeePlantTransferController);
 upanelApp.controller('EmployeePlantTransferNewController', EmployeePlantTransferNewController);
 upanelApp.controller('CompanyWiseEmployeePlantTransferController', CompanyWiseEmployeePlantTransferController);
@@ -829,7 +813,6 @@ upanelApp.controller("debitNoteCreditNoteTaxReportController", debitNoteCreditNo
 upanelApp.controller("parkedReportController", parkedReportController);
 upanelApp.controller("GSTPayableSalesReportController", GSTPayableSalesReportController);
 upanelApp.controller("BonusProcessController", BonusProcessController);
-upanelApp.controller("elementCodeController", ElementCodeController);
 upanelApp.controller("jobWorkItemController", JobWorkItemController);
 upanelApp.controller("jobWorkActivityController", jobWorkActivityController);
 upanelApp.controller("jobWorkLocationController", jobWorkLocationController);
@@ -1308,7 +1291,6 @@ upanelApp.controller("atAGlanceBIController", atAGlanceBIController)
 upanelApp.controller("manpowerStatusBIController", manpowerStatusBIController)
 upanelApp.controller("orderStatusBIController", orderStatusBIController)
 upanelApp.controller("accountStatusBIController", accountStatusBIController)
-upanelApp.controller("atAGlanceBIController", atAGlanceBIController)
 upanelApp.controller("FabricGroupingController", FabricGroupingController)
 upanelApp.controller("MarkerCheckController", MarkerCheckController)
 upanelApp.controller("MarkerApproveController", MarkerApproveController)
@@ -1357,7 +1339,6 @@ upanelApp.controller("SKUUploadController", SKUUploadController)
 upanelApp.controller("SKUResponsiblePersonController", SKUResponsiblePersonController)
 upanelApp.controller("ReasonMasterController", ReasonMasterController)
 upanelApp.controller("DefineLotController", DefineLotController)
-upanelApp.controller("MovementMaterialMasterController", MovementMaterialMasterController)
 upanelApp.controller("EmployeeDailyIssueController", EmployeeDailyIssueController)
 upanelApp.controller("operationStatusController", operationStatusController)
 upanelApp.controller("productionOrderType3Controller", productionOrderType3Controller)
@@ -1366,11 +1347,13 @@ upanelApp.controller("dashboardBaseController", dashboardBaseController)
 upanelApp.controller("MaterialsTransferController", MaterialsTransferController)
 upanelApp.controller("MachineandEquipmentHelpDeskController", MachineandEquipmentHelpDeskController)
 upanelApp.controller("RPCategoryController", RPCategoryController)
-upanelApp.controller("ToolMasterController", ToolMasterController)
 upanelApp.controller("GatePassReasonMasterController", GatePassReasonMasterController)
-upanelApp.controller("dailyBulletinManpowerController", dailyBulletinManpowerController)
-
-
+upanelApp.controller("SpareAndConsumableItemManagementController", SpareAndConsumableItemManagementController)
+upanelApp.controller("SpareAndConsumableItemCategoryController", SpareAndConsumableItemCategoryController)
+upanelApp.controller("ToolMasterController", ToolMasterController);
+upanelApp.controller("dailyBulletinManpowerController", dailyBulletinManpowerController);
+upanelApp.controller("QuickInventoryController", QuickInventoryController);
+upanelApp.controller("SpareAndConsumableTransationController", SpareAndConsumableTransationController)
 
 
 upanelApp.config(AccessControllerConfig);
@@ -1502,7 +1485,16 @@ upanelApp.run(["$rootScope", "$cookies", "$window", "$location", "$filter", "bas
         $rootScope.menuModuleId = null;
         $rootScope.isLeftMenuHide = $rootScope.plantName === null || $rootScope.plantName === undefined ? true : false;
         $rootScope.ShowFavouriteMenu = $rootScope.isLeftMenuHide;
-        SignalRInit.connect();
+
+        // PERF: right after login the app opens on the plant-selection page ("/").
+        // plantSelectionController calls SignalRInit.connect() after a plant is chosen, so connecting
+        // here as well opened a second SignalR connection (negotiate + start) during login.
+        // Connect here only when the page is (re)loaded on any other route.
+        var startPath = ($location.path() || "").toLowerCase();
+        $rootScope.isPlantSelectionStart = (startPath === "" || startPath === "/" || startPath === "/plant-selection");
+        if (!$rootScope.isPlantSelectionStart) {
+            SignalRInit.connect();
+        }
 
         $rootScope.moduleShowHide = function () {
 
@@ -1527,11 +1519,33 @@ upanelApp.run(["$rootScope", "$cookies", "$window", "$location", "$filter", "bas
 
         });
 
+        // PERF: the old code polled the URL every 200 ms (setInterval) for the whole session and threw a
+        // TypeError 5 times per second while ListMenuSearch was still undefined (e.g. on plant selection).
+        // Now the same check runs only when something can change: view loaded, URL hash changed, or
+        // the menu search list arrived.
+        function syncHrefWithUrl() {
+            try {
+                if ($rootScope.ListMenuSearch && $rootScope.ListMenuSearch.length > 0) {
+                    var current = '/' + $window.location.href.substr($window.location.href.lastIndexOf('/') + 1);
+                    if (current.toLowerCase() != ($rootScope.CurrentHref || '').toLowerCase())
+                        $rootScope.ChangeHref(current);
+                }
+            } catch (e) {
+
+            }
+        }
+        $rootScope.$watch(function () {
+            return $rootScope.ListMenuSearch ? $rootScope.ListMenuSearch.length : 0;
+        }, function (len) {
+            if (len > 0) syncHrefWithUrl();
+        });
+        $window.addEventListener('hashchange', function () {
+            $rootScope.$evalAsync(syncHrefWithUrl);
+        });
+
         $rootScope.$on('$viewContentLoaded', function () {
             //Here, our content is fully loaded !!
-            if ($rootScope.ListMenuSearch.length > 0)
-                if ('/' + $window.location.href.substr(window.location.href.lastIndexOf('/') + 1).toLowerCase() != $rootScope.CurrentHref.toLowerCase())
-                    $rootScope.ChangeHref('/' + $window.location.href.substr(window.location.href.lastIndexOf('/') + 1));
+            syncHrefWithUrl();
 
 
             if ($("h3 .glyphicon").hasClass('glyphicon')) {
@@ -1540,17 +1554,7 @@ upanelApp.run(["$rootScope", "$cookies", "$window", "$location", "$filter", "bas
             }
         });
 
-        setInterval(function () {
-            if ($rootScope.ListMenuSearch.length > 0)
-                if ('/' + $window.location.href.substr(window.location.href.lastIndexOf('/') + 1).toLowerCase() != $rootScope.CurrentHref.toLowerCase())
-                    $rootScope.ChangeHref('/' + $window.location.href.substr(window.location.href.lastIndexOf('/') + 1));
-            //if ($("h3 .glyphicon").hasClass('glyphicon')) {
-            //    $("h3 .glyphicon").removeAttr('class');
-            //    $("h3").css("padding-left", "4px");
-            //}
-
-
-        }, 200);
+        // (old 200 ms setInterval removed, see syncHrefWithUrl above)
         $rootScope.SelectedHref = null;
         $rootScope.ChangeHref = function (href) {
             try {
@@ -1634,9 +1638,14 @@ upanelApp.run(["$rootScope", "$cookies", "$window", "$location", "$filter", "bas
 
         }
 
+        // PERF: run() and the dashboard controller both called this at the same time on page load,
+        // so ShowHideFavouriteMenu + UserFavoriteMenu were requested twice. A request that is already
+        // running is now reused instead of sending a duplicate.
+        var showHideFavouriteMenuRequest = null;
         $rootScope.GetShowHideFavouriteMenu = function () {
             if ($rootScope.plantName) {
-                $http({
+                if (showHideFavouriteMenuRequest) return showHideFavouriteMenuRequest;
+                showHideFavouriteMenuRequest = $http({
                     method: 'GET',
                     url: 'Securities/User/ShowHideFavouriteMenu'
                 }).then(function successCallback(response) {
@@ -1645,7 +1654,10 @@ upanelApp.run(["$rootScope", "$cookies", "$window", "$location", "$filter", "bas
 
                     if ($rootScope.ShowFavouriteMenu)
                         $rootScope.GetFavouriteMenu();
+                })["finally"](function () {
+                    showHideFavouriteMenuRequest = null;
                 });
+                return showHideFavouriteMenuRequest;
             }
         }
         $rootScope.FavouriteModuleData = [];
@@ -1689,7 +1701,12 @@ upanelApp.run(["$rootScope", "$cookies", "$window", "$location", "$filter", "bas
                 $rootScope.FavouriteModuleData = response.data;
             });
         }
-        $rootScope.GetShowHideFavouriteMenu();
+        // PERF: on the plant-selection start page the plantName cookie is a stale one from the previous
+        // session (it is removed by plantSelectionController); the dashboard loads the favourite menu
+        // after a plant is chosen, so skip it here.
+        if (!$rootScope.isPlantSelectionStart) {
+            $rootScope.GetShowHideFavouriteMenu();
+        }
 
 
 
