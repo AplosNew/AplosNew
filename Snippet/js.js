@@ -576,3 +576,41 @@ function checkSameValueInColumnList(list, fieldName) {
     }
     return flag;
 }
+
+
+/*< !--Show Dynamic syncfussion grid-- >*/
+$scope.gridColumns = [];
+function buildColumnsFromData(data) {
+    if (!data || data.length === 0) return [];
+
+    var firstRow = data[0];
+    var columns = [];
+
+    angular.forEach(firstRow, function (value, key) {
+        columns.push({
+            field: key,
+            headerText: key,
+            width: 80,
+            textAlign: (typeof value === 'number') ? 'right' : 'left'
+        });
+    });
+
+    return columns;
+}
+
+$scope.EmployeeIssuesList = [];
+$scope.GetEmployeeIssuesData = function () {
+    try {
+        $http({
+            method: 'GET',
+            url: 'Employees/EmployeeInFoReport/GetEmployeeIssuesData',
+            dataType: 'JSON'
+        }).then(function successCallback(response) {
+            $scope.EmployeeIssuesList = response.data;
+            $scope.gridColumns = buildColumnsFromData(response.data);
+        });
+    } catch (e) {
+        ShowResult(e, 'failure');
+    }
+}
+

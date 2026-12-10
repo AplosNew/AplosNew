@@ -4511,9 +4511,33 @@ OPTION (MAXRECURSION 0);";
             Response.TrySkipIisCustomErrors = true;
             return Json(new { Error = true, Message = message });
         }
-      
+
 
         #endregion
+
+
+
+        [HttpGet, Authorize]
+        public ActionResult GetEmployeeIssuesData()
+        {
+            try
+            {
+                var sql = @"select EI.EmployeeCode,EI.EmployeeName,EDI.IssueType AS Issue,EIS.Remarks,EIRP.EmployeeName ResponsiblePerson,EIS.AddedDate AS IssueRaiseDate,EIS.updatedate AS IssueResolveDate,EIS.Status from EmployeeIssues EIS 
+left join EmployeeInformation EI on EI.SystemId=EIS.EmployeeId
+left join EmployeeInformation EIRP on EIRP.SystemId=EIS.ResponsiblePersonId
+left join EmployeeDailyIssue EDI on EDI.Id=EIS.IssueId
+Where EI.EmployeeStatus='Active'";
+                var jsondata = Json(_sqlRepository.GetDataCollection(sql), JsonRequestBehavior.AllowGet);
+                jsondata.MaxJsonLength = int.MaxValue;
+                return jsondata;
+            }
+            catch (Exception e)
+            {
+                throw e;
+            }
+        }
+
+       
 
     }
 }
