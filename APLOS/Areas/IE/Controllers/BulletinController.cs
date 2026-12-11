@@ -431,6 +431,7 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
         //  - নতুন: GetDailyBulletinManpowerSummaryData(...) -> সব placeholder ভ্যালু এক জায়গায়।
         //  - আপডেট (০৮-ডিসেম্বর): Quality ও Payroll present (OP/HP/Ironer) এখন SQL থেকে আসে।
         //  - আপডেট (০৯-ডিসেম্বর): দ্বিতীয় Working hour কলাম বাদ; Short/Excess Hp = Present - Bulletin।
+        //  - আপডেট (১০-ডিসেম্বর): Total ও G.Total রোতে M/C Run এর যোগফল।
         //  এই মেম্বারগুলো আগের ক্লাসের ভেতরে বসবে (আগের ৫টা মেথড রিপ্লেস + নতুনগুলো যোগ)।
         // =====================================================================================
 
@@ -511,8 +512,8 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             hdrRange.BorderAround(ExcelLineStyle.Thin);
             sheet.Range[hdr2, 1].RowHeight = 28;
 
-            // গ্র্যান্ড টোটালের কলাম (M/C Run ও SMV বাদে)
-            int[] grandSumCols = { cBOp, cBHp, cReq, cPOp, cPHp, cPTot,
+            // গ্র্যান্ড টোটালের কলাম (SMV বাদে)  -- CHANGED (১০-ডিসেম্বর): M/C Run এর টোটাল যোগ
+            int[] grandSumCols = { cMc, cBOp, cBHp, cReq, cPOp, cPHp, cPTot,
                            cSOp, cSHp, cAch, cYes, cToday };
 
             if (dt == null || dt.Rows.Count == 0)
@@ -705,6 +706,7 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             row++;
 
             // মেইন টেবিলের মতো নম্বর ফরম্যাট
+            sheet.Range[gTotalRow, 4, gTotalRow, 4].NumberFormat = "0.0";   // M/C Run
             sheet.Range[extraRows[0], cBOp, gTotalRow, cSOp].NumberFormat = "0.0";
             sheet.Range[extraRows[0], cBHp, gTotalRow, cBHp].NumberFormat = "General";
             sheet.Range[extraRows[0], cPHp, gTotalRow, cPHp].NumberFormat = "General";
@@ -1318,6 +1320,7 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
             // Sewing Mp Total Summery (যেগুলো ফর্মুলা দিয়ে আসে না)
             public double SummaryCutting, SummaryPad, SummaryMedical, SummaryAlterRepair, SummaryLeave, SummaryHr;
         }
+
 
         #endregion
     }
