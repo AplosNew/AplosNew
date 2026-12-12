@@ -3762,6 +3762,61 @@ Where EI.[Status] = 'Closed' and CONVERT(DATE, Ei.AddedDate) BETWEEN
             }
         }
 
+        [HttpPost]
+        public string SaveMachineIssue([FromBody] IEnumerable<QuickInventoryControl> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.SaveMachineIssue(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+
+        public IHttpActionResult GetItemCosting()
+        {
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select Id [Value] , UserName [Name] from hkp.CostingItem where Active = 1  "));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+        public IHttpActionResult GetPlantWiseSo(string Plantid)
+        {
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select So.Id [Value] , So.LineItemReference [Name] from trn.SalesOrder So 
+left join trn.ProductionOrderDetail POD on Pod.SalesOrderId = So.Id
+left join trn.ProductionOrder Po on Po.Id = POD.ProductionOrderId
+where PO.PlantId = '" + Plantid + "' and SO.OrderStatusId not in ('Closed' , 'Cancelled')"));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
 
         [HttpPost]
         public string UpdateEmployeeIssueData([FromBody] EmployeeIssue DataToUpdate)

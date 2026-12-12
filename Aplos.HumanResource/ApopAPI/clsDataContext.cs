@@ -15818,6 +15818,82 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
 
 
+
+        public string SaveMachineIssue(
+    IEnumerable<QuickInventoryControl> DataToSave)
+        {
+            try
+            {
+                if (DataToSave == null)
+                    throw new ArgumentNullException(
+                        nameof(DataToSave), "Quick Inventory data is null.");
+
+                List<QuickInventoryControl> items = DataToSave.ToList();
+
+                if (items.Count == 0)
+                    return "";
+
+                string tableName = "dbo.QuickInventory";
+
+                ConnectionManager.DAL.ConManager con =
+                    new ConnectionManager.DAL.ConManager("1");
+
+                // ------------------------------------------
+                // 1. Prepare ToolIssueControl Dataset
+                // ------------------------------------------
+
+                DataSet dsMaster;
+
+                con.OpenDataSetThroughAdapter(
+                    "SELECT * FROM " + tableName + " WHERE 1=2",
+                    out dsMaster,
+                    false,
+                    "1");
+
+                if (dsMaster.Tables.Count == 0)
+                    throw new Exception("QuickInventory table not found.");
+
+                foreach (QuickInventoryControl item in items)
+                {
+                    if (string.IsNullOrWhiteSpace(item.SalesOrderId))
+                        throw new Exception("QuickInventory is required.");
+
+                    DataRow dr = dsMaster.Tables[0].NewRow();
+
+                    // Id is IDENTITY, so do not assign it.
+
+                    dr["Date"] = DateTime.Now;
+                    dr["Time"] = DateTime.Now;
+                    dr["Purpose"] = item.Purpose.Trim();
+                    dr["SalesOrderId"] = item.SalesOrderId.Trim();
+                    dr["CostingItemId"] = item.CostingItemId.Trim();
+                    dr["Qty"] = item.Qty.Trim();
+                    dr["ReciveById"] = item.ReciveById.Trim();
+                    dr["IssueById"] = item.IssueById.Trim();
+                    dr["IssueToId"] = item.IssueToId.Trim();
+                    dr["ReturnById"] = item.ReturnById.Trim();
+                    dr["Remarks"] = item.Remarks.Trim();
+
+                    dr["AddedBy"] = item.AddedBy ?? "";
+                    dr["AddedDate"] = DateTime.Now;
+
+
+                    dsMaster.Tables[0].Rows.Add(dr);
+                }
+
+                // Save issue records.
+                clsStaticInfo info = new clsStaticInfo();
+
+                info.SaveDataSets(dsMaster);
+
+                return "QuickInventory successfully.";
+            }
+            catch (Exception)
+            {
+                throw;
+            }
+        }
+
         #endregion
 
     }
@@ -18051,6 +18127,30 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
         public string Platform { get; set; }
         public string IsActive { get; set; }
         public string AddedDate { get; set; }
+        public string UpdatedDate { get; set; }
+
+    }
+
+    public class QuickInventoryControl
+    {
+        public string Id { get; set; }
+        public string Date { get; set; }
+        public string Time { get; set; }
+        public string Purpose { get; set; }
+        public string SalesOrderId { get; set; }
+        public string CostingItemId { get; set; }
+        public string UOMId { get; set; }
+        public string Qty { get; set; }
+        public string GRNNo { get; set; }
+        public string ReciveById { get; set; }
+        public string IssueById { get; set; }
+        public string IssueToId { get; set; }
+        public string ReturnById { get; set; }
+        public string Remarks { get; set; }
+        public string AddedBy { get; set; }
+        public string AddedDate { get; set; }
+        public string AddedFromIP { get; set; }
+        public string UpdatedBy { get; set; }
         public string UpdatedDate { get; set; }
 
     }
