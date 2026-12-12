@@ -3763,11 +3763,11 @@ Where EI.[Status] = 'Closed' and CONVERT(DATE, Ei.AddedDate) BETWEEN
         }
 
         [HttpPost]
-        public string SaveMachineIssue([FromBody] IEnumerable<QuickInventoryControl> DataToSave)
+        public string SaveQuickInventory([FromBody] IEnumerable<QuickInventoryControl> DataToSave)
         {
             try
             {
-                string Id = clsData.SaveMachineIssue(DataToSave);
+                string Id = clsData.SaveQuickInventory(DataToSave);
                 return Id;
             }
             catch (Exception ex)

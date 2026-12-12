@@ -15819,7 +15819,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
 
 
-        public string SaveMachineIssue(
+        public string SaveQuickInventory(
     IEnumerable<QuickInventoryControl> DataToSave)
         {
             try
