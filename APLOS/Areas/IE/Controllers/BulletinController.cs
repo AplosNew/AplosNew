@@ -1329,6 +1329,7 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
         //  রিপোর্ট মেথড: SummaryEfficiencyReport(...)  (SummaryEfficiencyReport.cs)
         // =====================================================================================
 
+
         [HttpGet, Authorize]
         public ActionResult GetEfficiencyManpowerReport(ReportFormat reportFormat,string fromDate, string toDate)
         {
