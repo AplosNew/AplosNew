@@ -3121,11 +3121,11 @@ order by ATC.AddedDate desc"));
             try
             {
                 return Json(_sqlRepository.GetDataTable(@"Select Distinct
-ATS.Id ReportNumber, Format(ATS.DateTime,'yyyy-mm-dd') ReportDate , ATS.LotSize , ATS.SampleSize , ATS.AcceptPoint, RejectPoint = (ATS.AcceptPoint + 1)
+ATS.Id ReportNumber, Convert(date,ATS.DateTime) ReportDate , ATS.LotSize , ATS.SampleSize , ATS.AcceptPoint, RejectPoint = (ATS.AcceptPoint + 1)
 ,ATS.AQLLevelValue , ATS.AQLLevel , SD.ShiftType , EI.EmployeeName  , wcm.UserName [Line] 
 ,SO.Id Salesorder , SO.LineItemReference LineItem , PO.Id PO 
  ,Chv.UserName Color, case when ATS.LotNumber is not null then  Concat(SizeData.Size , '  , LOTNO: ',ATS.LotNumber) else SizeData.Size  end  AS Size
- ,PB.BulletinName [Description] , pt.UserName Customer  
+ ,So.[Description] [Description] , pt.UserName Customer  
  ,SUM(ISNULL(DefectCount.OperationDefect,0)) AS OperationDefect
 ,SUM(ISNULL(DefectCount.OtherDefect,0)) AS OtherDefect
 ,SUM(ISNULL(DefectCategoryCount.MinorDefect,0)) AS MinorDefect
@@ -3204,9 +3204,9 @@ OUTER APPLY
     ) T
 ) SizeData
 where ATS.Id = '" + AQLId + @"'
-group by ATS.Id , Format(ATS.DateTime,'yyyy-mm-dd')  , ATS.LotSize , ATS.SampleSize , ATS.AcceptPoint 
+group by ATS.Id , Convert(date,ATS.DateTime)  , ATS.LotSize , ATS.SampleSize , ATS.AcceptPoint 
 ,ATS.AQLLevelValue , ATS.AQLLevel , SD.ShiftType , EI.EmployeeName  , wcm.UserName
-,SO.Id  , SO.LineItemReference  , PO.Id ,Chv.UserName,PB.BulletinName, pt.UserName ,
+,SO.Id  , SO.LineItemReference  , PO.Id ,Chv.UserName,So.[Description], pt.UserName ,
 SizeData.Size,FC.Qty,ATS.LotNumber"));
 
             }
@@ -3762,6 +3762,61 @@ Where EI.[Status] = 'Closed' and CONVERT(DATE, Ei.AddedDate) BETWEEN
             }
         }
 
+        [HttpPost]
+        public string SaveQuickInventory([FromBody] IEnumerable<QuickInventoryControl> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.SaveQuickInventory(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+
+        public IHttpActionResult GetItemCosting()
+        {
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select Id [Value] , UserName [Name] from hkp.CostingItem where Active = 1  "));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+        public IHttpActionResult GetPlantWiseSo(string Plantid)
+        {
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select So.Id [Value] , So.LineItemReference [Name] from trn.SalesOrder So 
+left join trn.ProductionOrderDetail POD on Pod.SalesOrderId = So.Id
+left join trn.ProductionOrder Po on Po.Id = POD.ProductionOrderId
+where PO.PlantId = '" + Plantid + "' and SO.OrderStatusId not in ('Closed' , 'Cancelled')"));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
 
         [HttpPost]
         public string UpdateEmployeeIssueData([FromBody] EmployeeIssue DataToUpdate)
