@@ -136,7 +136,8 @@ function ToolMasterController(commonMessage, $scope, $rootScope, baseService, $r
         Id: null,
         ToolMasterId: null,
         Remarks: null,
-        IsAvailable: true
+        IsAvailable: true,
+        IsSpareParts: false
     };
     $scope.ToolItemMasterNew = Object.assign({}, $scope.ToolItemMaster);
     $scope.TIMAction = 'Save';

@@ -18,10 +18,19 @@
         </div>
         <div class="form-group">
             <label class="col-sm-4 control-label">Is Available</label>
-            <div class="col-sm-8">
+            <div class="col-sm-2">
                 <div class="checkbox-site">
                     <label>
                         <input type="checkbox" ng-model="ToolItemMasterNew.IsAvailable" tabindex="8">
+                        <span class="cr"><i class="cr-icon glyphicon glyphicon-ok"></i></span>
+                    </label>
+                </div>
+            </div>
+            <label class="col-sm-4 control-label">Is Spare Parts</label>
+            <div class="col-sm-2">
+                <div class="checkbox-site">
+                    <label>
+                        <input type="checkbox" ng-model="ToolItemMasterNew.IsSpareParts" tabindex="8">
                         <span class="cr"><i class="cr-icon glyphicon glyphicon-ok"></i></span>
                     </label>
                 </div>
@@ -53,6 +62,7 @@
             <div e-column e-field="Id" e-headertext="Id" e-width="2" e-isprimarykey="true"></div>
             <div e-column e-field="ToolMaster" e-headertext="Tool Master" e-width="5"></div>
             <div e-column e-field="IsAvailable" e-headertext="IsAvailable" e-width="2"></div>
+            <div e-column e-field="IsSpareParts" e-headertext="IsSpareParts" e-width="2"></div>
         </div>
     </div>
 </div>
