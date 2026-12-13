@@ -33,6 +33,15 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
         $scope.detailList.push(newDetailRow());
     };
 
+    // ---------- ১) ট্যাব (Spare & Consumable পেজের মতো একই প্যাটার্ন) ----------
+    $scope.tab = 1;
+    $scope.setTab = function (newTab) {
+        $scope.tab = newTab;
+    };
+    $scope.isSet = function (tabNum) {
+        return $scope.tab === tabNum;
+    };
+
     // ------------------- popup picker: double-click a row to add it to the grid -------------------
     $scope.popupList = [];
     $scope.getPopupList = function () {
@@ -219,4 +228,22 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
 
    
 
+    // ---------- ২) Efficiency ট্যাবের From / To Date ----------
+    $scope.efficiency = { FromDate: null, ToDate: null };
+
+    // ---------- ৩) Efficiency Download (আগের EfficiencyManpowerReport রিপ্লেস করো) ----------
+    // $scope.path আগের মতোই থাকবে (যেমন 'Production/DailyBulletinManpower/')।
+    // যদি তোমার কন্ট্রোলারে path নাম আলাদা হয়, নিচের URL এ সেটা বসিয়ে দিও।
+    $scope.EfficiencyManpowerReport = function () {
+        if (!$scope.efficiency.FromDate || !$scope.efficiency.ToDate) {
+            alert("From Date and To Date are required.");
+            return;
+        }
+
+        var file_src = $scope.path + 'GetEfficiencyManpowerReport?reportFormat=' + $scope.ReportFormat
+            + '&fromDate=' + encodeURIComponent($scope.efficiency.FromDate)
+            + '&toDate=' + encodeURIComponent($scope.efficiency.ToDate);
+        $rootScope.report(file_src);
+       // $window.open(url, '_blank');
+    };
 }
