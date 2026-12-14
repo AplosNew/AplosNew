@@ -3958,12 +3958,13 @@ where PO.PlantId = '" + Plantid + "' and SO.OrderStatusId not in ('Closed' , 'Ca
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select Mi.MachineMasterId, MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel, Wcm.UserName LineNum 
+                return Json(_sqlRepository.GetDataTable(@"Select Mi.MachineMasterId, MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel, Concat(Wcm.UserName ,'-', EI.EmployeeCode)  LineNum 
 ,MI.Remarks 
 from MachineIssue MI 
 left join mst.MachineMaster MM on MM.Id = Mi.MachineMasterId
 left join MachineandEquipmentHelpDesk MEH on MEH.Id = MI.MachineandEquipmentHelpDeskId 
 left join scs.WorkCenterMaster Wcm on Wcm.Id = MI.WCMId
+left join EmployeeInformation EI on EI.SystemId = Mi.EmployeeId
 left join MachineandEquipmentHelpDeskResponsiblePerson Mer on Mer.MachineandEquipmentHelpDeskId = Meh.Id
 where MI.IsClosed = '0'  and MI.ResponsiblePersonId is null and Mer.EmpSystemId = '" +  Systemid + "'"));
             }
@@ -3987,11 +3988,12 @@ where MI.IsClosed = '0'  and MI.ResponsiblePersonId is null and Mer.EmpSystemId 
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel, Wcm.UserName LineNum 
+                return Json(_sqlRepository.GetDataTable(@"Select MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel,  Concat(Wcm.UserName ,'-', EI.EmployeeCode) LineNum 
 ,MI.Remarks 
 from MachineIssue MI 
 left join mst.MachineMaster MM on MM.Id = Mi.MachineMasterId
 left join MachineandEquipmentHelpDesk MEH on MEH.Id = MI.MachineandEquipmentHelpDeskId 
+left join EmployeeInformation EI on EI.SystemId = Mi.EmployeeId
 left join scs.WorkCenterMaster Wcm on Wcm.Id = MI.WCMId
 where MI.IsClosed = '0'  and MI.ResponsiblePersonId = '" + Systemid + "'"));
             }
