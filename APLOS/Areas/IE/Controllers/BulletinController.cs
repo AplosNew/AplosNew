@@ -19,6 +19,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Web.Mvc;
@@ -1321,6 +1322,346 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
             public double SummaryCutting, SummaryPad, SummaryMedical, SummaryAlterRepair, SummaryLeave, SummaryHr;
         }
 
+
+        // =====================================================================================
+        //  DailyBulletinManpower MVC কন্ট্রোলারে এই অ্যাকশনটা যোগ করো
+        //  JS থেকে: GET  {path}EfficiencyManpowerReport?fromDate=..&toDate=..
+        //  রিপোর্ট মেথড: SummaryEfficiencyReport(...)  (SummaryEfficiencyReport.cs)
+        // =====================================================================================
+
+
+        [HttpGet, Authorize]
+        public ActionResult GetEfficiencyManpowerReport(ReportFormat reportFormat,string fromDate, string toDate)
+        {
+            DateTime dFrom, dTo;
+            if (!TryParseReportDate(fromDate, out dFrom) || !TryParseReportDate(toDate, out dTo))
+                return Content("Invalid From Date / To Date.");
+
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+            string companyName = GetReportCompanyName(identity.PlantId);
+
+            // _report = যে ক্লাসে SummaryEfficiencyReport বসিয়েছ (DailyBulletinManpowerReport যেখানে আছে)
+            IWorkbook workbook = SummaryEfficiencyReport(out string reportFileName, companyName, dFrom, dTo);
+
+            switch (reportFormat)
+            {
+                case ReportFormat.Pdf:
+                    return RenderReportAsPdf(workbook, reportFileName);
+
+                case ReportFormat.Excel:
+                    return RenderReportAsExcel(workbook, reportFileName);
+
+                default:
+                    return RenderReportAsExcel(workbook, reportFileName);
+            }
+        }
+
+        // datepicker সাধারণত dd/MM/yyyy দেয়; অন্য ফরম্যাট এলেও যেন চলে
+        private static bool TryParseReportDate(string value, out DateTime date)
+        {
+            string[] formats = { "dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "dd-MMM-yyyy", "yyyy-MM-dd", "MM/dd/yyyy", "yyyy-MM-ddTHH:mm:ss.fffZ" };
+            return DateTime.TryParseExact((value ?? "").Trim(), formats, System.Globalization.CultureInfo.InvariantCulture,
+                       System.Globalization.DateTimeStyles.None, out date)
+                || DateTime.TryParse(value, out date);
+        }
+
+        // ASSUMED (যাচাই করো): প্লান্ট/কোম্পানির নাম HKP.Plant.UserName থেকে।
+        // তোমার কাছে কোম্পানির নাম পাওয়ার অন্য কোনো মেথড থাকলে সেটা ব্যবহার করো।
+        private string GetReportCompanyName(string plantId)
+        {
+            var dt = _sqlRepository.GetDataTable("SELECT TOP 1 UserName FROM ORG.Plant WHERE Id='" + (plantId ?? "").Replace("'", "''") + "'");
+            return (dt != null && dt.Rows.Count > 0) ? dt.Rows[0][0].ToString() : "";
+        }
+
+        //[HttpGet, Authorize]
+        //public ActionResult GetEfficiencyManpowerReport(ReportFormat reportFormat, DateTime fromDate,DateTime toDate)
+        //{
+        //    try
+        //    {
+        //        var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+        //        var workbook = SummaryEfficiencyReport(out string reportFileName, identity.CompanyName,  fromDate,  toDate);
+        //        switch (reportFormat)
+        //        {
+        //            case ReportFormat.Pdf:
+        //                return RenderReportAsPdf(workbook, reportFileName);
+
+        //            case ReportFormat.Excel:
+        //                return RenderReportAsExcel(workbook, reportFileName);
+
+        //            default:
+        //                return RenderReportAsExcel(workbook, reportFileName);
+        //        }
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        throw ex;
+        //    }
+        //}
+
+
+
+        // =====================================================================================
+        //  Summary Efficiency Report  (Syncfusion XlsIO)
+        //  - Sheet 1  "Summary"     : fromDate..toDate এর পুরো সামারি
+        //  - Sheet 2+ "dd-MMM-yyyy" : প্রতিটা তারিখের আলাদা শিট (যে তারিখে ডাটা নেই সেটা বাদ)
+        //  - কলাম সিকোয়েন্স (আপডেট ১৩-ডিসেম্বর):
+        //      A WorkCenterName | B Buyer | C Style | D No of Day | E Output | F SMV | G MO | H Carder
+        //      I ProduceMinute | J WorkingHour | K AvailableMinute | L McBreakdown | M TargetQty
+        //      N LostTime | O LostValue | P OverAllEfficiency | Q StandardEfficiency | R PO
+        //  - L = McBreakdown (ইউজার হাতে দিবে, ফাঁকা থাকে)
+        //  - N = LostTime  : =IF($L5=60,(($M5-$E5)*$F5)/1,(($M5-$E5)*$F5)/60-$L5)
+        //                    (আগের ফর্মুলাই, শুধু নতুন কলাম অনুযায়ী: K->L, F->M, D->E, E->F)
+        //  - O = LostValue : =$N5*2.7
+        //  - একদম নিচে Total রো (লাইভ SUM ফর্মুলা)। Efficiency টোটাল = মোট ProduceMinute / মোট AvailableMinute
+        //  এই মেম্বারগুলো রিপোর্ট ক্লাসের ভেতরে বসবে (_sqlRepository আগের মতোই)।
+        // =====================================================================================
+
+        // কলাম নম্বর
+        private const int SerWorkCenter = 1, SerBuyer = 2, SerStyle = 3, SerNoOfDay = 4, SerOutput = 5, SerSMV = 6,
+                          SerMO = 7, SerCarder = 8, SerProduceMinute = 9, SerWorkingHour = 10, SerAvailableMinute = 11,
+                          SerMcBreakdown = 12, SerTargetQty = 13, SerLostTime = 14, SerLostValue = 15,
+                          SerOverAllEff = 16, SerStandardEff = 17, SerPO = 18;
+        private const int SerLastCol = SerPO;
+        private const int SerHeaderRow = 4;
+        private const double SerLostValueRate = 2.7;
+
+        public IWorkbook SummaryEfficiencyReport(out string reportFileName, string companyName, DateTime fromDate, DateTime toDate)
+        {
+            if (toDate < fromDate) { var t = fromDate; fromDate = toDate; toDate = t; }
+
+            var reportUtility = new ReportUtility();
+            var excelEngine = new ExcelEngine();
+            var workbook = reportUtility.GetWorkbook(ref excelEngine, 1);
+            workbook.Version = ExcelVersion.Excel2013;
+
+            reportFileName = "SummaryReport_" + fromDate.ToString("dd-MMM-yyyy") + "_To_" + toDate.ToString("dd-MMM-yyyy");
+
+            // ---- Sheet 1 : Summary ----
+            var summarySheet = workbook.Worksheets[0];
+            summarySheet.Name = "Summary";
+            BuildSummaryEfficiencySheet(summarySheet, GetSummaryEfficiencySQL(fromDate, toDate), companyName,
+                "Summary Report From " + fromDate.ToString("dd-MMM-yyyy") + " To " + toDate.ToString("dd-MMM-yyyy"));
+
+            // ---- Sheet 2+ : প্রতিটা তারিখের জন্য একটা শিট ----
+            for (DateTime d = fromDate.Date; d <= toDate.Date; d = d.AddDays(1))
+            {
+                var dtDay = GetSummaryEfficiencySQL(d, d);
+                if (dtDay == null || dtDay.Rows.Count == 0) continue;   // ডাটা না থাকলে শিট বানাবে না
+
+                var daySheet = workbook.Worksheets.Create(d.ToString("dd-MMM-yyyy"));
+                BuildSummaryEfficiencySheet(daySheet, dtDay, companyName,
+                    "Summary Report From " + d.ToString("dd-MMM-yyyy") + " To " + d.ToString("dd-MMM-yyyy"));
+            }
+
+            workbook.ActiveSheetIndex = 0;
+            return workbook;
+        }
+
+        private void BuildSummaryEfficiencySheet(IWorksheet sheet, DataTable dt, string companyName, string subTitle)
+        {
+            string lastColName = GetSerColumnName(SerLastCol);
+
+            // ---- টাইটেল ----
+            sheet.Range["A1:" + lastColName + "1"].Merge();
+            sheet.Range["A1"].Text = companyName;
+            sheet.Range["A1"].CellStyle.Font.Bold = true;
+            sheet.Range["A1"].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+
+            sheet.Range["A2:" + lastColName + "2"].Merge();
+            sheet.Range["A2"].Text = subTitle;
+            sheet.Range["A2"].CellStyle.Font.Bold = true;
+            sheet.Range["A2"].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+
+            // ---- হেডার ----
+            var headers = new[]
+            {
+                new { Col = SerWorkCenter,      Text = "WorkCenterName",     Width = 14.0 },
+                new { Col = SerBuyer,           Text = "Buyer",              Width = 22.0 },
+                new { Col = SerStyle,           Text = "Style",              Width = 16.0 },
+                new { Col = SerNoOfDay,         Text = "No of Day",          Width = 9.0  },
+                new { Col = SerOutput,          Text = "Output",             Width = 13.0 },
+                new { Col = SerSMV,             Text = "SMV",                Width = 10.0 },
+                new { Col = SerMO,              Text = "MO",                 Width = 10.0 },
+                new { Col = SerCarder,          Text = "Carder",             Width = 10.0 },
+                new { Col = SerProduceMinute,   Text = "ProduceMinute",      Width = 14.0 },
+                new { Col = SerWorkingHour,     Text = "WorkingHour",        Width = 13.0 },
+                new { Col = SerAvailableMinute, Text = "AvailableMinute",    Width = 15.0 },
+                new { Col = SerMcBreakdown,     Text = "McBreakdown",        Width = 13.0 },
+                new { Col = SerTargetQty,       Text = "TargetQty",          Width = 13.0 },
+                new { Col = SerLostTime,        Text = "LostTime",           Width = 13.0 },
+                new { Col = SerLostValue,       Text = "LostValue",          Width = 13.0 },
+                new { Col = SerOverAllEff,      Text = "OverAllEfficiency",  Width = 16.0 },
+                new { Col = SerStandardEff,     Text = "StandardEfficiency", Width = 17.0 },
+                new { Col = SerPO,              Text = "PO",                 Width = 10.0 },
+            };
+            foreach (var h in headers)
+            {
+                sheet.Range[SerHeaderRow, h.Col].Text = h.Text;
+                sheet.Range[SerHeaderRow, h.Col].ColumnWidth = h.Width;
+            }
+            var hdr = sheet.Range[SerHeaderRow, 1, SerHeaderRow, SerLastCol];
+            hdr.CellStyle.Font.Bold = true;
+            hdr.BorderAround(ExcelLineStyle.Thin);
+            hdr.BorderInside(ExcelLineStyle.Thin);
+
+            int row = SerHeaderRow + 1;
+
+            if (dt == null || dt.Rows.Count == 0)
+            {
+                sheet.Range[row, 1, row, SerLastCol].Merge();
+                sheet.Range[row, 1].Text = "No data found";
+                row++;
+            }
+            else
+            {
+                int first = row;
+                foreach (DataRow r in dt.Rows)
+                {
+                    sheet.Range[row, SerWorkCenter].Text = r["WorkCenterName"].ToString();
+                    sheet.Range[row, SerBuyer].Text = r["Buyer"].ToString();
+                    sheet.Range[row, SerStyle].Text = r["Style"].ToString();
+                    SetSerNumber(sheet, row, SerNoOfDay, r["NoOfDay"]);          // এখন NULL -> ফাঁকা
+                    SetSerNumber(sheet, row, SerOutput, r["Output"]);
+                    SetSerNumber(sheet, row, SerSMV, r["SMV"]);
+                    SetSerNumber(sheet, row, SerMO, r["MO"]);
+                    SetSerNumber(sheet, row, SerCarder, r["Carder"]);
+                    SetSerNumber(sheet, row, SerProduceMinute, r["ProduceMinute"]);
+                    SetSerNumber(sheet, row, SerWorkingHour, r["WorkingHour"]);
+                    SetSerNumber(sheet, row, SerAvailableMinute, r["AvailableMinute"]);
+                    // L : McBreakdown -> ফাঁকা, ইউজার নিজে ভ্যালু দিবে
+                    SetSerNumber(sheet, row, SerTargetQty, r["TargetQty"]);
+
+                    // N : LostTime  =IF($L5=60,(($M5-$E5)*$F5)/1,(($M5-$E5)*$F5)/60-$L5)
+                    sheet.Range[row, SerLostTime].Formula =
+                        "=IF($L" + row + "=60,(($M" + row + "-$E" + row + ")*$F" + row + ")/1,(($M" + row + "-$E" + row + ")*$F" + row + ")/60-$L" + row + ")";
+
+                    // O : LostValue =$N5*2.7
+                    sheet.Range[row, SerLostValue].Formula = "=$N" + row + "*" + SerLostValueRate.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+                    SetSerNumber(sheet, row, SerOverAllEff, r["OverAllEfficiency"]);
+                    SetSerNumber(sheet, row, SerStandardEff, r["StandardEfficiency"]);
+                    sheet.Range[row, SerPO].Text = r["PO"].ToString();
+                    row++;
+                }
+                int last = row - 1;
+
+                var body = sheet.Range[first, 1, last, SerLastCol];
+                body.BorderAround(ExcelLineStyle.Hair);
+                body.BorderInside(ExcelLineStyle.Hair);
+
+                // McBreakdown কলাম আনলক রাখা হলো যাতে শিট প্রটেক্ট করলেও ইউজার লিখতে পারে
+                sheet.Range[first, SerMcBreakdown, last, SerMcBreakdown].CellStyle.Locked = false;
+
+                // ---- Total রো (লাইভ SUM, তাই McBreakdown দিলে টোটালও বদলাবে) ----
+                int totalRow = row;
+                sheet.Range[totalRow, 1, totalRow, SerStyle].Merge();
+                sheet.Range[totalRow, 1].Text = "Total";
+
+                int[] sumCols = { SerOutput, SerMO, SerCarder, SerProduceMinute, SerWorkingHour, SerAvailableMinute,
+                                  SerMcBreakdown, SerTargetQty, SerLostTime, SerLostValue };
+                foreach (int c in sumCols)
+                {
+                    string cn = GetSerColumnName(c);
+                    sheet.Range[totalRow, c].Formula = "=SUM(" + cn + first + ":" + cn + last + ")";
+                }
+
+                // Efficiency টোটাল = মোট ProduceMinute / মোট AvailableMinute (গড় নয়)
+                string effFormula = "=IFERROR($I" + totalRow + "/$K" + totalRow + ",0)";
+                sheet.Range[totalRow, SerOverAllEff].Formula = effFormula;
+                sheet.Range[totalRow, SerStandardEff].Formula = effFormula;
+
+                var tot = sheet.Range[totalRow, 1, totalRow, SerLastCol];
+                tot.CellStyle.Font.Bold = true;
+                tot.CellStyle.ColorIndex = ExcelKnownColors.Grey_25_percent;
+                tot.BorderAround(ExcelLineStyle.Thin);
+                tot.BorderInside(ExcelLineStyle.Thin);
+                row++;
+
+                // ---- নম্বর ফরম্যাট (Total রো সহ) ----
+                sheet.Range[first, SerNoOfDay, totalRow, SerNoOfDay].NumberFormat = "0";
+                sheet.Range[first, SerOutput, totalRow, SerTargetQty].NumberFormat = "#,##0.00";
+                sheet.Range[first, SerLostTime, totalRow, SerLostValue].NumberFormat = "#,##0.00";
+                sheet.Range[first, SerOverAllEff, totalRow, SerStandardEff].NumberFormat = "0.00%";
+                sheet.Range[first, SerNoOfDay, totalRow, SerStandardEff].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignRight;
+                sheet.Range[first, SerPO, totalRow, SerPO].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+            }
+
+            sheet.UsedRange.CellStyle.Font.Size = 9;
+            sheet.Range["A1"].CellStyle.Font.Size = 11;
+            sheet.IsGridLinesVisible = true;
+            sheet.IsDisplayZeros = false;   // MO/Carder না থাকলে 0 না দেখিয়ে ফাঁকা দেখাবে
+            sheet.Range[SerHeaderRow + 1, 1].FreezePanes();
+
+            var ru = new ReportUtility();
+            ru.PageSetup(ref sheet, SerLastCol, ExcelPageOrientation.Landscape);
+        }
+
+        private static void SetSerNumber(IWorksheet sheet, int row, int col, object value)
+        {
+            if (value == null || value == DBNull.Value) return;
+            double d;
+            if (double.TryParse(value.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out d))
+                sheet.Range[row, col].Number = d;
+        }
+
+        private static string GetSerColumnName(int col)
+        {
+            string name = "";
+            while (col > 0) { int m = (col - 1) % 26; name = (char)('A' + m) + name; col = (col - 1) / 26; }
+            return name;
+        }
+
+        // =================================================================================
+        //  SQL : তোমার দেওয়া সামারি কোয়েরি, সাথে
+        //   - WorkCenterName = DT.Line  (DailyBulletinManpower এর লাইন, GROUP BY তে যোগ)
+        //   - NoOfDay = NULL (পরে তুমি কোয়েরি আপডেট করবে)
+        //   - Buyer = PartyName (না পেলে StylePartyName)
+        //   - SMV = MAX(TotalSPT)  (SUM দিলে কয়েক দিনের রেঞ্জে SMV গুণ হয়ে যেত)
+        // =================================================================================
+        private DataTable GetSummaryEfficiencySQL(DateTime fromDate, DateTime toDate)
+        {
+            var cmdText = @"DECLARE @fromDate DATE = '" + fromDate.ToString("yyyy-MM-dd") + @"', @toDate DATE = '" + toDate.ToString("yyyy-MM-dd") + @"';
+SELECT
+     Buyer = ISNULL(NULLIF(X.PartyName, ''), ISNULL(X.StylePartyName, ''))
+    ,X.*
+FROM (
+    SELECT
+        DT.StyleNo Style, pb.ProductionOrderId PO,
+        WorkCenterName = ISNULL(CAST(DT.Line AS VARCHAR(50)), ''),
+        NoOfDay = CAST(DT.NoOfDays AS DECIMAL(18,2)),   -- পরে কোয়েরি আপডেট করে বসাবে
+        ISNULL(PBC.MCtotalMP,0) MO, ISNULL(PBC.TotalManpower,0) Carder,
+        SUM(ISNULL(DT.Achieve,0)) [Output],
+        MAX(ISNULL(PBC.TotalSPT,0)) SMV,
+        SUM(ISNULL(DT.Achieve,0)*PBC.TotalSPT) ProduceMinute,
+        SUM(DT.WorkingHour*60) WorkingHour,
+        SUM(DT.TodayForecastTarget) TargetQty,
+        SUM(ISNULL(PBC.TotalManpower*(DT.WorkingHour*60),0)) AvailableMinute,
+        ISNULL(SUM(DT.Achieve*PBC.TotalSPT) / NULLIF(SUM(ISNULL(PBC.TotalManpower*(DT.WorkingHour*60),0)),0), 0) OverAllEfficiency,
+        ISNULL(SUM(DT.Achieve*PBC.TotalSPT) / NULLIF(SUM(ISNULL(PBC.TotalManpower*(DT.WorkingHour*60),0)),0), 0) StandardEfficiency
+       ,PartyName = REPLACE(REPLACE(STUFF((SELECT DISTINCT ','+P.UserName FROM hkp.Party P
+                        LEFT JOIN  trn.MasterOrder XMOI ON P.Id=XMOI.PartyId
+                        INNER JOIN trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id
+                        INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id
+                        INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id
+                        WHERE podx.ProductionOrderId=PO.Id FOR XML PATH(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                    ,'&amp;','&'), 'amp;', '')
+       ,StylePartyName = REPLACE(REPLACE(STUFF((SELECT DISTINCT ','+P.UserName FROM HKP.Party P
+                        LEFT JOIN  trn.MasterOrder XMOI ON P.Id=XMOI.PartyId
+                        INNER JOIN trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id
+                        WHERE MOI.BuyerReferenceNo=DT.StyleNo FOR XML PATH(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                    ,'&amp;','&'), 'amp;', '')
+    FROM [dbo].[DailyBulletinManpower] DT
+    LEFT JOIN dbo.ProducitonBulletinCalculation PBC ON PBC.Id=DT.ProducitonBulletinCalculationId
+    LEFT JOIN trn.ProductionBulletinTemplateMaster pbm ON PBC.ProductionBulletinTemplateMasterId = pbm.Id
+    LEFT JOIN trn.ProductionBulletinTemplate pb ON pbm.ProductionBulletinTemplateId = pb.Id
+    LEFT JOIN trn.ProductionOrder PO ON PO.Id=pb.ProductionOrderId
+    WHERE CAST(DT.TargetDate AS DATE) BETWEEN @fromDate AND @toDate
+    GROUP BY DT.StyleNo,DT.NoOfDays, PO.Id, pb.ProductionOrderId, DT.Line, ISNULL(PBC.MCtotalMP,0), ISNULL(PBC.TotalManpower,0)
+) X
+ORDER BY X.OverAllEfficiency DESC, X.WorkCenterName;";
+
+            return _sqlRepository.GetDataTable(cmdText);
+        }
 
         #endregion
     }
