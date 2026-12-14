@@ -1404,19 +1404,24 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
         //  Summary Efficiency Report  (Syncfusion XlsIO)
         //  - Sheet 1  "Summary"     : fromDate..toDate এর পুরো সামারি
         //  - Sheet 2+ "dd-MMM-yyyy" : প্রতিটা তারিখের আলাদা শিট (যে তারিখে ডাটা নেই সেটা বাদ)
-        //  - K = McBreakdown (ইউজার হাতে দিবে, ফাঁকা থাকে)
-        //  - L = LostTime  (Excel ফর্মুলা) : =IF($K5=60,(($F5-$D5)*$E5)/1,(($F5-$D5)*$E5)/60-$K5)
-        //  - M = LostValue (Excel ফর্মুলা) : =$L5*2.7
-        //  K তে ভ্যালু দিলে L ও M নিজে থেকেই আবার হিসাব হবে।
+        //  - কলাম সিকোয়েন্স (আপডেট ১৩-ডিসেম্বর):
+        //      A WorkCenterName | B Buyer | C Style | D No of Day | E Output | F SMV | G MO | H Carder
+        //      I ProduceMinute | J WorkingHour | K AvailableMinute | L McBreakdown | M TargetQty
+        //      N LostTime | O LostValue | P OverAllEfficiency | Q StandardEfficiency | R PO
+        //  - L = McBreakdown (ইউজার হাতে দিবে, ফাঁকা থাকে)
+        //  - N = LostTime  : =IF($L5=60,(($M5-$E5)*$F5)/1,(($M5-$E5)*$F5)/60-$L5)
+        //                    (আগের ফর্মুলাই, শুধু নতুন কলাম অনুযায়ী: K->L, F->M, D->E, E->F)
+        //  - O = LostValue : =$N5*2.7
+        //  - একদম নিচে Total রো (লাইভ SUM ফর্মুলা)। Efficiency টোটাল = মোট ProduceMinute / মোট AvailableMinute
         //  এই মেম্বারগুলো রিপোর্ট ক্লাসের ভেতরে বসবে (_sqlRepository আগের মতোই)।
         // =====================================================================================
 
-        // কলাম নম্বর (স্ক্রিনশটের A..Q)
-        private const int SerBuyer = 1, SerStyle = 2, SerPO = 3, SerOutput = 4, SerSMV = 5, SerTargetQty = 6,
-                          SerProduceMinute = 7, SerWorkCenter = 8, SerMO = 9, SerCarder = 10, SerMcBreakdown = 11,
-                          SerLostTime = 12, SerLostValue = 13, SerWorkingHour = 14, SerAvailableMinute = 15,
-                          SerOverAllEff = 16, SerStandardEff = 17;
-        private const int SerLastCol = SerStandardEff;
+        // কলাম নম্বর
+        private const int SerWorkCenter = 1, SerBuyer = 2, SerStyle = 3, SerNoOfDay = 4, SerOutput = 5, SerSMV = 6,
+                          SerMO = 7, SerCarder = 8, SerProduceMinute = 9, SerWorkingHour = 10, SerAvailableMinute = 11,
+                          SerMcBreakdown = 12, SerTargetQty = 13, SerLostTime = 14, SerLostValue = 15,
+                          SerOverAllEff = 16, SerStandardEff = 17, SerPO = 18;
+        private const int SerLastCol = SerPO;
         private const int SerHeaderRow = 4;
         private const double SerLostValueRate = 2.7;
 
@@ -1470,23 +1475,24 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
             // ---- হেডার ----
             var headers = new[]
             {
+                new { Col = SerWorkCenter,      Text = "WorkCenterName",     Width = 14.0 },
                 new { Col = SerBuyer,           Text = "Buyer",              Width = 22.0 },
                 new { Col = SerStyle,           Text = "Style",              Width = 16.0 },
-                new { Col = SerPO,              Text = "PO",                 Width = 10.0 },
+                new { Col = SerNoOfDay,         Text = "No of Day",          Width = 9.0  },
                 new { Col = SerOutput,          Text = "Output",             Width = 13.0 },
-                new { Col = SerSMV,             Text = "SMV",                Width = 13.0 },
-                new { Col = SerTargetQty,       Text = "TargetQty",          Width = 13.0 },
+                new { Col = SerSMV,             Text = "SMV",                Width = 10.0 },
+                new { Col = SerMO,              Text = "MO",                 Width = 10.0 },
+                new { Col = SerCarder,          Text = "Carder",             Width = 10.0 },
                 new { Col = SerProduceMinute,   Text = "ProduceMinute",      Width = 14.0 },
-                new { Col = SerWorkCenter,      Text = "WorkCenterName",     Width = 14.0 },
-                new { Col = SerMO,              Text = "MO",                 Width = 13.0 },
-                new { Col = SerCarder,          Text = "Carder",             Width = 13.0 },
-                new { Col = SerMcBreakdown,     Text = "McBreakdown",        Width = 13.0 },
-                new { Col = SerLostTime,        Text = "LostTime",           Width = 13.0 },
-                new { Col = SerLostValue,       Text = "LostValue",          Width = 13.0 },
                 new { Col = SerWorkingHour,     Text = "WorkingHour",        Width = 13.0 },
                 new { Col = SerAvailableMinute, Text = "AvailableMinute",    Width = 15.0 },
+                new { Col = SerMcBreakdown,     Text = "McBreakdown",        Width = 13.0 },
+                new { Col = SerTargetQty,       Text = "TargetQty",          Width = 13.0 },
+                new { Col = SerLostTime,        Text = "LostTime",           Width = 13.0 },
+                new { Col = SerLostValue,       Text = "LostValue",          Width = 13.0 },
                 new { Col = SerOverAllEff,      Text = "OverAllEfficiency",  Width = 16.0 },
                 new { Col = SerStandardEff,     Text = "StandardEfficiency", Width = 17.0 },
+                new { Col = SerPO,              Text = "PO",                 Width = 10.0 },
             };
             foreach (var h in headers)
             {
@@ -1511,30 +1517,30 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                 int first = row;
                 foreach (DataRow r in dt.Rows)
                 {
+                    sheet.Range[row, SerWorkCenter].Text = r["WorkCenterName"].ToString();
                     sheet.Range[row, SerBuyer].Text = r["Buyer"].ToString();
                     sheet.Range[row, SerStyle].Text = r["Style"].ToString();
-                    sheet.Range[row, SerPO].Text = r["PO"].ToString();
+                    SetSerNumber(sheet, row, SerNoOfDay, r["NoOfDay"]);          // এখন NULL -> ফাঁকা
                     SetSerNumber(sheet, row, SerOutput, r["Output"]);
                     SetSerNumber(sheet, row, SerSMV, r["SMV"]);
-                    SetSerNumber(sheet, row, SerTargetQty, r["TargetQty"]);
-                    SetSerNumber(sheet, row, SerProduceMinute, r["ProduceMinute"]);
-                    sheet.Range[row, SerWorkCenter].Text = r["WorkCenterName"].ToString();
                     SetSerNumber(sheet, row, SerMO, r["MO"]);
                     SetSerNumber(sheet, row, SerCarder, r["Carder"]);
-
-                    // K : McBreakdown -> ফাঁকা, ইউজার নিজে ভ্যালু দিবে
-
-                    // L : LostTime  =IF($K5=60,(($F5-$D5)*$E5)/1,(($F5-$D5)*$E5)/60-$K5)
-                    sheet.Range[row, SerLostTime].Formula =
-                        "=IF($K" + row + "=60,(($F" + row + "-$D" + row + ")*$E" + row + ")/1,(($F" + row + "-$D" + row + ")*$E" + row + ")/60-$K" + row + ")";
-
-                    // M : LostValue =$L5*2.7
-                    sheet.Range[row, SerLostValue].Formula = "=$L" + row + "*" + SerLostValueRate.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
+                    SetSerNumber(sheet, row, SerProduceMinute, r["ProduceMinute"]);
                     SetSerNumber(sheet, row, SerWorkingHour, r["WorkingHour"]);
                     SetSerNumber(sheet, row, SerAvailableMinute, r["AvailableMinute"]);
+                    // L : McBreakdown -> ফাঁকা, ইউজার নিজে ভ্যালু দিবে
+                    SetSerNumber(sheet, row, SerTargetQty, r["TargetQty"]);
+
+                    // N : LostTime  =IF($L5=60,(($M5-$E5)*$F5)/1,(($M5-$E5)*$F5)/60-$L5)
+                    sheet.Range[row, SerLostTime].Formula =
+                        "=IF($L" + row + "=60,(($M" + row + "-$E" + row + ")*$F" + row + ")/1,(($M" + row + "-$E" + row + ")*$F" + row + ")/60-$L" + row + ")";
+
+                    // O : LostValue =$N5*2.7
+                    sheet.Range[row, SerLostValue].Formula = "=$N" + row + "*" + SerLostValueRate.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
                     SetSerNumber(sheet, row, SerOverAllEff, r["OverAllEfficiency"]);
                     SetSerNumber(sheet, row, SerStandardEff, r["StandardEfficiency"]);
+                    sheet.Range[row, SerPO].Text = r["PO"].ToString();
                     row++;
                 }
                 int last = row - 1;
@@ -1543,17 +1549,41 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                 body.BorderAround(ExcelLineStyle.Hair);
                 body.BorderInside(ExcelLineStyle.Hair);
 
-                // ---- নম্বর ফরম্যাট ----
-                sheet.Range[first, SerOutput, last, SerProduceMinute].NumberFormat = "#,##0.00";
-                sheet.Range[first, SerMO, last, SerAvailableMinute].NumberFormat = "#,##0.00";
-                sheet.Range[first, SerOverAllEff, last, SerStandardEff].NumberFormat = "0.00%";
-                sheet.Range[first, SerOutput, last, SerProduceMinute].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignRight;
-                sheet.Range[first, SerMO, last, SerStandardEff].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignRight;
-                sheet.Range[first, SerWorkCenter, last, SerWorkCenter].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
-                sheet.Range[first, SerPO, last, SerPO].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
-
                 // McBreakdown কলাম আনলক রাখা হলো যাতে শিট প্রটেক্ট করলেও ইউজার লিখতে পারে
                 sheet.Range[first, SerMcBreakdown, last, SerMcBreakdown].CellStyle.Locked = false;
+
+                // ---- Total রো (লাইভ SUM, তাই McBreakdown দিলে টোটালও বদলাবে) ----
+                int totalRow = row;
+                sheet.Range[totalRow, 1, totalRow, SerStyle].Merge();
+                sheet.Range[totalRow, 1].Text = "Total";
+
+                int[] sumCols = { SerOutput, SerMO, SerCarder, SerProduceMinute, SerWorkingHour, SerAvailableMinute,
+                                  SerMcBreakdown, SerTargetQty, SerLostTime, SerLostValue };
+                foreach (int c in sumCols)
+                {
+                    string cn = GetSerColumnName(c);
+                    sheet.Range[totalRow, c].Formula = "=SUM(" + cn + first + ":" + cn + last + ")";
+                }
+
+                // Efficiency টোটাল = মোট ProduceMinute / মোট AvailableMinute (গড় নয়)
+                string effFormula = "=IFERROR($I" + totalRow + "/$K" + totalRow + ",0)";
+                sheet.Range[totalRow, SerOverAllEff].Formula = effFormula;
+                sheet.Range[totalRow, SerStandardEff].Formula = effFormula;
+
+                var tot = sheet.Range[totalRow, 1, totalRow, SerLastCol];
+                tot.CellStyle.Font.Bold = true;
+                tot.CellStyle.ColorIndex = ExcelKnownColors.Grey_25_percent;
+                tot.BorderAround(ExcelLineStyle.Thin);
+                tot.BorderInside(ExcelLineStyle.Thin);
+                row++;
+
+                // ---- নম্বর ফরম্যাট (Total রো সহ) ----
+                sheet.Range[first, SerNoOfDay, totalRow, SerNoOfDay].NumberFormat = "0";
+                sheet.Range[first, SerOutput, totalRow, SerTargetQty].NumberFormat = "#,##0.00";
+                sheet.Range[first, SerLostTime, totalRow, SerLostValue].NumberFormat = "#,##0.00";
+                sheet.Range[first, SerOverAllEff, totalRow, SerStandardEff].NumberFormat = "0.00%";
+                sheet.Range[first, SerNoOfDay, totalRow, SerStandardEff].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignRight;
+                sheet.Range[first, SerPO, totalRow, SerPO].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
             }
 
             sheet.UsedRange.CellStyle.Font.Size = 9;
@@ -1584,6 +1614,7 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
         // =================================================================================
         //  SQL : তোমার দেওয়া সামারি কোয়েরি, সাথে
         //   - WorkCenterName = DT.Line  (DailyBulletinManpower এর লাইন, GROUP BY তে যোগ)
+        //   - NoOfDay = NULL (পরে তুমি কোয়েরি আপডেট করবে)
         //   - Buyer = PartyName (না পেলে StylePartyName)
         //   - SMV = MAX(TotalSPT)  (SUM দিলে কয়েক দিনের রেঞ্জে SMV গুণ হয়ে যেত)
         // =================================================================================
@@ -1597,6 +1628,7 @@ FROM (
     SELECT
         DT.StyleNo Style, pb.ProductionOrderId PO,
         WorkCenterName = ISNULL(CAST(DT.Line AS VARCHAR(50)), ''),
+        NoOfDay = CAST(DT.NoOfDays AS DECIMAL(18,2)),   -- পরে কোয়েরি আপডেট করে বসাবে
         ISNULL(PBC.MCtotalMP,0) MO, ISNULL(PBC.TotalManpower,0) Carder,
         SUM(ISNULL(DT.Achieve,0)) [Output],
         MAX(ISNULL(PBC.TotalSPT,0)) SMV,
@@ -1624,7 +1656,7 @@ FROM (
     LEFT JOIN trn.ProductionBulletinTemplate pb ON pbm.ProductionBulletinTemplateId = pb.Id
     LEFT JOIN trn.ProductionOrder PO ON PO.Id=pb.ProductionOrderId
     WHERE CAST(DT.TargetDate AS DATE) BETWEEN @fromDate AND @toDate
-    GROUP BY DT.StyleNo, PO.Id, pb.ProductionOrderId, DT.Line, ISNULL(PBC.MCtotalMP,0), ISNULL(PBC.TotalManpower,0)
+    GROUP BY DT.StyleNo,DT.NoOfDays, PO.Id, pb.ProductionOrderId, DT.Line, ISNULL(PBC.MCtotalMP,0), ISNULL(PBC.TotalManpower,0)
 ) X
 ORDER BY X.OverAllEfficiency DESC, X.WorkCenterName;";
 
