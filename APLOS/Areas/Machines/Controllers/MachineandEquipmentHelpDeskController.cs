@@ -617,13 +617,16 @@ LEFT JOIN hkp.MachineCategory SD ON SD.Id=TT.MachineCategoryId) AS TEMP WHERE " 
 
         #region ToolItemMaster
 
-        string TableName2 = "dbo.ToolItemMaster";
+        string TableName2 = "dbo.ToolItemDetail";
 
         [HttpGet,Authorize]
         public ActionResult GetToolItemMasterList()
         {
-            string sql = @"SELECT IM.*,M.UserName ToolMaster FROM dbo.ToolItemMaster IM
-                            LEFT JOIN dbo.ToolMaster M ON M.Id=IM.ToolMasterId";
+            string sql = @"SELECT IM.*,M.UserName ToolMaster,P.UserName Plant,E.UserName Entity,EI.EmployeeName ResponsiblePerson FROM dbo.ToolItemDetail IM
+LEFT JOIN dbo.ToolMaster M ON M.Id=IM.ToolMasterId
+LEFT JOIN ORG.Plant P ON P.Id=IM.PlantId
+LEFT JOIN ORG.Entity E On E.id=IM.EntityId
+LEFT JOIN dbo.EmployeeInformation EI ON EI.SystemId=IM.ResponsiblePersonId ";
             return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
         }
 
