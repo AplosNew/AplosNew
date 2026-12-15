@@ -1112,11 +1112,12 @@ function SKURegistrationController(cboService, $window, commonMessage, $scope, $
             $scope.QRCodeGenerateModel.Qty = obj.data.Qty;
             $scope.QRCodeGenerateModel.PacketRegistrationId = obj.data.Id;
             $scope.QRCodeGenerateModel.IsQRPrinted = obj.data.IsQRPrinted;
+            //$scope.fileName = "BarCode_" + $scope.QRCodeGenerateModel.PacketRegistrationId + ".pdf"; // was "QRCode.pptx" — fix extension too
             $scope.fileName = "QRCode_" + $scope.QRCodeGenerateModel.PacketRegistrationId + ".pdf"; // was "QRCode.pptx" — fix extension too
-
             $http({
                 method: 'POST',
                 url: $scope.path + "GenerateQRCode",
+               // url: $scope.path + "GenerateBarCode",
                 data: {
                     'data': $scope.QRCodeGenerateModel
                 },
@@ -1144,11 +1145,12 @@ function SKURegistrationController(cboService, $window, commonMessage, $scope, $
     $scope.generateComboQRCode = function (obj) {
         try {
             $scope.QRCodeGenerateModel = obj.data;
+            //$scope.fileName = "BarCode_Combo_" + $scope.QRCodeGenerateModel.Id + ".pdf"; // was "QRCode.pptx" — fix extension too
             $scope.fileName = "QRCode_" + $scope.QRCodeGenerateModel.Id + ".pdf"; // was "QRCode.pptx" — fix extension too
-
             $http({
                 method: 'POST',
                 url: $scope.path + "GenerateComboQRCode",
+                //url: $scope.path + "GenerateComboBarCode",
                 data: {
                     'data': $scope.QRCodeGenerateModel
                 },
