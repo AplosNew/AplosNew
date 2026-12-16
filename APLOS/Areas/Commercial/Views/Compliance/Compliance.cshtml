@@ -145,7 +145,12 @@
         <div class="form-group" show-errors>
             <label class="col-sm-4 control-label">Location Reference<sup>*</sup></label>
             <div class="col-sm-8 show-message">
-                <input type="text" name="Location Reference" ng-model="ModelNew.LocationReference" class="form-control" required autocomplete="off" tabindex="8" maxlength="100">
+                @*<input type="text" name="Location Reference" ng-model="ModelNew.LocationReference" class="form-control" required autocomplete="off" tabindex="8" maxlength="100">*@
+                <div class="select-style">
+                    <select class="form-control" ng-model="ModelNew.LocationReference" name="Location Reference" ng-options="item.Value as item.Text for item in EntityList" tabindex="7" required>
+                        <option value=""></option>
+                    </select>
+                </div>
             </div>
         </div>
         <div class="form-group" show-errors>
