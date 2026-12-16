@@ -16019,8 +16019,8 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                     if (item.UpdateType.ToUpper() == "OUT")
                     {
                         dr["ActualOuttime"] = DateTime.Now;
-                        dr["Securityremarks"] = item.Securityremarks ?? "";
-                        dr["Updateby"] = item.Updateby ?? "";
+                        dr["SecurityRemark"] = item.SecurityRemark ?? "";
+                        dr["UpdatedBy"] = item.UpdatedBy ?? "";
                         dr["Updatedate"] = DateTime.Now;
                     }
                     else if (item.UpdateType.ToUpper() == "IN")
