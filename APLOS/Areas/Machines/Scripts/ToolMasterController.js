@@ -1,6 +1,6 @@
 ﻿'use strict';
-ToolMasterController.$inject = ["commonMessage", "$scope", "$rootScope", "baseService", "$routeParams", "$location", "$http", "$filter", "$window", "$controller","$timeout"];
-function ToolMasterController(commonMessage, $scope, $rootScope, baseService, $routeParams, $location, $http, $filter, $window, $controller, $timeout) {
+ToolMasterController.$inject = ["cboService","commonMessage", "$scope", "$rootScope", "baseService", "$routeParams", "$location", "$http", "$filter", "$window", "$controller", "$timeout"];
+function ToolMasterController(cboService,commonMessage, $scope, $rootScope, baseService, $routeParams, $location, $http, $filter, $window, $controller, $timeout) {
     $rootScope.title = "Tool Master";
     $scope.Action = 'Save';
 
@@ -134,6 +134,8 @@ function ToolMasterController(commonMessage, $scope, $rootScope, baseService, $r
 
     $scope.ToolItemMaster = {
         Id: null,
+        PlantId: null,
+        EntityId: null,
         ToolMasterId: null,
         Remarks: null,
         IsAvailable: true,
@@ -141,6 +143,54 @@ function ToolMasterController(commonMessage, $scope, $rootScope, baseService, $r
     };
     $scope.ToolItemMasterNew = Object.assign({}, $scope.ToolItemMaster);
     $scope.TIMAction = 'Save';
+
+    //#region Emp Select 
+    $scope.popUpDataList = [];
+    $scope.getEmpPopUpData = function () {
+        try {
+
+            if ($scope.popUpDataList.length == 0) {
+                $http({
+                    method: 'GET',
+                    url: 'employees/authorizationconfig/getallemployeedata'
+
+                }).then(function successCallback(response) {
+                    $scope.popUpDataList = response.data;
+                });
+            }
+            angular.element(document.querySelector('#popUp')).modal('show');
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
+    };
+
+    $scope.selectEmployee = function (obj) {
+        $scope.ToolItemMasterNew.ResponsiblePersonId = obj.data.SystemId;
+        $scope.ToolItemMasterNew.ResponsiblePerson = obj.data.EmployeeName;
+        angular.element(document.querySelector('#popUp')).modal('hide');
+    };
+
+
+    $scope.closePopUp = function () {
+        angular.element(document.querySelector('#popUp')).modal('hide');
+    };
+
+    //#endregion 
+
+    $scope.plantList = [];
+    $scope.getPlantCbo = function () {
+        cboService.getCboPlantByCompany($window.CompanyId, function (response) {
+            $scope.plantList = response;
+        });
+    };
+    $scope.getPlantCbo();
+
+    $scope.entityList = [];
+    $scope.getEntityCbo = function () {
+        cboService.getCboProductionEntitiesByPlant($scope.ToolItemMasterNew.PlantId, function (result) {
+            $scope.entityList = result;
+        });
+    };
 
     $scope.GetTIM = function (data) {
         $scope.ToolItemMasterNew = Object.assign({}, data.data);

@@ -4812,6 +4812,104 @@ ORDER BY P.SortOrder";
 
         #region QRCode
 
+        // >>> Measure ONE sticker (paper only, no gap). Height: 0.5-1 mm LESS than the real one. <<<
+        private const float LabelWidthMm = 38f;
+        private const float LabelHeightMm = 31f;
+
+
+        private byte[] BuildQRLabelPdf(List<QRCodeItem> items, Func<QRCodeItem, string> middleText)
+        {
+            const float mmToPt = 72f / 25.4f;
+            const float pad = 1f * mmToPt;       // margin on every side (smaller = bigger QR)
+            const float gap = 1f;                // space between QR and text
+            const float textFontSize = 7f;       // smaller text = bigger QR (try 6.5f), bigger text = smaller QR
+            const float minFontSize = 5f;
+
+            float pageWidth = LabelWidthMm * mmToPt;
+            float pageHeight = LabelHeightMm * mmToPt;
+            float textWidth = pageWidth - pad * 2;
+
+            using (PdfDocument document = new PdfDocument())
+            {
+                document.PageSettings.Orientation = pageWidth > pageHeight
+                    ? PdfPageOrientation.Landscape
+                    : PdfPageOrientation.Portrait;
+                document.PageSettings.Size = new SizeF(pageWidth, pageHeight);
+                document.PageSettings.Margins.All = 0;
+
+                PdfStringFormat format = new PdfStringFormat
+                {
+                    Alignment = PdfTextAlignment.Left,
+                    LineAlignment = PdfVerticalAlignment.Top
+                };
+
+                foreach (QRCodeItem item in items)          // one sticker = one page
+                {
+                    string[] rawLines =
+                    {
+                item.PackingName,
+                middleText(item),
+                $"{item.NoOfPcs}_{item.CartonNo}"
+            };
+
+                    // Fixed text size; only shrink if a line cannot fit the width
+                    PdfFont font;
+                    List<string> lines;
+                    float lineHeight;
+                    float fontSize = textFontSize;
+
+                    while (true)
+                    {
+                        font = new PdfStandardFont(PdfFontFamily.Helvetica, fontSize, PdfFontStyle.Bold);
+                        lineHeight = font.Height + 0.5f;
+                        lines = rawLines.SelectMany(t => WrapTextToWidth(t, font, textWidth)).ToList();
+
+                        if (font.MeasureString(rawLines[2]).Width <= textWidth - 1f)
+                            break;
+
+                        fontSize -= 0.5f;
+                        if (fontSize < minFontSize)
+                            throw new Exception("Text too long for the sticker. Carton: " + item.CartonNo);
+                    }
+
+                    // QR = everything left under the text, never wider than the text area
+                    float textHeight = lines.Count * lineHeight;
+                    float qrSize = Math.Min(textWidth, pageHeight - pad * 2 - gap - textHeight);
+                    if (qrSize < 30f)
+                        throw new Exception("No room for the QR. Carton: " + item.CartonNo);
+
+                    PdfPage page = document.Pages.Add();
+                    PdfGraphics g = page.Graphics;
+
+                    float y = (pageHeight - (qrSize + gap + textHeight)) / 2f;
+
+                    using (Image qrImg = BarcodeDrawFactory.CodeQr.Draw(Convert.ToString(item.CartonNo), 200, 2))
+                    using (MemoryStream ms = new MemoryStream())
+                    {
+                        qrImg.Save(ms, ImageFormat.Png);
+                        ms.Position = 0;
+                        PdfBitmap pdfImage = new PdfBitmap(ms);
+                        g.DrawImage(pdfImage, (pageWidth - qrSize) / 2f, y, qrSize, qrSize);
+                    }
+                    y += qrSize + gap;
+
+                    foreach (string line in lines)
+                    {
+                        g.DrawString(line, font, PdfBrushes.Black,
+                            new RectangleF(pad, y, textWidth, lineHeight), format);
+                        y += lineHeight;
+                    }
+                }
+
+                using (MemoryStream output = new MemoryStream())
+                {
+                    document.Save(output);
+                    return output.ToArray();
+                }
+            }
+        }
+
+
         [Authorize]
         public ActionResult GenerateActualQRCode(Dictionary<string, object> data)
         {
@@ -4873,7 +4971,7 @@ ORDER BY P.SortOrder";
                 var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
                 if (!identity.IsSysAdmin && Convert.ToBoolean(data["IsQRPrinted"]))
                     throw new Exception("QR already printed. Please Contact Admin to reprint.");
-                  
+
                 string packetRegistrationId = Convert.ToString(data["PacketRegistrationId"]);
 
                 Library.OrderManagement.Production.ProductionOrder order = new Library.OrderManagement.Production.ProductionOrder();
@@ -4895,6 +4993,7 @@ ORDER BY P.SortOrder";
                     CartonNo = Convert.ToString(row["CartonNo"])
                 }).ToList();
 
+                //byte[] pdfBytes = BuildQRLabelPdf(qrCodeItems, item => $"{item.Color}_{item.Size}");// BuildQRCodePdf(qrCodeItems);
                 byte[] pdfBytes = BuildQRCodePdf(qrCodeItems);
 
                 // -----------------------------------------
@@ -4963,6 +5062,7 @@ ORDER BY P.SortOrder";
                 }).ToList();
 
                 byte[] pdfBytes = BuildComboQRCodePdf(qrCodeItems);
+                //byte[] pdfBytes = BuildQRLabelPdf(qrCodeItems, item => item.ColorSizeQty);// BuildComboQRCodePdf(qrCodeItems);
 
                 // -----------------------------------------
                 // Save to a temp folder on the server, same
@@ -5168,7 +5268,7 @@ ORDER BY P.SortOrder";
 
             const float cellPadding = 4f;
             const float qrSize = 95f;
-            const float textFontSize = 8f;
+            const float textFontSize = 20f;
             const float textLineHeight = textFontSize + 3f;
             float pageWidth = cellPadding + qrSize + cellPadding;   // content-sized width
 
@@ -5368,7 +5468,7 @@ ORDER BY P.SortOrder";
 
             const float cellPadding = 4f;
             const float qrSize = 95f;
-            const float textFontSize = 8f;
+            const float textFontSize = 14f;
             const float textLineHeight = textFontSize + 3f;
             float pageWidth = cellPadding + qrSize + cellPadding;   // content-sized width
 
@@ -5680,6 +5780,444 @@ ORDER BY P.SortOrder";
 
         #endregion
 
+        #region BarCode
+
+        // >>> Measure ONE sticker with a ruler (without the gap) and set these <<<
+        //private const float LabelWidthMm = 38f;
+        //private const float LabelHeightMm = 35f;
+        private const float PrinterDpi = 203f;   // check your printer: usually 203 or 300
+
+
+        // Add these two methods and the helper to the same controller as GenerateQRCode.
+        // WrapTextToWidth and QRCodeItem are reused from your existing code.
+
+        [Authorize]
+        public ActionResult GenerateBarCode(Dictionary<string, object> data)
+        {
+            try
+            {
+                var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+                if (!identity.IsSysAdmin && Convert.ToBoolean(data["IsQRPrinted"]))
+                    throw new Exception("Barcode already printed. Please Contact Admin to reprint.");
+
+                string packetRegistrationId = Convert.ToString(data["PacketRegistrationId"]);
+
+                Library.OrderManagement.Production.ProductionOrder order = new Library.OrderManagement.Production.ProductionOrder();
+                DataTable dt = order.GetActualQRCodeData(packetRegistrationId);
+
+                if (dt == null || dt.Rows.Count == 0)
+                {
+                    return Json(new { Error = true, Message = "No carton data found." });
+                }
+
+                List<QRCodeItem> items = dt.AsEnumerable().Select(row => new QRCodeItem
+                {
+                    PackingName = Convert.ToString(row["PackingName"]),
+                    Customer = Convert.ToString(row["Customer"]),
+                    SOId = Convert.ToString(row["SOId"]),
+                    Color = Convert.ToString(row["Color"]),
+                    Size = Convert.ToString(row["Size"]),
+                    NoOfPcs = Convert.ToString(row["NoOfPcs"]),
+                    CartonNo = Convert.ToString(row["CartonNo"])
+                }).ToList();
+
+                byte[] pdfBytes = BuildLabelPdf(items, item => $"{item.Color}_{item.Size}");// BuildBarCodePdf(items);
+
+                string fileName = $"BarCode_{packetRegistrationId}.pdf";
+                string fullPath = Path.Combine(HostingEnvironment.MapPath("~/"), fileName);
+                System.IO.File.WriteAllBytes(fullPath, pdfBytes);
+
+                if (!Convert.ToBoolean(data["IsQRPrinted"]))
+                {
+                    ConnectionManager.clsConnection con = new ConnectionManager.clsConnection();
+                    con.BeginTransaction();
+                    con.executeQuery("update dbo.PacketRegistration set IsQRPrinted=1 Where Id= '" + packetRegistrationId + "'");
+                    con.CommitTransaction();
+                }
+
+                return Json(new
+                {
+                    Error = false,
+                    Message = "Barcode generated successfully.",
+                    FileName = fullPath
+                });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+        private byte[] BuildBarCodePdf(List<QRCodeItem> items)
+        {
+            const float cellPadding = 4f;
+            const float qrSize = 95f;                    // kept so the page size matches the QR label
+            const float barcodeWidth = qrSize;
+            const float barcodeHeight = qrSize / 2f;     // half of the QR height
+            const float textFontSize = 20f;
+            const float textLineHeight = textFontSize + 3f;
+            float pageWidth = cellPadding + qrSize + cellPadding;
+
+            using (PdfDocument document = new PdfDocument())
+            {
+                PdfFont font = new PdfStandardFont(PdfFontFamily.Courier, textFontSize, PdfFontStyle.Bold);
+                PdfBrush brush = PdfBrushes.Black;
+
+                PdfStringFormat leftFormat = new PdfStringFormat
+                {
+                    Alignment = PdfTextAlignment.Left,
+                    LineAlignment = PdfVerticalAlignment.Top
+                };
+
+                float textAreaWidth = pageWidth - (cellPadding * 2);
+
+                for (int pairStart = 0; pairStart < items.Count; pairStart += 2)
+                {
+                    List<QRCodeItem> pair = items.Skip(pairStart).Take(2).ToList();
+
+                    List<List<string>> wrappedLinesPerItem = new List<List<string>>();
+                    List<float> blockHeights = new List<float>();
+
+                    foreach (QRCodeItem item in pair)
+                    {
+                        string[] rawLines =
+                        {
+                    $"{item.PackingName}",
+                    $"{item.Color}_{item.Size}",
+                    $"{item.NoOfPcs}_{item.CartonNo}",
+                    $""
+                };
+
+                        List<string> wrappedLines = new List<string>();
+                        foreach (string raw in rawLines)
+                        {
+                            wrappedLines.AddRange(WrapTextToWidth(raw, font, textAreaWidth));
+                        }
+                        wrappedLinesPerItem.Add(wrappedLines);
+
+                        // Same block height as the QR version
+                        blockHeights.Add(cellPadding + qrSize + 3f + (textLineHeight * wrappedLines.Count) + cellPadding);
+                    }
+
+                    PdfSection section = document.Sections.Add();
+                    section.PageSettings.Size = new SizeF(pageWidth, blockHeights.Sum());
+                    section.PageSettings.Margins.All = 0;
+
+                    PdfPage page = section.Pages.Add();
+                    PdfGraphics g = page.Graphics;
+
+                    float cursorY = 0f;
+
+                    for (int p = 0; p < pair.Count; p++)
+                    {
+                        List<string> wrappedLines = wrappedLinesPerItem[p];
+
+                        // Centre the shorter barcode + text inside the block
+                        float barcodeY = cursorY + cellPadding + (qrSize - barcodeHeight) / 2f;
+
+                        DrawCode128(g, pair[p].CartonNo, cellPadding, barcodeY, barcodeWidth, barcodeHeight);
+
+                        float textY = barcodeY + barcodeHeight + 3f;
+
+                        for (int li = 0; li < wrappedLines.Count; li++)
+                        {
+                            RectangleF textRect = new RectangleF(
+                                cellPadding, textY + li * textLineHeight, textAreaWidth, textLineHeight);
+
+                            g.DrawString(wrappedLines[li], font, brush, textRect, leftFormat);
+                        }
+
+                        cursorY += blockHeights[p];
+                    }
+                }
+
+                using (MemoryStream output = new MemoryStream())
+                {
+                    document.Save(output);
+                    return output.ToArray();
+                }
+            }
+        }
+
+        // Add to the same controller. Needs DrawCode128 from BarCodeGeneration.cs
+        // (add it once only) and your existing WrapTextToWidth and QRCodeItem.
+
+        [Authorize]
+        public ActionResult GenerateComboBarCode(Dictionary<string, object> data)
+        {
+            try
+            {
+                var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+                if (!identity.IsSysAdmin && Convert.ToBoolean(data["IsQRPrinted"]))
+                    throw new Exception("Barcode already printed. Please Contact Admin to reprint.");
+
+                string Id = Convert.ToString(data["Id"]);
+
+                Library.OrderManagement.Production.ProductionOrder order = new Library.OrderManagement.Production.ProductionOrder();
+                DataTable dt = order.GetComboQRCodeData(Id);
+
+                if (dt == null || dt.Rows.Count == 0)
+                {
+                    return Json(new { Error = true, Message = "No carton data found." });
+                }
+
+                List<QRCodeItem> items = dt.AsEnumerable().Select(row => new QRCodeItem
+                {
+                    PackingName = Convert.ToString(row["PackingName"]),
+                    Customer = Convert.ToString(row["Customer"]),
+                    ColorSizeQty = Convert.ToString(row["ColorSizeQty"]),
+                    NoOfPcs = Convert.ToString(row["NoOfPcs"]),
+                    CartonNo = Convert.ToString(row["CartonNo"])
+                }).ToList();
+
+                //byte[] pdfBytes = BuildComboBarCodePdf(items, item => $"{item.Color}_{item.Size}");// BuildComboBarCodePdf(items);
+                byte[] pdfBytes = BuildComboBarCodePdf(items, item => item.ColorSizeQty);
+
+                string fileName = $"BarCode_Combo_{Id}.pdf";
+                string fullPath = Path.Combine(HostingEnvironment.MapPath("~/"), fileName);
+                System.IO.File.WriteAllBytes(fullPath, pdfBytes);
+
+                if (!Convert.ToBoolean(data["IsQRPrinted"]))
+                {
+                    ConnectionManager.clsConnection con = new ConnectionManager.clsConnection();
+                    con.BeginTransaction();
+                    con.executeQuery("update dbo.PackingComboReference set IsQRPrinted=1 Where Id= '" + Id + "'");
+                    con.CommitTransaction();
+                }
+
+                return Json(new
+                {
+                    Error = false,
+                    Message = "Barcode generated successfully.",
+                    FileName = fullPath
+                });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+
+        private byte[] BuildComboBarCodePdf(List<QRCodeItem> items, Func<QRCodeItem, string> middleText)
+        {
+            const float mmToPt = 72f / 25.4f;
+            const float padding = 4f;
+            const float textGap = 2f;
+            const float maxFontSize = 20f;
+            const float minFontSize = 4.5f;
+
+            float pageWidth = LabelWidthMm * mmToPt;
+            float pageHeight = LabelHeightMm * mmToPt;
+            float textWidth = pageWidth - padding * 2;
+            float barcodeHeight = pageHeight * 0.35f;
+            float textHeightAvailable = pageHeight - padding * 2 - barcodeHeight - textGap;
+
+            using (PdfDocument document = new PdfDocument())
+            {
+                // Set on the document, before any page is added.
+                // Orientation must come before Size, or a wide label gets rotated.
+                document.PageSettings.Orientation = pageWidth > pageHeight
+                    ? PdfPageOrientation.Landscape
+                    : PdfPageOrientation.Portrait;
+                document.PageSettings.Size = new SizeF(pageWidth, pageHeight);
+                document.PageSettings.Margins.All = 0;
+
+                PdfStringFormat format = new PdfStringFormat
+                {
+                    Alignment = PdfTextAlignment.Center,
+                    LineAlignment = PdfVerticalAlignment.Top
+                };
+
+                foreach (QRCodeItem item in items)      // one sticker = one page
+                {
+                    string[] rawLines =
+                    {
+                item.PackingName,
+                middleText(item),
+                $"{item.NoOfPcs}_{item.CartonNo}"
+            };
+
+                    // Use the largest font at which all the text fits on the sticker
+                    PdfFont font;
+                    List<string> lines;
+                    float lineHeight;
+                    float fontSize = maxFontSize;
+
+
+
+                    while (true)
+                    {
+                        font = new PdfStandardFont(PdfFontFamily.Helvetica, fontSize, PdfFontStyle.Bold);
+                        lineHeight = font.Height + 1f;          // box is always taller than the font
+                        lines = rawLines.SelectMany(t => WrapTextToWidth(t, font, textWidth)).ToList();
+
+                        bool heightFits = lines.Count * lineHeight <= textHeightAvailable;
+                        bool numberFits = font.MeasureString(rawLines[0]).Width <= textWidth - 2f
+                                       && font.MeasureString(rawLines[2]).Width <= textWidth - 2f;
+
+                        if (heightFits && numberFits)
+                            break;
+
+                        fontSize -= 0.5f;
+                        if (fontSize < minFontSize)
+                            throw new Exception("Text too long for the sticker. Carton: " + item.CartonNo);
+                    }
+
+                    PdfPage page = document.Pages.Add();
+                    PdfGraphics g = page.Graphics;
+
+                    // Centre barcode + text vertically
+                    float contentHeight = barcodeHeight + textGap + lines.Count * lineHeight;
+                    float y = (pageHeight - contentHeight) / 2f;
+
+                    DrawCode128(g, item.CartonNo, 0f, y, pageWidth, barcodeHeight);
+                    y += barcodeHeight + textGap;
+
+                    foreach (string line in lines)
+                    {
+                        g.DrawString(line, font, PdfBrushes.Black,
+                            new RectangleF(padding, y, textWidth, lineHeight), format);
+                        y += lineHeight;
+                    }
+                }
+
+                using (MemoryStream output = new MemoryStream())
+                {
+                    document.Save(output);
+                    return output.ToArray();
+                }
+            }
+        }
+
+        private byte[] BuildLabelPdf(List<QRCodeItem> items, Func<QRCodeItem, string> middleText)
+        {
+            const float mmToPt = 72f / 25.4f;
+            const float padding = 4f;
+            const float textGap = 2f;
+            const float maxFontSize = 20f;
+            const float minFontSize = 4.5f;
+
+            float pageWidth = LabelWidthMm * mmToPt;
+            float pageHeight = LabelHeightMm * mmToPt;
+            float textWidth = pageWidth - padding * 2;
+            float barcodeHeight = pageHeight * 0.35f;
+            float textHeightAvailable = pageHeight - padding * 2 - barcodeHeight - textGap;
+
+            using (PdfDocument document = new PdfDocument())
+            {
+                // Set on the document, before any page is added.
+                // Orientation must come before Size, or a wide label gets rotated.
+                document.PageSettings.Orientation = pageWidth > pageHeight
+                    ? PdfPageOrientation.Landscape
+                    : PdfPageOrientation.Portrait;
+                document.PageSettings.Size = new SizeF(pageWidth, pageHeight);
+                document.PageSettings.Margins.All = 0;
+
+                PdfStringFormat format = new PdfStringFormat
+                {
+                    Alignment = PdfTextAlignment.Center,
+                    LineAlignment = PdfVerticalAlignment.Top
+                };
+
+                foreach (QRCodeItem item in items)      // one sticker = one page
+                {
+                    string[] rawLines =
+                    {
+                item.PackingName,
+                middleText(item),
+                $"{item.NoOfPcs}_{item.CartonNo}"
+            };
+
+                    // Use the largest font at which all the text fits on the sticker
+                    PdfFont font;
+                    List<string> lines;
+                    float lineHeight;
+                    float fontSize = maxFontSize;
+
+                    while (true)
+                    {
+                        font = new PdfStandardFont(PdfFontFamily.Helvetica, fontSize, PdfFontStyle.Bold);
+                        lineHeight = fontSize + 2.5f;
+                        lines = rawLines.SelectMany(t => WrapTextToWidth(t, font, textWidth)).ToList();
+
+                        if (lines.Count * lineHeight <= textHeightAvailable)
+                            break;
+
+                        fontSize -= 0.5f;
+                        if (fontSize < minFontSize)
+                            throw new Exception("Text too long for the sticker. Carton: " + item.CartonNo);
+                    }
+
+                    PdfPage page = document.Pages.Add();
+                    PdfGraphics g = page.Graphics;
+
+                    // Centre barcode + text vertically
+                    float contentHeight = barcodeHeight + textGap + lines.Count * lineHeight;
+                    float y = (pageHeight - contentHeight) / 2f;
+
+                    DrawCode128(g, item.CartonNo, 0f, y, pageWidth, barcodeHeight);
+                    y += barcodeHeight + textGap;
+
+                    foreach (string line in lines)
+                    {
+                        g.DrawString(line, font, PdfBrushes.Black,
+                            new RectangleF(padding, y, textWidth, lineHeight), format);
+                        y += lineHeight;
+                    }
+                }
+
+                using (MemoryStream output = new MemoryStream())
+                {
+                    document.Save(output);
+                    return output.ToArray();
+                }
+            }
+        }
+
+        // Stretches the barcode across the sticker, with bars at least 1.5 printer dots wide
+        private void DrawCode128(PdfGraphics g, string value, float x, float y, float width, float height)
+        {
+            using (Image img = BarcodeDrawFactory.Code128WithChecksum.Draw(value, 40, 1))
+            using (Bitmap bmp = new Bitmap(img))
+            {
+                int row = bmp.Height / 2;
+                Func<int, bool> isBar = col =>
+                {
+                    System.Drawing.Color c = bmp.GetPixel(col, row);
+                    return c.A > 128 && c.GetBrightness() < 0.5f;
+                };
+
+                int first = 0, last = bmp.Width - 1;
+                while (first < last && !isBar(first)) first++;
+                while (last > first && !isBar(last)) last--;
+
+                int modules = last - first + 1;
+                float dot = 72f / PrinterDpi;                 // one printer dot in points
+                const float sideMargin = 1f * 72f / 25.4f;    // 1 mm each side; smaller = wider barcode
+                float moduleWidth = (width - 2 * sideMargin) / modules;
+                float startX = x + sideMargin;
+
+                if (moduleWidth < 1.5f * dot)                 // thinner than this is unlikely to scan
+                    throw new Exception("Barcode too long for the sticker: " + value);
+
+                int i = first;
+                while (i <= last)
+                {
+                    if (!isBar(i)) { i++; continue; }
+
+                    int runStart = i;
+                    while (i <= last && isBar(i)) i++;
+
+                    g.DrawRectangle(PdfBrushes.Black,
+                        startX + (runStart - first) * moduleWidth, y,
+                        (i - runStart) * moduleWidth, height);
+                }
+            }
+        }
+
+
+        #endregion
 
         #region Dispatch
 
