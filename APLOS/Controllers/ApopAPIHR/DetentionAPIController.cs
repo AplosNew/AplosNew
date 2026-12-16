@@ -3966,7 +3966,7 @@ left join MachineandEquipmentHelpDesk MEH on MEH.Id = MI.MachineandEquipmentHelp
 left join scs.WorkCenterMaster Wcm on Wcm.Id = MI.WCMId
 left join EmployeeInformation EI on EI.SystemId = Mi.EmployeeId
 left join MachineandEquipmentHelpDeskResponsiblePerson Mer on Mer.MachineandEquipmentHelpDeskId = Meh.Id
-where MI.IsClosed = '0'  and MI.ResponsiblePersonId is null and Mer.EmpSystemId = '" +  Systemid + "'"));
+where MI.IsClosed = '0'  and MI.ResponsiblePersonId is null and Mer.EmpSystemId = '" + Systemid + "'"));
             }
             catch (Exception ex)
             {
@@ -4102,7 +4102,7 @@ where Ei.Employeestatus = 'Active' and Mer.MachineandEquipmentHelpDeskId = '" + 
         }
 
         [HttpPost]
-        public string UpdateMachineIssue([FromBody] IEnumerable<MachineIssueControl> DataToSave , string UpdateType)
+        public string UpdateMachineIssue([FromBody] IEnumerable<MachineIssueControl> DataToSave, string UpdateType)
         {
             try
             {
@@ -4148,6 +4148,58 @@ where Ei.Employeestatus = 'Active' and Mer.MachineandEquipmentHelpDeskId = '" + 
 
 
         #endregion Machine System
+
+        #region Gatepass
+
+        public IHttpActionResult GetGatePassMaster()
+        {
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select Id Value , UserName Name from [HKP].[GatePassReasonMaster] "));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
+        [HttpPost]
+        public string SaveGatePass([FromBody] IEnumerable<GatePassControl> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.SaveGatePass(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+        [HttpPost]
+        public string UpdateGatePass([FromBody] IEnumerable<GatePassControl> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.UpdateGatePass(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+        #endregion Gatepass
 
 
         #endregion
