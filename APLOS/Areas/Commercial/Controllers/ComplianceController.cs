@@ -76,6 +76,13 @@ namespace Aplos.Areas.Commercial.Controllers
             return View();
         }
 
+        [Authorize, HttpGet]
+        public JsonResult GetEntityCbo()
+        {
+            return Json(_sqlRepository.GetDataCollection(@"SELECT E.Id [Value],(P.UserName +'-'+E.UserName) [Text] FROM ORG.Entity E
+LEFT JOIN ORG.Plant P ON P.Id = E.PlantId
+Order By P.UserName"), JsonRequestBehavior.AllowGet);
+        }
 
         [HttpPost, Authorize]
         public ActionResult _GetList(string column, string value)
