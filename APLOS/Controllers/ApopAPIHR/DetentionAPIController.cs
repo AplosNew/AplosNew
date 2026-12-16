@@ -4156,7 +4156,29 @@ where Ei.Employeestatus = 'Active' and Mer.MachineandEquipmentHelpDeskId = '" + 
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select Id Value , UserName Name from [HKP].[GatePassReasonMaster] "));
+                return Json(_sqlRepository.GetDataTable(@"Select Convert(Varchar(50) , Id) Value , UserName Name from [HKP].[GatePassReasonMaster] "));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+        public IHttpActionResult GetGatePassList()
+        {
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select Convert(varchar(50) , Egp.Id) Id , EI.Employeecode , Ei.EmployeeName , GPM.UserName Reason , Egp.Remark , Egp.[From] , Egp.[To]  from mst.EmployeeGatePass EGP
+left join hkp.GatePassReasonMaster GPM on GPM.Id = Egp.GatePassReasonMasterId
+left join Employeeinformation Ei on Ei.Systemid = Egp.Employeeid
+where Convert(Date,Egp.AddedDate) = Convert(Date,GetDate())"));
 
             }
             catch (Exception ex)
