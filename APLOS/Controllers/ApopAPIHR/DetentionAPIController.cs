@@ -4170,6 +4170,28 @@ where Ei.Employeestatus = 'Active' and Mer.MachineandEquipmentHelpDeskId = '" + 
 
         }
 
+        public IHttpActionResult GetGatePassListByUser(string Aplosid)
+        {
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select EI.Employeecode , Ei.EmployeeName , GPM.UserName Reason , Egp.Remark from mst.EmployeeGatePass EGP
+left join hkp.GatePassReasonMaster GPM on GPM.Id = Egp.GatePassReasonMasterId
+left join Employeeinformation Ei on Ei.Systemid = Egp.Employeeid
+where Convert(Date,Egp.AddedDate) = Convert(Date,GetDate()) and  Egp.AddedBy = '" + Aplosid + "' "));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
 
         [HttpPost]
         public string SaveGatePass([FromBody] IEnumerable<GatePassControl> DataToSave)
