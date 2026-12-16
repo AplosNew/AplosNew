@@ -1379,32 +1379,36 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
         }
 
 
-
         // =====================================================================================
         //  Daily Efficiency Report  (Syncfusion XlsIO)   -- আপডেট ১৪-ডিসেম্বর: লাইন-ওয়াইজ ব্লক লেআউট
         //
-        //  - Sheet 1  "Summary"    : fromDate..toDate এর পুরো সামারি (Style এর পরে No of Day = শুধু To Date এর ভ্যালু)
-        //                            (আপডেট ১৪-ডিসেম্বর বিকেল: নতুন কোয়েরি + No of Day)
+        //  - Sheet 1  "Summary"    : fromDate..toDate এর পুরো সামারি (Output এর পরে No of Day = শুধু To Date এর ভ্যালু)
+        //                            (আপডেট ১৫-ডিসেম্বর: নতুন কলাম ক্রম + On Stand Efficiency ফর্মুলা)
         //  - Sheet 2+ "dd-MM-yyyy" : প্রতিটা তারিখের আলাদা শিট, No of Day কলাম ছাড়া (যে তারিখে ডাটা নেই সেটা বাদ)
         //  - হেডার : কোম্পানির নাম (লাল, বোল্ড, বড়) / Industrial Engineering Department / Daily Efficiency Report
         //            বামে Plant :- ... আর Date: ...
         //  - প্রতিটা লাইন একটা ব্লক, লাইন নম্বর সিকোয়েন্স অনুযায়ী (1, 2, 3 ...)
-        //      * লাইনের ভেতরে যতগুলো স্টাইল ততগুলো রো : Style, Output, SMV, Target (স্টাইল-ওয়াইজ আলাদা)
+        //      * লাইনের ভেতরে যতগুলো স্টাইল ততগুলো রো : Style, SMV, Target, Output (+ Summary তে No of Day)
         //      * বাকি কলাম লাইনের জন্য একটাই মার্জ করা সেল : MO, Cadre, Produced Minute, W/H,
         //        Available Min, MC Breakdown, Lost Time, Lost Value, Efficiency, Remarks
-        //      * Efficiency = লাইনের স্টাইলগুলোর efficiency এর গড় (২টা স্টাইল হলে ২টার গড়, ৩টা হলে ৩টার)
+        //      * Overall Efficiency = লাইনের স্টাইলগুলোর efficiency এর গড় (২টা স্টাইল হলে ২টার গড়, ৩টা হলে ৩টার)
+        //      * On Stand Efficiency (লাইভ) = স্টাইল-ওয়াইজ Produced ÷ (Available − ভাগ করা Lost Time) এর গড়
+        //        (Lost Time স্টাইলগুলোর মধ্যে (Target−Output)×SMV অনুপাতে ভাগ; এক স্টাইলে = Produced ÷ (Available − Lost Time))
         //  - Buyer : পাশাপাশি রো তে একই বায়ার হলে মার্জ করে একবার দেখায়
-        //  - Total রো : যোগফল লাইভ SUM; Efficiency টোটাল = মোট Produced Minute / মোট Available Min
+        //  - Total রো : যোগফল লাইভ SUM; Overall টোটাল = মোট Produced Minute / মোট Available Min
+        //               On Stand টোটাল (লাইভ) = মোট Produced / (মোট Available − মোট Lost Time)
         //  - Lost Time (লাইনের) : আগের ফর্মুলাই, লাইনের সব স্টাইলের যোগফলে
         //        =IF(MC=60, SUMPRODUCT((Target-Output)*SMV)/1, SUMPRODUCT((Target-Output)*SMV)/60 - MC)
         //    Lost Value = LostTime * 2.7
         //  এই মেম্বারগুলো রিপোর্ট ক্লাসের ভেতরে বসবে (_sqlRepository আগের মতোই)। using System.Linq লাগবে।
         // =====================================================================================
 
-        // ---- কলাম নম্বর (Summary শিটে Style এর পরে "No of Day" থাকে, তারিখের শিটে থাকে না) ----
+        // ---- কলাম নম্বর (আপডেট ১৫-ডিসেম্বর) ----
+        //   NEW LINE, Buyer, Style, SMV, Target, Output, [No of Day : শুধু Summary শিটে], MO, cadre, produced minute,
+        //   W/H, Available min, mc breakdown, Lost Time, Lost Value, Overall Eff, On Stand Eff, Remarks
         private class SerCols
         {
-            public int Line = 1, Buyer = 2, Style = 3, NoOfDay, Output, SMV, TargetQty, MO, Cadre, ProduceMinute,
+            public int Line = 1, Buyer = 2, Style = 3, SMV, TargetQty, Output, NoOfDay, StyleLast, MO, Cadre, ProduceMinute,
                        WorkingHour, AvailableMinute, McBreakdown, LostTime, LostValue, OverAllEff, StandardEff, Remarks, LastCol;
             public bool ShowNoOfDay;
 
@@ -1412,12 +1416,16 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
             {
                 ShowNoOfDay = showNoOfDay;
                 int c = 4;
+                SMV = c++; TargetQty = c++; Output = c++;
                 NoOfDay = showNoOfDay ? c++ : -1;
-                Output = c++; SMV = c++; TargetQty = c++; MO = c++; Cadre = c++; ProduceMinute = c++;
+                StyleLast = c - 1;            // স্টাইল-লেভেল কলামের শেষ (Style..StyleLast)
+                MO = c++; Cadre = c++; ProduceMinute = c++;
                 WorkingHour = c++; AvailableMinute = c++; McBreakdown = c++; LostTime = c++; LostValue = c++;
                 OverAllEff = c++; StandardEff = c++; Remarks = c++;
                 LastCol = Remarks;
+                HidProduce = c++; HidAvailable = c++;   // লুকানো হেল্পার কলাম (স্টাইল-ওয়াইজ Produced/Available)
             }
+            public int HidProduce, HidAvailable;
         }
         private const int SerHeaderRow1 = 6, SerHeaderRow2 = 7;
         private const double SerLostValueRate = 2.7;
@@ -1508,10 +1516,10 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
             single(c.Line, "NEW LINE", 9);
             single(c.Buyer, "Buyer", 14);
             single(c.Style, "Style", 16);
-            if (c.ShowNoOfDay) single(c.NoOfDay, "No of Day", 8);
-            single(c.Output, "Output", 11);
             single(c.SMV, "SMV", 9);
             single(c.TargetQty, "Target", 11);
+            single(c.Output, "Output", 11);
+            if (c.ShowNoOfDay) single(c.NoOfDay, "No of Day", 8);
             single(c.MO, "MO", 11);
             single(c.Cadre, "cadre", 10);
             single(c.ProduceMinute, "produced minute", 13);
@@ -1595,6 +1603,9 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                     sheet.Range[row, c.Output].Number = s.Output;
                     sheet.Range[row, c.SMV].Number = s.SMV;
                     sheet.Range[row, c.TargetQty].Number = s.TargetQty;
+                    // On Stand এর জন্য স্টাইল-ওয়াইজ Produced / Available (লুকানো কলাম)
+                    sheet.Range[row, c.HidProduce].Number = s.Produce;
+                    sheet.Range[row, c.HidAvailable].Number = s.Available;
                     row++;
                 }
                 int r2 = row - 1;
@@ -1630,7 +1641,34 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                     "=" + cLt + r1 + "*" + SerLostValueRate.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
                 sheet.Range[r1, c.OverAllEff].Number = lineEff;
-                sheet.Range[r1, c.StandardEff].Number = lineEff;
+
+                // On Stand Efficiency (লাইভ ফর্মুলা, আপডেট ১৫-ডিসেম্বর)
+                //   ১) স্টাইলের লস = (Target − Output) × SMV
+                //   ২) স্টাইলের Lost Time = লাইনের Lost Time × (স্টাইলের লস ÷ লাইনের সব স্টাইলের লসের যোগ)
+                //      (লসের যোগ 0 হলে সমান ভাগ)
+                //   ৩) স্টাইলের On Stand = স্টাইলের Produced ÷ (স্টাইলের Available − স্টাইলের Lost Time)
+                //   ৪) লাইনের On Stand = স্টাইলগুলোর On Stand এর গড় (Overall এর মতোই, Available 0 এমন স্টাইল বাদ)
+                //   এক স্টাইলের লাইনে এটা সরাসরি Produced ÷ (Available − Lost Time)।
+                //   Lost Time মাইনাস হলে মাইনাসই। IFERROR নেই (আগে #N/A দিত)।
+                {
+                    string lineLt = cLt + r1;
+                    string sumLoss = "SUMPRODUCT((" + tgt + "-" + outp + ")*" + smv + ")";
+                    string hp = "$" + GetSerColumnName(c.HidProduce), ha = "$" + GetSerColumnName(c.HidAvailable);
+                    int nStyles = r2 - r1 + 1;
+                    var parts = new List<string>();
+                    for (int i = 0; i < nStyles; i++)
+                    {
+                        if (styles[i].Available <= 0) continue;           // Overall এর মতোই বাদ
+                        int ri = r1 + i;
+                        string loss = "((" + cT + ri + "-" + cO + ri + ")*" + cS + ri + ")";
+                        string share = "IF(" + sumLoss + "=0,1/" + nStyles + "," + loss + "/" + sumLoss + ")";
+                        string den = "(" + ha + ri + "-" + lineLt + "*" + share + ")";
+                        parts.Add("IF(" + den + "=0,0," + hp + ri + "/" + den + ")");
+                    }
+                    sheet.Range[r1, c.StandardEff].Formula = parts.Count == 0
+                        ? "=0"
+                        : "=ROUND((" + string.Join("+", parts) + ")/" + parts.Count + ",4)";
+                }
                 sheet.Range[r1, c.OverAllEff].CellStyle.Color = lineEff < SerEffTarget ? System.Drawing.Color.Red : System.Drawing.Color.Yellow;
 
                 // লাইন-লেভেল সেলগুলো বড় ফন্ট, মাঝখানে
@@ -1645,7 +1683,7 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                 lineNoCell.CellStyle.VerticalAlignment = ExcelVAlign.VAlignCenter;
 
                 // স্টাইল রো
-                var styleCells = sheet.Range[r1, c.Style, r2, c.TargetQty];
+                var styleCells = sheet.Range[r1, c.Style, r2, c.StyleLast];
                 styleCells.CellStyle.Font.Size = 12;
                 styleCells.CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
 
@@ -1691,7 +1729,14 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
             double totAvailable = rows.Sum(x => x.AvailableMinute);
             double effTotal = totAvailable > 0 ? Math.Round(totProduce / totAvailable, 4) : 0;
             sheet.Range[totalRow, c.OverAllEff].Number = effTotal;
-            sheet.Range[totalRow, c.StandardEff].Number = effTotal;
+
+            // On Stand টোটাল (লাইভ) = মোট Produced / (মোট Available − মোট Lost Time)
+            {
+                Func<int, string> tc = col => "$" + GetSerColumnName(col) + totalRow;
+                string den = "(" + tc(c.AvailableMinute) + "-" + tc(c.LostTime) + ")";
+                sheet.Range[totalRow, c.StandardEff].Formula =
+                    "=IF(" + den + "=0,0,ROUND(" + tc(c.ProduceMinute) + "/" + den + ",4))";
+            }
 
             var tot = sheet.Range[totalRow, 1, totalRow, c.LastCol];
             tot.CellStyle.Font.Bold = true;
@@ -1712,6 +1757,9 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
             sheet.Range[firstData, c.McBreakdown, totalRow, c.LostValue].NumberFormat = "0";
             sheet.Range[firstData, c.OverAllEff, totalRow, c.StandardEff].NumberFormat = "0.00%";
 
+            // হেল্পার কলাম লুকানো
+            sheet.ShowColumn(c.HidProduce, false);
+            sheet.ShowColumn(c.HidAvailable, false);
             sheet.IsGridLinesVisible = false;
             sheet.Range[SerHeaderRow2 + 1, c.Buyer].FreezePanes();
 
@@ -1777,7 +1825,8 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
         //        Summary তে No of Day শুধু To Date এর রো থেকে নেওয়া যায়।
         //        Summary এর যোগফল C# এ লাইন+স্টাইল ধরে হয়, তাই NoOfDays আলাদা হলেও রো ভাঙবে না / ডাবল হবে না।
         //   - ISNULL দিয়ে NULL = 0
-        //  MO = DT.Operator, Carder = DT.Helper, AvailableMinute = Operator * WorkingHour * 60 (তোমার কোয়েরি অনুযায়ী)
+        //  আপডেট ১৫-ডিসেম্বর: তোমার পাঠানো কোয়েরি হুবহু।
+        //  MO = Operator, Carder = Operator + Helper, AvailableMinute = (Operator + Helper) * WorkingHour * 60
         // =================================================================================
         private DataTable GetSummaryEfficiencySQL(DateTime fromDate, DateTime toDate)
         {
@@ -1791,16 +1840,14 @@ FROM (
         DT.StyleNo Style, pb.ProductionOrderId PO,
         WorkCenterName = ISNULL(CAST(DT.Line AS VARCHAR(50)), ''),
         NoOfDay = CAST(ISNULL(DT.NoOfDays,0) AS DECIMAL(18,2)),
-        ISNULL(DT.Operator,0) MO, ISNULL(DT.Helper,0) Carder,
+        ISNULL(DT.Operator,0) MO, ISNULL(DT.Operator,0)+ISNULL(DT.Helper,0) Carder,
         SUM(ISNULL(DT.Achieve,0)) [Output],
         MAX(ISNULL(PBC.TotalSPT,0)) SMV,
         SUM(ISNULL(DT.Achieve,0)*ISNULL(PBC.TotalSPT,0)) ProduceMinute,
         SUM(ISNULL(DT.WorkingHour,0)*60) WorkingHour,
         SUM(ISNULL(DT.TodayForecastTarget,0)) TargetQty,
-        SUM(ISNULL(DT.Operator*(DT.WorkingHour*60),0)) AvailableMinute,
-        ISNULL(SUM(DT.Achieve*PBC.TotalSPT) / NULLIF(SUM(ISNULL(DT.Operator*(DT.WorkingHour*60),0)),0), 0) OverAllEfficiency,
-        ISNULL(SUM(DT.Achieve*PBC.TotalSPT) / NULLIF(SUM(ISNULL(DT.Operator*(DT.WorkingHour*60),0)),0), 0) StandardEfficiency
-       ,PartyName = REPLACE(REPLACE(STUFF((SELECT DISTINCT ','+P.UserName FROM hkp.Party P
+        SUM(ISNULL((ISNULL(DT.Operator,0)+ISNULL(DT.Helper,0))*(DT.WorkingHour*60),0)) AvailableMinute,
+        PartyName = REPLACE(REPLACE(STUFF((SELECT DISTINCT ','+P.UserName FROM hkp.Party P
                         LEFT JOIN  trn.MasterOrder XMOI ON P.Id=XMOI.PartyId
                         INNER JOIN trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id
                         INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id
@@ -1824,7 +1871,6 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
 
             return _sqlRepository.GetDataTable(cmdText);
         }
-
 
         #endregion
     }
