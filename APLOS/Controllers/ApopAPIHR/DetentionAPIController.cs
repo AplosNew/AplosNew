@@ -3988,14 +3988,28 @@ where MI.IsClosed = '0'  and MI.ResponsiblePersonId is null and Mer.EmpSystemId 
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel,  Concat(Wcm.UserName ,'-', EI.EmployeeCode) LineNum 
+                return Json(_sqlRepository.GetDataTable(@"Declare @Systemid varchar(50) = '" + Systemid + @"';
+
+Select MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel,  Concat(Wcm.UserName ,'-', EI.EmployeeCode) LineNum 
 ,MI.Remarks 
 from MachineIssue MI 
 left join mst.MachineMaster MM on MM.Id = Mi.MachineMasterId
 left join MachineandEquipmentHelpDesk MEH on MEH.Id = MI.MachineandEquipmentHelpDeskId 
 left join EmployeeInformation EI on EI.SystemId = Mi.EmployeeId
 left join scs.WorkCenterMaster Wcm on Wcm.Id = MI.WCMId
-where MI.IsClosed = '0'  and MI.ResponsiblePersonId = '" + Systemid + "'"));
+where MI.IsClosed = '0'  and MI.ResponsiblePersonId = @Systemid
+
+Union all 
+
+Select MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel,  Concat(Wcm.UserName ,'-', EI.EmployeeCode) LineNum 
+,MI.Remarks 
+from MachineIssue MI 
+left join mst.MachineMaster MM on MM.Id = Mi.MachineMasterId
+left join MachineandEquipmentHelpDesk MEH on MEH.Id = MI.MachineandEquipmentHelpDeskId 
+left join EmployeeInformation EI on EI.SystemId = Mi.EmployeeId
+left join scs.WorkCenterMaster Wcm on Wcm.Id = MI.WCMId
+left join sec.[User] Us on Us.Userid = Mi.Addedby
+where MI.IsClosed = '0'  and Us.EmployeeId = @Systemid"));
             }
             catch (Exception ex)
             {
