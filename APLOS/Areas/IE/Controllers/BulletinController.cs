@@ -1873,5 +1873,853 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
         }
 
         #endregion
+
+        #region Daily Manpower Absenteeism
+
+        // =====================================================================================
+        //  DailyBulletinManpower MVC কন্ট্রোলারে এই অ্যাকশনটা যোগ করো
+        //  JS থেকে: GET {path}MonthlyAbsenteeismReport?month=..&cuttingReqMp=60&finishingReqMp=170
+        //  রিপোর্ট মেথড: MonthlyAbsenteeismReport(...)  (MonthlyAbsenteeismReport.cs)
+        //  TryParseReportDate ও GetReportCompanyAndPlantName আগের Efficiency অ্যাকশনের সাথেই আছে।
+        // =====================================================================================
+
+        [HttpGet]
+        public ActionResult MonthlyAbsenteeismReport(string month, double? cuttingReqMp, double? finishingReqMp)
+        {
+            DateTime dMonth;
+            if (!TryParseReportDate(month, out dMonth))
+                return Content("Invalid Month.");
+
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+            string companyName, plantName;
+            var names = GetReportCompanyName(identity.PlantId);
+            string reportFileName;
+            // companyGroupId / companyId : GetDailyCustomizedGroupWiseSummarySql এর SQL এ এখন ব্যবহার হয় না।
+            // R-1/R-2 রিপোর্টে যেটা পাঠাও, এখানেও সেটাই পাঠাতে পারো।
+            string companyGroupId = "", companyId = "";
+            IWorkbook workbook = MonthlyAbsenteeismReport(out reportFileName, names.CompanyName, companyGroupId, companyId, identity.PlantId, dMonth,
+                                                                  cuttingReqMp ?? 60, finishingReqMp ?? 170);
+
+            using (var ms = new MemoryStream())
+            {
+                workbook.SaveAs(ms);
+                workbook.Close();
+                return File(ms.ToArray(),
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    reportFileName + ".xlsx");
+            }
+        }
+
+        // =====================================================================================
+        //  Daily Manpower Absenteeism % & Production Status  (মাসিক রিপোর্ট, Syncfusion XlsIO)
+        //  আপডেট ১৭-ডিসেম্বর: TTL Fty. On Roll = সব ক্যাটাগরি; Cutting/Sewing/Finishing = শুধু Worker (SQL এ CASE দিয়ে)
+        //
+        //  - এক শিট, মাসের প্রতিটা দিন একটা রো (রো ৭ = ১ তারিখ)
+        //  - ডাটা আসে GetDailyCustomizedGroupWiseSummarySql এর একই লজিক থেকে, কিন্তু পুরো মাস একবারে
+        //    (৩১ বার কোয়েরি না চালিয়ে একটা set-based কোয়েরি) -> GetMonthlyAbsenteeismSQL
+        //
+        //  কলাম ম্যাপিং:
+        //    C  TTL Fty On Roll      = ঐ দিনের সব রোর OnRoleEmployee এর যোগ (R-1 এর Grand Total OnRoll)
+        //    Cutting / Sewing / Finishing = Category 'Worker' + UserDefineGroup1 'Production'
+        //                                   + UserDefineGroup2 (Section) = Cutting / Sewing / Finishing
+        //                                   (Staff / Sub-Staff বাদ, এই ফিল্টার SQL এই করা)
+        //    D  Cutting Required MP  = ডিফল্ট 60 (UI থেকে বদলানো যায়, Excel এও এডিট করা যায়)
+        //    E/K/S On Roll           = SUM(OnRoleEmployee)
+        //    F/L/T Absent            = SUM(TotalAbsentEmployee)
+        //    G/U Leave+Maternity     = SUM(TotalLeaveEmployee) + SUM(totalMaternithyEmployee)
+        //    M  Sewing Leave         = SUM(TotalLeaveEmployee)
+        //    N  Sewing Maternity     = SUM(totalMaternithyEmployee)
+        //    H = E-F-G,  O = K-L-M-N,  V = S-T-U        (Present Manpower, লাইভ ফর্মুলা)
+        //    I = F/E,    P = L/K,      W = T/S          (Absent %, লাইভ ফর্মুলা)
+        //    J  Sewing Required MP   = ঐ দিনের DailyBulletinManpower.RequiredManPower এর যোগ (Manpower Bulletin)
+        //    Q  From Required +/-    = O-J
+        //    R  Finishing Required MP= ডিফল্ট 170 (UI থেকে বদলানো যায়, Excel এও এডিট করা যায়)
+        //    X  Average Fty Absent % = (I+P+W)/3
+        //    Y..AG Production (Target / Achi. / +/-) = ম্যানুয়াল এন্ট্রির জন্য ফাঁকা, +/- = Achi - Target (লাইভ)
+        //
+        //  যে দিনে ফ্যাক্টরিতে কোনো Present/Late নেই (ছুটির দিন / অ্যাটেনডেন্স প্রসেস হয়নি / ভবিষ্যতের দিন),
+        //  সেই রোর ডাটা কলাম ফাঁকা থাকে। শুক্রবার Day কলাম লাল।
+        //
+        //  এই মেম্বারগুলো রিপোর্ট ক্লাসের ভেতরে বসবে (_sqlRepository আগের মতোই)। using System.Linq লাগবে।
+        // =====================================================================================
+
+        // ---- কলাম নম্বর ----
+        // =====================================================================================
+        //  Daily Manpower Absenteeism % & Production Status  (মাসিক রিপোর্ট, Syncfusion XlsIO)
+        //  আপডেট ১৭-ডিসেম্বর (২): ডাটা এখন সরাসরি R-1 / R-2 এর একই মেথড থেকে আসে:
+        //      GetDailyCustomizedGroupWiseSummarySql(workDate, companyGroupId, companyId, plantId, isDesignation)
+        //      মাসের প্রতিটা দিনের জন্য একবার false (R-1) আর একবার true (R-2) কল হয়।
+        //
+        //  - এক শিট, মাসের প্রতিটা দিন একটা রো (রো ৭ = ১ তারিখ)
+        //
+        //  কলাম ম্যাপিং:
+        //    C  TTL Fty On Roll      = R-1 (isDesignation=false) এর সব রোর OnRoleEmployee যোগ = R-1 Grand Total OnRoll
+        //    বাকি সব = R-2 (isDesignation=true) থেকে, শুধু EmployeeCategory = 'Worker' + UserDefineGroup1 = 'Production'
+        //              + UserDefineGroup2 (Section) = Cutting / Sewing / Finishing  -> R-2 এর সেকশন Subtotal
+        //              R-2 এর মতোই:  Leave = TotalLeaveEmployee - totalMaternithyEmployee
+        //                            Total Present = TotalPresentEmployee + TotalLateEmployee
+        //    D  Cutting Required MP  = ডিফল্ট 60 (UI থেকে বদলানো যায়, Excel এও এডিট করা যায়)
+        //    E/K/S On Roll           = R-2 OnRoll
+        //    F/L/T Absent            = R-2 Absent
+        //    G/U Leave+Maternity     = R-2 Leave + R-2 Maternity
+        //    M  Sewing Leave         = R-2 Leave
+        //    N  Sewing Maternity     = R-2 Maternity
+        //    H/O/V Present Manpower  = R-2 Total Present (Present + Late)
+        //    I = F/E,    P = L/K,      W = T/S          (Absent %, লাইভ ফর্মুলা)
+        //    J  Sewing Required MP   = ঐ দিনের DailyBulletinManpower.RequiredManPower এর যোগ (Manpower Bulletin)
+        //    Q  From Required +/-    = O-J
+        //    R  Finishing Required MP= ডিফল্ট 170 (UI থেকে বদলানো যায়, Excel এও এডিট করা যায়)
+        //    X  Average Fty Absent % = (I+P+W)/3
+        //    Y..AG Production (Target / Achi. / +/-) = ম্যানুয়াল এন্ট্রির জন্য ফাঁকা, +/- = Achi - Target (লাইভ)
+        //
+        //  যে দিনে ফ্যাক্টরিতে কোনো Present/Late নেই (ছুটির দিন / অ্যাটেনডেন্স প্রসেস হয়নি / ভবিষ্যতের দিন),
+        //  সেই রোর ডাটা কলাম ফাঁকা থাকে। শুক্রবার Day কলাম লাল।
+        //
+        //  এই মেম্বারগুলো সেই ক্লাসেই বসাও যেখানে GetDailyCustomizedGroupWiseSummarySql আছে
+        //  (না হলে ঐ মেথডটা যে অবজেক্টে আছে সেটা দিয়ে কল করো)। using System.Linq লাগবে।
+        // =====================================================================================
+
+        // ---- কলাম নম্বর ----
+        private const int MarDate = 1, MarDay = 2, MarTtlOnRoll = 3;
+        private const int MarCutReq = 4, MarCutOnRoll = 5, MarCutAbsent = 6, MarCutLeaveMat = 7, MarCutPresent = 8, MarCutAbsPct = 9;
+        private const int MarSewReq = 10, MarSewOnRoll = 11, MarSewAbsent = 12, MarSewLeave = 13, MarSewMat = 14, MarSewPresent = 15, MarSewAbsPct = 16, MarSewReqDiff = 17;
+        private const int MarFinReq = 18, MarFinOnRoll = 19, MarFinAbsent = 20, MarFinLeaveMat = 21, MarFinPresent = 22, MarFinAbsPct = 23;
+        private const int MarAvgAbsPct = 24;
+        private const int MarProdCutTarget = 25, MarProdCutAchi = 26, MarProdCutDiff = 27;
+        private const int MarProdSewTarget = 28, MarProdSewAchi = 29, MarProdSewDiff = 30;
+        private const int MarProdFinTarget = 31, MarProdFinAchi = 32, MarProdFinDiff = 33;
+        private const int MarLastCol = 33;
+        private const int MarFirstDataRow = 7;
+
+        // ফিল্টারের নাম ('Worker', 'Production', 'Cutting', 'Sewing', 'Finishing') SQL এর শেষ SELECT এ আছে।
+
+        private class MarSection
+        {
+            public double OnRoll, Absent, Leave, Maternity, TotalPresent;   // Leave = R-2 Leave (Maternity বাদে)
+        }
+
+        private class MarDayData
+        {
+            public double TtlOnRoll, TtlPresentLate;
+            public MarSection Cutting = new MarSection(), Sewing = new MarSection(), Finishing = new MarSection();
+            public double? SewingRequired;
+        }
+
+        public IWorkbook MonthlyAbsenteeismReport(out string reportFileName, string companyName, string companyGroupId, string companyId, string plantId, DateTime anyDateOfMonth,
+                                                  double cuttingRequiredMp = 60, double finishingRequiredMp = 170)
+        {
+            var fromDate = new DateTime(anyDateOfMonth.Year, anyDateOfMonth.Month, 1);
+            var toDate = fromDate.AddMonths(1).AddDays(-1);
+
+            var reportUtility = new ReportUtility();
+            var excelEngine = new ExcelEngine();
+            var workbook = reportUtility.GetWorkbook(ref excelEngine, 1);
+            workbook.Version = ExcelVersion.Excel2013;
+
+            reportFileName = "ManpowerAbsenteeism_" + fromDate.ToString("MMMM-yyyy");
+
+            // ভবিষ্যতের দিনের জন্য কোয়েরি চালানোর দরকার নেই
+            var dataTo = toDate > DateTime.Today ? DateTime.Today : toDate;
+            var days = dataTo >= fromDate ? GetMonthlyAbsenteeismData(fromDate, dataTo, companyGroupId, companyId, plantId) : new Dictionary<DateTime, MarDayData>();
+
+            var sheet = workbook.Worksheets[0];
+            sheet.Name = fromDate.ToString("MMM-yyyy");
+            BuildMonthlyAbsenteeismSheet(sheet, days, companyName, fromDate, toDate, cuttingRequiredMp, finishingRequiredMp);
+
+            workbook.ActiveSheetIndex = 0;
+            return workbook;
+        }
+
+        private void BuildMonthlyAbsenteeismSheet(IWorksheet sheet, Dictionary<DateTime, MarDayData> days, string companyName,
+                                                  DateTime fromDate, DateTime toDate, double cuttingRequiredMp, double finishingRequiredMp)
+        {
+            Func<int, string> col = MarColName;
+            Func<int, int, string> A = (r, c) => col(c) + r;
+
+            var lightBlue = System.Drawing.Color.FromArgb(197, 217, 241);
+            var lightOrange = System.Drawing.Color.FromArgb(252, 228, 214);
+            var lightPurple = System.Drawing.Color.FromArgb(204, 192, 218);
+            var lightGreen = System.Drawing.Color.FromArgb(216, 228, 188);
+            var peach = System.Drawing.Color.FromArgb(248, 203, 173);
+            var pink = System.Drawing.Color.FromArgb(255, 199, 206);
+            var yellow = System.Drawing.Color.Yellow;
+
+            // ================= টাইটেল (রো ১-৩) =================
+            Action<int, string, int, System.Drawing.Color> title = (r, text, size, color) =>
+            {
+                var rg = sheet.Range[r, MarTtlOnRoll, r, MarSewReqDiff];
+                rg.Merge();
+                sheet.Range[r, MarTtlOnRoll].Text = text;
+                rg.CellStyle.Font.Bold = true;
+                rg.CellStyle.Font.Size = size;
+                rg.CellStyle.Font.RGBColor = color;
+                rg.CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+            };
+            title(1, companyName ?? "", 12, System.Drawing.Color.FromArgb(68, 84, 106));
+            title(2, "Daily Manpower Absenteeism %", 11, System.Drawing.Color.FromArgb(237, 125, 49));
+            title(3, "& Production Status", 11, System.Drawing.Color.FromArgb(237, 125, 49));
+
+            var monthBox = sheet.Range[1, MarFinReq, 3, MarFinPresent];
+            monthBox.Merge();
+            sheet.Range[1, MarFinReq].Text = fromDate.ToString("MMMM-yyyy");
+            monthBox.CellStyle.Color = yellow;
+            monthBox.CellStyle.Font.Bold = true;
+            monthBox.CellStyle.Font.Size = 16;
+            monthBox.CellStyle.Font.RGBColor = System.Drawing.Color.FromArgb(0, 176, 80);
+            monthBox.CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+            monthBox.CellStyle.VerticalAlignment = ExcelVAlign.VAlignCenter;
+            monthBox.BorderAround(ExcelLineStyle.Thin);
+
+            // ================= হেডার (রো ৪-৬) =================
+            Action<int, int, int, int, string> hdr = (r1, c1, r2, c2, text) =>
+            {
+                var rg = sheet.Range[r1, c1, r2, c2];
+                if (r1 != r2 || c1 != c2) rg.Merge();
+                sheet.Range[r1, c1].Text = text;
+            };
+            Action<int, string, double> single = (c, text, width) =>
+            {
+                hdr(5, c, 6, c, text);
+                sheet.Range[5, c].ColumnWidth = width;
+            };
+
+            hdr(4, MarDate, 6, MarDate, "Date"); sheet.Range[4, MarDate].ColumnWidth = 7;
+            hdr(4, MarDay, 6, MarDay, "Day"); sheet.Range[4, MarDay].ColumnWidth = 5;
+            hdr(4, MarTtlOnRoll, 6, MarTtlOnRoll, "TTL Fty. On Roll"); sheet.Range[4, MarTtlOnRoll].ColumnWidth = 14;
+            sheet.Range[4, MarTtlOnRoll, 6, MarTtlOnRoll].CellStyle.Color = yellow;
+
+            hdr(4, MarCutReq, 4, MarCutAbsPct, "Cutting");
+            sheet.Range[4, MarCutReq, 4, MarCutAbsPct].CellStyle.Color = lightBlue;
+            single(MarCutReq, "Required MP", 9);
+            single(MarCutOnRoll, "On Roll Manpower", 9);
+            single(MarCutAbsent, "Absent", 8);
+            single(MarCutLeaveMat, "Leave+Maternity", 9);
+            single(MarCutPresent, "Present Manpower", 9);
+            single(MarCutAbsPct, "Absent %", 8);
+
+            hdr(4, MarSewReq, 4, MarSewReqDiff, "Sewing");
+            sheet.Range[4, MarSewReq, 4, MarSewReqDiff].CellStyle.Color = lightOrange;
+            single(MarSewReq, "Required MP", 8);
+            single(MarSewOnRoll, "On Roll Manpower", 8);
+            single(MarSewAbsent, "Absent", 8);
+            single(MarSewLeave, "Leave", 7);
+            single(MarSewMat, "Maternity", 8);
+            single(MarSewPresent, "Present Manpower", 9);
+            single(MarSewAbsPct, "Absent %", 8);
+            single(MarSewReqDiff, "From Required +/-", 9);
+
+            hdr(4, MarFinReq, 4, MarFinAbsPct, "Finishing");
+            sheet.Range[4, MarFinReq, 4, MarFinAbsPct].CellStyle.Color = lightPurple;
+            single(MarFinReq, "Required MP", 8);
+            single(MarFinOnRoll, "On Roll Manpower", 9);
+            single(MarFinAbsent, "Absent", 8);
+            single(MarFinLeaveMat, "Leave+Maternity", 9);
+            single(MarFinPresent, "Present Manpower", 9);
+            single(MarFinAbsPct, "Absent %", 8);
+
+            hdr(4, MarAvgAbsPct, 6, MarAvgAbsPct, "Average Fty Absent %");
+            sheet.Range[4, MarAvgAbsPct].ColumnWidth = 10;
+            sheet.Range[4, MarAvgAbsPct, 6, MarAvgAbsPct].CellStyle.Color = peach;
+
+            // Production অংশ
+            hdr(4, MarProdCutTarget, 4, MarProdFinDiff, "");
+            sheet.Range[4, MarProdCutTarget, 4, MarProdFinDiff].CellStyle.Color = System.Drawing.Color.Black;
+            Action<int, string> prodGroup = (c1, text) =>
+            {
+                hdr(5, c1, 5, c1 + 2, text);
+                sheet.Range[6, c1].Text = "Target";
+                sheet.Range[6, c1 + 1].Text = "Achi.";
+                sheet.Range[6, c1 + 2].Text = "+/-";
+                sheet.Range[6, c1, 6, c1 + 2].ColumnWidth = 9;
+            };
+            prodGroup(MarProdCutTarget, "Cutting");
+            prodGroup(MarProdSewTarget, "Sewing");
+            prodGroup(MarProdFinTarget, "Finishing Getup");
+
+            // হেডার কলামের রং (স্ক্রিনশটের মতো)
+            foreach (var c in new[] { MarCutOnRoll, MarCutAbsent, MarSewAbsent, MarFinOnRoll, MarFinAbsent })
+                sheet.Range[5, c, 6, c].CellStyle.Color = lightGreen;
+            foreach (var c in new[] { MarCutLeaveMat, MarSewLeave, MarSewMat, MarFinLeaveMat })
+                sheet.Range[5, c, 6, c].CellStyle.Color = yellow;
+            foreach (var c in new[] { MarCutAbsPct, MarSewAbsPct, MarSewReqDiff })
+                sheet.Range[5, c, 6, c].CellStyle.Color = lightBlue;
+            sheet.Range[5, MarFinAbsPct, 6, MarFinAbsPct].CellStyle.Color = lightPurple;
+            foreach (var c in new[] { MarCutAbsPct, MarSewOnRoll, MarSewLeave, MarSewMat, MarSewAbsPct, MarSewReqDiff, MarFinLeaveMat, MarFinAbsPct, MarAvgAbsPct })
+                sheet.Range[5, c].CellStyle.Font.Color = ExcelKnownColors.Red;
+
+            var head = sheet.Range[4, 1, 6, MarLastCol];
+            head.CellStyle.Font.Bold = true;
+            head.CellStyle.Font.Size = 9;
+            head.WrapText = true;
+            head.CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+            head.CellStyle.VerticalAlignment = ExcelVAlign.VAlignCenter;
+            head.BorderAround(ExcelLineStyle.Thin);
+            head.BorderInside(ExcelLineStyle.Thin);
+            sheet.Range[6, MarProdCutTarget, 6, MarProdFinDiff].RowHeight = 15;
+            sheet.Range[5, 1].RowHeight = 24;
+            sheet.Range[6, 1].RowHeight = 24;
+
+            // ================= দিন-ওয়াইজ রো =================
+            int row = MarFirstDataRow;
+            for (var d = fromDate; d <= toDate; d = d.AddDays(1), row++)
+            {
+                sheet.Range[row, MarDate].DateTime = d;
+                sheet.Range[row, MarDate].NumberFormat = "d-mmm";
+                sheet.Range[row, MarDay].Text = d.ToString("ddd");
+                if (d.DayOfWeek == DayOfWeek.Friday)
+                {
+                    sheet.Range[row, MarDay].CellStyle.Color = pink;
+                    sheet.Range[row, MarDay].CellStyle.Font.Color = ExcelKnownColors.Red;
+                }
+
+                // Required MP (এডিট করা যায়)
+                sheet.Range[row, MarCutReq].Number = cuttingRequiredMp;
+                sheet.Range[row, MarFinReq].Number = finishingRequiredMp;
+
+                MarDayData day;
+                bool hasData = days.TryGetValue(d.Date, out day) && day.TtlPresentLate > 0;
+
+                if (days.TryGetValue(d.Date, out day) && day.SewingRequired.HasValue && hasData)
+                    sheet.Range[row, MarSewReq].Number = day.SewingRequired.Value;
+
+                if (hasData)
+                {
+                    sheet.Range[row, MarTtlOnRoll].Number = day.TtlOnRoll;
+
+                    sheet.Range[row, MarCutOnRoll].Number = day.Cutting.OnRoll;
+                    sheet.Range[row, MarCutAbsent].Number = day.Cutting.Absent;
+                    sheet.Range[row, MarCutLeaveMat].Number = day.Cutting.Leave + day.Cutting.Maternity;
+
+                    sheet.Range[row, MarSewOnRoll].Number = day.Sewing.OnRoll;
+                    sheet.Range[row, MarSewAbsent].Number = day.Sewing.Absent;
+                    sheet.Range[row, MarSewLeave].Number = day.Sewing.Leave;
+                    sheet.Range[row, MarSewMat].Number = day.Sewing.Maternity;
+
+                    sheet.Range[row, MarFinOnRoll].Number = day.Finishing.OnRoll;
+                    sheet.Range[row, MarFinAbsent].Number = day.Finishing.Absent;
+                    sheet.Range[row, MarFinLeaveMat].Number = day.Finishing.Leave + day.Finishing.Maternity;
+
+                    // Present Manpower = R-2 এর Total Present (Present + Late)
+                    sheet.Range[row, MarCutPresent].Number = day.Cutting.TotalPresent;
+                    sheet.Range[row, MarSewPresent].Number = day.Sewing.TotalPresent;
+                    sheet.Range[row, MarFinPresent].Number = day.Finishing.TotalPresent;
+                }
+
+                // ---- লাইভ ফর্মুলা (Absent %, +/-) ----
+                // Present = R-2 Total Present, উপরে hasData ব্লকে বসানো হয়েছে
+                sheet.Range[row, MarCutAbsPct].Formula = "=IF(N(" + A(row, MarCutOnRoll) + ")=0,\"\"," + A(row, MarCutAbsent) + "/" + A(row, MarCutOnRoll) + ")";
+
+                // Present = R-2 Total Present, উপরে hasData ব্লকে বসানো হয়েছে
+                sheet.Range[row, MarSewAbsPct].Formula = "=IF(N(" + A(row, MarSewOnRoll) + ")=0,\"\"," + A(row, MarSewAbsent) + "/" + A(row, MarSewOnRoll) + ")";
+                sheet.Range[row, MarSewReqDiff].Formula = "=IF(OR(" + A(row, MarSewPresent) + "=\"\"," + A(row, MarSewReq) + "=\"\"),\"\"," + A(row, MarSewPresent) + "-" + A(row, MarSewReq) + ")";
+
+                // Present = R-2 Total Present, উপরে hasData ব্লকে বসানো হয়েছে
+                sheet.Range[row, MarFinAbsPct].Formula = "=IF(N(" + A(row, MarFinOnRoll) + ")=0,\"\"," + A(row, MarFinAbsent) + "/" + A(row, MarFinOnRoll) + ")";
+
+                sheet.Range[row, MarAvgAbsPct].Formula = "=IFERROR((" + A(row, MarCutAbsPct) + "+" + A(row, MarSewAbsPct) + "+" + A(row, MarFinAbsPct) + ")/3,\"\")";
+
+                // Production +/- = Achi - Target (দুটোই থাকলে)
+                foreach (var t in new[] { MarProdCutTarget, MarProdSewTarget, MarProdFinTarget })
+                    sheet.Range[row, t + 2].Formula = "=IF(OR(" + A(row, t) + "=\"\"," + A(row, t + 1) + "=\"\"),\"\"," + A(row, t + 1) + "-" + A(row, t) + ")";
+            }
+            int lastDataRow = row - 1;
+
+            // ================= Average রো (মাসের গড়, শুধু যেসব দিনে ডাটা আছে) =================
+            int avgRow = row;
+            sheet.Range[avgRow, MarDate, avgRow, MarDay].Merge();
+            sheet.Range[avgRow, MarDate].Text = "Average";
+            for (int c = MarTtlOnRoll; c <= MarLastCol; c++)
+            {
+                string rg = A(MarFirstDataRow, c) + ":" + A(lastDataRow, c);
+                bool isProd = c >= MarProdCutTarget;
+                sheet.Range[avgRow, c].Formula = isProd
+                    ? "=IF(COUNT(" + rg + ")=0,\"\",SUM(" + rg + "))"         // Production : মাসের মোট
+                    : "=IF(COUNT(" + rg + ")=0,\"\",AVERAGE(" + rg + "))";    // Manpower : মাসের গড়
+            }
+            var avg = sheet.Range[avgRow, 1, avgRow, MarLastCol];
+            avg.CellStyle.Font.Bold = true;
+            foreach (var c in new[] { MarCutAbsent, MarSewAbsent, MarSewLeave, MarFinAbsent })
+                sheet.Range[avgRow, c].CellStyle.Color = lightGreen;
+            foreach (var c in new[] { MarCutLeaveMat, MarSewMat, MarFinLeaveMat })
+                sheet.Range[avgRow, c].CellStyle.Color = yellow;
+            foreach (var c in new[] { MarSewAbsPct, MarSewReqDiff })
+                sheet.Range[avgRow, c].CellStyle.Color = lightBlue;
+            sheet.Range[avgRow, MarFinAbsPct].CellStyle.Color = lightPurple;
+            sheet.Range[avgRow, MarAvgAbsPct].CellStyle.Color = peach;
+            foreach (var t in new[] { MarProdCutTarget, MarProdSewTarget, MarProdFinTarget })
+            {
+                sheet.Range[avgRow, t].CellStyle.Color = lightBlue;
+                sheet.Range[avgRow, t + 1].CellStyle.Color = yellow;
+                sheet.Range[avgRow, t + 2].CellStyle.Color = System.Drawing.Color.Red;
+            }
+
+            // ================= ফরম্যাট =================
+            var body = sheet.Range[MarFirstDataRow, 1, avgRow, MarLastCol];
+            body.CellStyle.Font.Size = 9;
+            body.CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+            body.CellStyle.VerticalAlignment = ExcelVAlign.VAlignCenter;
+            body.BorderAround(ExcelLineStyle.Thin);
+            body.BorderInside(ExcelLineStyle.Thin);
+
+            sheet.Range[MarFirstDataRow, MarTtlOnRoll, avgRow, MarLastCol].NumberFormat = "#,##0;(#,##0)";
+            sheet.Range[MarFirstDataRow, MarDate, lastDataRow, MarDate].NumberFormat = "d-mmm";
+            foreach (var c in new[] { MarCutAbsPct, MarSewAbsPct, MarFinAbsPct, MarAvgAbsPct })
+            {
+                var rg = sheet.Range[MarFirstDataRow, c, avgRow, c];
+                rg.NumberFormat = "0.0%";
+                rg.CellStyle.Font.Bold = true;
+                rg.CellStyle.Font.Color = ExcelKnownColors.Red;
+            }
+            foreach (var c in new[] { MarSewReqDiff, MarCutPresent })
+                sheet.Range[MarFirstDataRow, c, avgRow, c].CellStyle.Font.Bold = true;
+            sheet.Range[MarFirstDataRow, MarTtlOnRoll, lastDataRow, MarTtlOnRoll].CellStyle.Color = yellow;
+
+            // ================= পেজ সেটআপ =================
+            sheet.Range[MarFirstDataRow, MarCutReq].FreezePanes();
+            sheet.PageSetup.Orientation = ExcelPageOrientation.Landscape;
+            sheet.PageSetup.PaperSize = ExcelPaperSize.PaperA4;
+            sheet.PageSetup.FitToPagesWide = 1;
+            sheet.PageSetup.FitToPagesTall = 1;
+            sheet.PageSetup.TopMargin = 0.3; sheet.PageSetup.BottomMargin = 0.3;
+            sheet.PageSetup.LeftMargin = 0.2; sheet.PageSetup.RightMargin = 0.2;
+        }
+
+        private static string MarColName(int col)
+        {
+            string name = "";
+            while (col > 0)
+            {
+                int m = (col - 1) % 26;
+                name = (char)('A' + m) + name;
+                col = (col - m - 1) / 26;
+            }
+            return name;
+        }
+
+        // =================================================================================
+        //  ডাটা : দিন-ওয়াইজ সেকশন টোটাল
+        // =================================================================================
+        private Dictionary<DateTime, MarDayData> GetMonthlyAbsenteeismData(DateTime fromDate, DateTime toDate,
+                                                                          string companyGroupId, string companyId, string plantId)
+        {
+            var result = new Dictionary<DateTime, MarDayData>();
+            Func<object, double> D = v => v == null || v == DBNull.Value ? 0 : Convert.ToDouble(v);
+            Func<object, string> S = v => v == null || v == DBNull.Value ? "" : v.ToString().Trim();
+            Func<string, string, bool> eq = (x, y) => string.Equals(x, y, StringComparison.OrdinalIgnoreCase);
+
+            for (var d = fromDate.Date; d <= toDate.Date; d = d.AddDays(1))
+            {
+                // yyyyMMdd : SQL এর DATETIME এ সব ল্যাঙ্গুয়েজ সেটিংসে ঠিকভাবে পড়ে
+                string workDate = d.ToString("yyyyMMdd");
+                var day = new MarDayData();
+
+                // ---- R-1 (isDesignation = false) : TTL Fty. On Roll = Grand Total (সব ক্যাটাগরি) ----
+                var dtR1 = GetDailyCustomizedGroupWiseSummarySql(workDate, companyGroupId, companyId, plantId, false);
+                foreach (DataRow r in dtR1.Rows)
+                {
+                    day.TtlOnRoll += D(r["OnRoleEmployee"]);
+                    day.TtlPresentLate += D(r["TotalPresentEmployee"]) + D(r["TotalLateEmployee"]);
+                }
+
+                // ---- R-2 (isDesignation = true) : শুধু Worker -> Production -> Section Subtotal ----
+                var dtR2 = GetDailyCustomizedGroupWiseSummarySql(workDate, companyGroupId, companyId, plantId, true);
+                foreach (DataRow r in dtR2.Rows)
+                {
+                    if (!eq(S(r["EmployeeCategory"]), "Worker")) continue;        // Staff / Sub-Staff বাদ
+                    if (!eq(S(r["UserDefineGroup1"]), "Production")) continue;
+
+                    string section = S(r["UserDefineGroup2"]);
+                    MarSection s = eq(section, "Cutting") ? day.Cutting
+                                 : eq(section, "Sewing") ? day.Sewing
+                                 : eq(section, "Finishing") ? day.Finishing
+                                 : null;
+                    if (s == null) continue;
+
+                    double maternity = D(r["totalMaternithyEmployee"]);
+                    s.OnRoll += D(r["OnRoleEmployee"]);
+                    s.Absent += D(r["TotalAbsentEmployee"]);
+                    s.Leave += D(r["TotalLeaveEmployee"]) - maternity;                     // R-2 এর Leave কলামের মতো
+                    s.Maternity += maternity;
+                    s.TotalPresent += D(r["TotalPresentEmployee"]) + D(r["TotalLateEmployee"]);  // R-2 এর Total Present
+                }
+
+                result[d] = day;
+            }
+
+            // Sewing Required MP = Manpower Bulletin
+            var dtReq = GetMonthlySewingRequiredSQL(fromDate, toDate);
+            foreach (DataRow r in dtReq.Rows)
+            {
+                var date = Convert.ToDateTime(r["Date"]).Date;
+                MarDayData day;
+                if (!result.TryGetValue(date, out day)) { day = new MarDayData(); result[date] = day; }
+                day.SewingRequired = D(r["RequiredManPower"]);
+            }
+            return result;
+        }
+
+       
+
+
+
+        // ASSUMED (যাচাই করো): Sewing Required MP = DailyBulletinManpower.RequiredManPower এর দিন-ওয়াইজ যোগফল।
+        // টেবিলে PlantId থাকলে WHERE এ প্লান্ট ফিল্টার যোগ করো।
+        private DataTable GetMonthlySewingRequiredSQL(DateTime fromDate, DateTime toDate)
+        {
+            var cmdText = @"DECLARE @fromDate DATE = '" + fromDate.ToString("yyyy-MM-dd") + @"'
+       ,@toDate   DATE = '" + toDate.ToString("yyyy-MM-dd") + @"';
+SELECT [Date] = CAST(DBM.TargetDate AS DATE)
+      ,RequiredManPower = SUM(ISNULL(DBM.RequiredManPower, 0))
+FROM [dbo].[DailyBulletinManpower] DBM
+WHERE CAST(DBM.TargetDate AS DATE) BETWEEN @fromDate AND @toDate
+GROUP BY CAST(DBM.TargetDate AS DATE);";
+            return _sqlRepository.GetDataTable(cmdText);
+        }
+
+        // GetDailyCustomizedGroupWiseSummarySql এর একই লজিক, কিন্তু @date এর বদলে পুরো মাসের প্রতিটা দিন একবারে।
+        // আউটপুট: দিন-ওয়াইজ এক রো -> TtlOnRoll (সব ক্যাটাগরি) + Cut_/Sew_/Fin_ (শুধু Worker)।
+        private DataTable GetMonthlyAbsenteeismSQL(DateTime fromDate, DateTime toDate, string plantId)
+        {
+            string safePlantId = (plantId ?? "").Replace("'", "''");
+            var cmdText = @"SET NOCOUNT ON;
+DECLARE @fromDate DATE = '" + fromDate.ToString("yyyy-MM-dd") + @"'
+       ,@toDate   DATE = '" + toDate.ToString("yyyy-MM-dd") + @"'
+       ,@plantId  VARCHAR(10) = '" + safePlantId + @"';
+
+IF OBJECT_ID('tempdb..#Dates')   IS NOT NULL DROP TABLE #Dates;
+IF OBJECT_ID('tempdb..#OnRoll')  IS NOT NULL DROP TABLE #OnRoll;
+IF OBJECT_ID('tempdb..#Attn')    IS NOT NULL DROP TABLE #Attn;
+IF OBJECT_ID('tempdb..#AttnSum') IS NOT NULL DROP TABLE #AttnSum;
+
+;WITH Dts AS (SELECT @fromDate AS D UNION ALL SELECT DATEADD(DAY, 1, D) FROM Dts WHERE D < @toDate)
+SELECT D INTO #Dates FROM Dts OPTION (MAXRECURSION 400);
+
+-------- ONROLL (প্রতিটা দিনের জন্য) --------
+SELECT [Date] = DT.D, P.Id PositionId, E.LegalDesignationId, E.PlantId, COUNT(E.SystemId) TotalEmployee
+INTO #OnRoll
+FROM #Dates DT
+INNER JOIN EmployeeInformation E
+        ON E.PlantId = @plantId
+       AND (E.EmployeeStatus != 'Separated' OR ISNULL(E.DOS,'') = '' OR ISNULL(E.DOS,'') > CONVERT(DATE, DT.D))
+       AND CONVERT(DATE, E.DOJ) <= DT.D
+LEFT JOIN MST.ManpowerBudget MB ON MB.Id = E.BudgetCode
+INNER JOIN ORG.Position P ON P.Id = MB.PositionId
+GROUP BY DT.D, P.Id, E.LegalDesignationId, E.PlantId;
+
+-------- অ্যাটেনডেন্স (মাসের সব দিন একবারে) --------
+SELECT [Date] = CONVERT(DATE, APD.WorkDate), E.SystemId, E.BudgetCode, E.LegalDesignationId
+      ,DayCategory = DTY.Category, LeaveType = LET.LeaveType
+INTO #Attn
+FROM AttdnProcessData APD
+INNER JOIN EmployeeInformation E ON E.SystemId = APD.EmpSystemID
+INNER JOIN ORG.Company C ON C.Id = E.CompanyId
+INNER JOIN ORG.CompanyGroup CG ON CG.Id = C.CompanyGroupId AND CG.Id = E.GroupID
+LEFT JOIN DayType DTY ON APD.DayStatus = DTY.DayType
+LEFT JOIN [dbo].[LeaveType] LET ON LET.Id = APD.LTSystemId
+WHERE CONVERT(DATE, APD.WorkDate) BETWEEN @fromDate AND @toDate
+  AND E.PlantId = @plantId;
+
+SELECT A.[Date], P.Id PositionId, A.LegalDesignationId
+      ,TotalPresentEmployee    = SUM(CASE WHEN A.DayCategory = 'Present' THEN 1 ELSE 0 END)
+      ,TotalAbsentEmployee     = SUM(CASE WHEN A.DayCategory = 'Absent'  THEN 1 ELSE 0 END)
+      ,TotalLateEmployee       = SUM(CASE WHEN A.DayCategory = 'Late'    THEN 1 ELSE 0 END)
+      ,TotalLeaveEmployee      = SUM(CASE WHEN A.DayCategory = 'Leave'   THEN 1 ELSE 0 END)
+      ,TotalWeekoffEmployee    = SUM(CASE WHEN A.DayCategory IN ('Holiday','Weekend') THEN 1 ELSE 0 END)
+      ,TotalMaternithyEmployee = SUM(CASE WHEN A.LeaveType = 'Maternity' THEN 1 ELSE 0 END)
+INTO #AttnSum
+FROM #Attn A
+LEFT JOIN MST.ManpowerBudget MB ON MB.Id = A.BudgetCode
+INNER JOIN ORG.Position P ON P.Id = MB.PositionId
+GROUP BY A.[Date], P.Id, A.LegalDesignationId;
+
+-------- MAIN (আগের কোয়েরির মতো একই GROUP BY), তারপর দিন-ওয়াইজ এক রো --------
+--   TtlOnRoll           = সব রো (Staff + Sub-Staff + Worker)  -> TTL Fty. On Roll
+--   Cut_/Sew_/Fin_ ...  = শুধু EmployeeCategory = 'Worker' + Department 'Production' + Section অনুযায়ী
+SELECT [Date]
+      ,TtlOnRoll      = SUM(OnRoleEmployee)
+      ,TtlPresentLate = SUM(TotalPresentEmployee + TotalLateEmployee)
+
+      ,Cut_OnRoll    = SUM(CASE WHEN IsWorker = 1 AND Section = 'Cutting'   THEN OnRoleEmployee          ELSE 0 END)
+      ,Cut_Absent    = SUM(CASE WHEN IsWorker = 1 AND Section = 'Cutting'   THEN TotalAbsentEmployee     ELSE 0 END)
+      ,Cut_Leave     = SUM(CASE WHEN IsWorker = 1 AND Section = 'Cutting'   THEN TotalLeaveEmployee      ELSE 0 END)
+      ,Cut_Maternity = SUM(CASE WHEN IsWorker = 1 AND Section = 'Cutting'   THEN TotalMaternithyEmployee ELSE 0 END)
+
+      ,Sew_OnRoll    = SUM(CASE WHEN IsWorker = 1 AND Section = 'Sewing'    THEN OnRoleEmployee          ELSE 0 END)
+      ,Sew_Absent    = SUM(CASE WHEN IsWorker = 1 AND Section = 'Sewing'    THEN TotalAbsentEmployee     ELSE 0 END)
+      ,Sew_Leave     = SUM(CASE WHEN IsWorker = 1 AND Section = 'Sewing'    THEN TotalLeaveEmployee      ELSE 0 END)
+      ,Sew_Maternity = SUM(CASE WHEN IsWorker = 1 AND Section = 'Sewing'    THEN TotalMaternithyEmployee ELSE 0 END)
+
+      ,Fin_OnRoll    = SUM(CASE WHEN IsWorker = 1 AND Section = 'Finishing' THEN OnRoleEmployee          ELSE 0 END)
+      ,Fin_Absent    = SUM(CASE WHEN IsWorker = 1 AND Section = 'Finishing' THEN TotalAbsentEmployee     ELSE 0 END)
+      ,Fin_Leave     = SUM(CASE WHEN IsWorker = 1 AND Section = 'Finishing' THEN TotalLeaveEmployee      ELSE 0 END)
+      ,Fin_Maternity = SUM(CASE WHEN IsWorker = 1 AND Section = 'Finishing' THEN TotalMaternithyEmployee ELSE 0 END)
+FROM
+(
+  SELECT dd.*
+        ,IsWorker = CASE WHEN LTRIM(RTRIM(ISNULL(dd.EmployeeCategory,''))) = 'Worker'
+                          AND LTRIM(RTRIM(ISNULL(dd.UserDefineGroup1,''))) = 'Production' THEN 1 ELSE 0 END
+        ,Section  = LTRIM(RTRIM(ISNULL(dd.UserDefineGroup2,'')))
+  FROM
+(
+    SELECT MAIN.[Date], EmpC.UserName EmployeeCategory
+          ,P.UserDefineGroup1, P.UserDefineGroup2, P.UserDefineGroup3, P.UserDefineGroup4
+          ,MAIN.OnRoleEmployee, MAIN.TotalPresentEmployee, MAIN.TotalAbsentEmployee, MAIN.TotalLateEmployee
+          ,MAIN.TotalLeaveEmployee, MAIN.TotalWeekoffEmployee, MAIN.TotalMaternithyEmployee
+    FROM
+    (
+        SELECT O.[Date], O.PositionId, O.LegalDesignationId, O.PlantId
+              ,OnRoleEmployee          = ISNULL(O.TotalEmployee, 0)
+              ,TotalPresentEmployee    = ISNULL(A.TotalPresentEmployee, 0)
+              ,TotalAbsentEmployee     = ISNULL(A.TotalAbsentEmployee, 0)
+              ,TotalLateEmployee       = ISNULL(A.TotalLateEmployee, 0)
+              ,TotalLeaveEmployee      = ISNULL(A.TotalLeaveEmployee, 0)
+              ,TotalWeekoffEmployee    = ISNULL(A.TotalWeekoffEmployee, 0)
+              ,TotalMaternithyEmployee = ISNULL(A.TotalMaternithyEmployee, 0)
+        FROM #OnRoll O
+        LEFT JOIN #AttnSum A ON A.[Date] = O.[Date] AND A.PositionId = O.PositionId AND A.LegalDesignationId = O.LegalDesignationId
+    ) MAIN
+    LEFT JOIN ORG.Position P ON P.Id = MAIN.PositionId
+    LEFT JOIN [HKP].[LegalDesignation] AS LD ON LD.Id = MAIN.LegalDesignationId
+    LEFT JOIN [MST].DesignationMasterLegalDesignation LDM ON LDM.LegalDesignationId = MAIN.LegalDesignationId
+    LEFT JOIN [MST].DesignationMaster DesM ON DesM.Id = LDM.DesignationMasterId
+    LEFT JOIN [HKP].EmployeeCategory EmpC ON EmpC.Id = DesM.EmployeeCategoryId
+    LEFT JOIN [HKP].Designation GDes ON GDes.Id = DesM.DesignationId
+    LEFT JOIN ORG.Plant PL ON PL.Id = MAIN.PlantId
+    GROUP BY MAIN.[Date], MAIN.PositionId, PL.UserName, EmpC.Id, EmpC.UserName, GDes.Id, GDes.UserName
+            ,P.UserDefineGroup1, P.UserDefineGroup2, P.UserDefineGroup3, P.UserDefineGroup4, LD.UserName, LD.UserDefineReportDesignation
+            ,MAIN.OnRoleEmployee, MAIN.TotalPresentEmployee, MAIN.TotalAbsentEmployee
+            ,MAIN.TotalLateEmployee, MAIN.TotalLeaveEmployee, MAIN.TotalWeekoffEmployee, MAIN.TotalMaternithyEmployee, P.Id, P.Code
+  ) dd
+) X
+GROUP BY [Date]
+ORDER BY [Date];
+
+DROP TABLE #Dates; DROP TABLE #OnRoll; DROP TABLE #Attn; DROP TABLE #AttnSum;";
+
+            return _sqlRepository.GetDataTable(cmdText);
+        }
+        public DataTable GetDailyCustomizedGroupWiseSummarySql(string WorkDate, string companyGroupId, string companyId, string plantId, bool isDesignation)
+        {
+            string strSql = "";
+            string wc = "";
+            string select = "";
+            string grpBy = "";
+
+            try
+            {
+                if (isDesignation == true)
+                {
+                    select = @"  SELECT EmployeeCategoryId,EmployeeCategory,UserDefineGroup1,UserDefineGroup2,UserDefineGroup3,UserDefineReportDesignation
+						  ,SUM(OnRoleEmployee) OnRoleEmployee
+						  ,SUM(TotalPresentEmployee) TotalPresentEmployee
+						  ,SUM(TotalAbsentEmployee) TotalAbsentEmployee
+						  ,SUM(TotalLateEmployee) TotalLateEmployee
+						  ,SUM(TotalLeaveEmployee) TotalLeaveEmployee
+						  ,SUM(TotalWeekoffEmployee) TotalWeekoffEmployee
+						  ,SUM(totalMaternithyEmployee) totalMaternithyEmployee
+                          FROM
+                            (";
+                    wc = @"WHERE ISNULL(UserDefineGroup4,'') <> ''";
+                    grpBy = @") 
+				                dd
+				        Group by  EmployeeCategoryId,EmployeeCategory,UserDefineGroup1,UserDefineGroup2,UserDefineGroup3,UserDefineReportDesignation";
+                }
+                else
+                {
+                    select = @"  SELECT EmployeeCategoryId,EmployeeCategory,UserDefineGroup1
+						  ,SUM(OnRoleEmployee) OnRoleEmployee
+						  ,SUM(TotalPresentEmployee) TotalPresentEmployee
+						  ,SUM(TotalAbsentEmployee) TotalAbsentEmployee
+						  ,SUM(TotalLateEmployee) TotalLateEmployee
+						  ,SUM(TotalLeaveEmployee) TotalLeaveEmployee
+						  ,SUM(TotalWeekoffEmployee) TotalWeekoffEmployee
+						  ,SUM(totalMaternithyEmployee) totalMaternithyEmployee
+                          FROM
+                            (";
+                    grpBy = @") 
+				                dd
+				        Group by  EmployeeCategoryId,EmployeeCategory,UserDefineGroup1";
+
+                }
+
+                strSql = @"DECLARE @date DATETIME='" + WorkDate + @"'
+                          ,@plantId varchar(10)='" + plantId + @"'
+                        " + select + @"
+						
+				SELECT 
+				 FORMAT(MAIN.Date,'dd-MMM-yyyy') Date,PL.UserName Plant,P.Id PositionId,P.Code PositionCode,EmpC.Id EmployeeCategoryId,EmpC.UserName EmployeeCategory,GDes.Id StandardDeignationId,GDes.UserName StandardDeignation
+				,P.UserDefineGroup1,P.UserDefineGroup2,P.UserDefineGroup3,P.UserDefineGroup4,LD.UserName LegalDesignation, LD.UserDefineReportDesignation
+				,MAIN.OnRoleEmployee,MAIN.TotalPresentEmployee,MAIN.TotalAbsentEmployee,MAIN.TotalLateEmployee,MAIN.TotalLeaveEmployee,MAIN.TotalWeekoffEmployee,MAIN.TotalMaternithyEmployee
+				FROM	
+				(SELECT 
+						        @date as [Date],ONROLL.PositionId,ONROLL.LegalDesignationId
+						        ,ISNULL(ONROLL.TotalEmployee,0) OnRoleEmployee
+								,ISNULL(PRESENT.TotalPresentEmployee,0) TotalPresentEmployee
+								,ISNULL(TABSENT.TotalAbsentEmployee,0) TotalAbsentEmployee
+								,ISNULL(LATE.TotalLateEmployee,0) TotalLateEmployee
+								,ISNULL(LEAVE.TotalLeaveEmployee,0) TotalLeaveEmployee
+								,ISNULL(WeekOff.TotalWeekoffEmployee,0)TotalWeekoffEmployee		
+                                ,isnull (MATERNITY.TotalMaternithyEmployee,0)totalMaternithyEmployee,ONROLL.PlantId
+						 FROM 
+				  (
+					SELECT COUNT(E.SystemId) TotalEmployee,P.Id PositionId,E.LegalDesignationId,E.PlantId
+						    	FROM   EmployeeInformation E
+                                LEFT JOIN MST.ManpowerBudget MB ON mb.Id = E.BudgetCode
+								INNER JOIN ORG.Position P ON P.Id=MB.PositionId
+								WHERE
+								PlantId = @plantId AND (E.EmployeeStatus != 'Separated' OR ISNULL(E.DOS,'') = '' OR ISNULL(E.DOS,'')>CONVERT(DATE, @date ))
+                                AND CONVERT(DATE,E.DOJ) <= CONVERT(DATE,@date)   
+								GROUP BY P.Id,E.LegalDesignationId,E.PlantId
+			   ) ONROLL  
+
+			  LEFT JOIN (
+								SELECT COUNT(E.SystemId) TotalPresentEmployee
+                                ,P.Id PositionId,E.LegalDesignationId
+									FROM  ORG.CompanyGroup CG
+									LEFT OUTER JOIN ORG.Company C ON CG.Id = c.CompanyGroupId
+									LEFT OUTER JOIN
+							(
+								SELECT E.SystemId,E.GroupID,E.CompanyId,E.BudgetCode,E.LegalDesignationId,E.PlantId FROM AttdnProcessData  APD  
+								LEFT JOIN  EmployeeInformation E ON E.SystemId=APD.EmpSystemID
+								LEFT JOIN DayType DT ON APD.DayStatus = DT.DayType
+								WHERE DT.Category = 'Present' AND  CONVERT(DATE,WorkDate) = CONVERT(DATE,@date)
+							)
+
+								E ON e.GroupID = CG.Id and c.Id = E.CompanyId
+                                Left join MST.ManpowerBudget MB ON mb.Id = E.BudgetCode
+                                
+                                INNER JOIN ORG.Position P ON P.Id=MB.PositionId
+								WHERE E.PlantId = @plantId GROUP BY P.Id,E.LegalDesignationId
+						) PRESENT ON ONROLL.PositionId=PRESENT.PositionId AND ONROLL.LegalDesignationId=PRESENT.LegalDesignationId
+
+		 LEFT JOIN (
+								SELECT COUNT(E.SystemId) TotalAbsentEmployee
+                                ,P.Id PositionId,LD.Id LegalDesignationId
+									FROM  ORG.CompanyGroup CG
+									LEFT OUTER JOIN ORG.Company C ON CG.Id = c.CompanyGroupId
+									LEFT OUTER JOIN
+							(
+								SELECT E.SystemId,E.GroupID,E.CompanyId,E.BudgetCode,E.LegalDesignationId,E.PlantId FROM AttdnProcessData  APD  
+								LEFT JOIN  EmployeeInformation E ON E.SystemId=APD.EmpSystemID
+								LEFT JOIN DayType DT ON APD.DayStatus = DT.DayType
+								WHERE DT.Category = 'Absent' AND  CONVERT(DATE,WorkDate) = CONVERT(DATE,@date)
+							)
+
+								E ON e.GroupID = CG.Id and c.Id = E.CompanyId
+                                Left join MST.ManpowerBudget MB ON mb.Id = E.BudgetCode
+                                left join [HKP].[LegalDesignation] as Ld on Ld.Id=E.LegalDesignationId
+                                INNER JOIN ORG.Position P ON P.Id=MB.PositionId
+								WHERE E.PlantId = @plantId GROUP BY P.Id,LD.Id
+						) TABSENT ON ONROLL.PositionId=TABSENT.PositionId AND ONROLL.LegalDesignationId=TABSENT.LegalDesignationId
+		
+		LEFT JOIN (
+								SELECT COUNT(E.SystemId) TotalLateEmployee
+                                ,P.Id PositionId,LD.Id LegalDesignationId
+									FROM  ORG.CompanyGroup CG
+									LEFT OUTER JOIN ORG.Company C ON CG.Id = c.CompanyGroupId
+									LEFT OUTER JOIN
+							(
+								SELECT E.SystemId,E.GroupID,E.CompanyId,E.BudgetCode,E.LegalDesignationId,E.PlantId FROM AttdnProcessData  APD  
+								LEFT JOIN  EmployeeInformation E ON E.SystemId=APD.EmpSystemID
+								LEFT JOIN DayType DT ON APD.DayStatus = DT.DayType
+								WHERE DT.Category = 'Late' AND  CONVERT(DATE,WorkDate) = CONVERT(DATE,@date)
+							)
+
+								E ON e.GroupID = CG.Id and c.Id = E.CompanyId
+                                Left join MST.ManpowerBudget MB ON mb.Id = E.BudgetCode
+                                left join [HKP].[LegalDesignation] as Ld on Ld.Id=E.LegalDesignationId
+                                INNER JOIN ORG.Position P ON P.Id=MB.PositionId
+								WHERE E.PlantId = @plantId GROUP BY P.Id,LD.Id
+						) LATE ON ONROLL.PositionId=LATE.PositionId AND ONROLL.LegalDesignationId=LATE.LegalDesignationId
+
+         LEFT JOIN (
+								SELECT COUNT(E.SystemId) TotalLeaveEmployee
+                                ,P.Id PositionId,LD.Id LegalDesignationId
+									FROM  ORG.CompanyGroup CG
+									LEFT OUTER JOIN ORG.Company C ON CG.Id = c.CompanyGroupId
+									LEFT OUTER JOIN
+							(
+								SELECT E.SystemId,E.GroupID,E.CompanyId,E.BudgetCode,E.LegalDesignationId,E.PlantId FROM AttdnProcessData  APD  
+								LEFT JOIN  EmployeeInformation E ON E.SystemId=APD.EmpSystemID
+								LEFT JOIN DayType DT ON APD.DayStatus = DT.DayType
+								WHERE DT.Category = 'Leave' AND  CONVERT(DATE,WorkDate) = CONVERT(DATE,@date)
+							)
+
+								E ON e.GroupID = CG.Id and c.Id = E.CompanyId
+                                Left join MST.ManpowerBudget MB ON mb.Id = E.BudgetCode
+                                left join [HKP].[LegalDesignation] as Ld on Ld.Id=E.LegalDesignationId
+                                INNER JOIN ORG.Position P ON P.Id=MB.PositionId
+								WHERE E.PlantId = @plantId GROUP BY P.Id,LD.Id
+						) LEAVE ON ONROLL.PositionId=LEAVE.PositionId AND ONROLL.LegalDesignationId=LEAVE.LegalDesignationId
+
+		 LEFT JOIN (
+								SELECT COUNT(E.SystemId) TotalWeekoffEmployee
+                                ,P.Id PositionId,LD.Id LegalDesignationId
+									FROM  ORG.CompanyGroup CG
+									LEFT OUTER JOIN ORG.Company C ON CG.Id = c.CompanyGroupId
+									LEFT OUTER JOIN
+							(
+								SELECT E.SystemId,E.GroupID,E.CompanyId,E.BudgetCode,E.LegalDesignationId,E.PlantId FROM AttdnProcessData  APD  
+								LEFT JOIN  EmployeeInformation E ON E.SystemId=APD.EmpSystemID
+								LEFT JOIN DayType DT ON APD.DayStatus = DT.DayType
+								WHERE DT.Category IN('Holiday', 'Weekend') AND  CONVERT(DATE,WorkDate) = CONVERT(DATE,@date)
+							)
+
+								E ON e.GroupID = CG.Id and c.Id = E.CompanyId
+                                Left join MST.ManpowerBudget MB ON mb.Id = E.BudgetCode
+                                left join [HKP].[LegalDesignation] as Ld on Ld.Id=E.LegalDesignationId
+                                INNER JOIN ORG.Position P ON P.Id=MB.PositionId
+								WHERE E.PlantId = @plantId GROUP BY P.Id,LD.Id
+						) Weekoff ON ONROLL.PositionId=Weekoff.PositionId AND ONROLL.LegalDesignationId=Weekoff.LegalDesignationId
+
+		  LEFT JOIN (
+								SELECT COUNT(E.SystemId) TotalMaternithyEmployee
+                                ,P.Id PositionId,LD.Id LegalDesignationId
+									FROM  ORG.CompanyGroup CG
+									LEFT OUTER JOIN ORG.Company C ON CG.Id = c.CompanyGroupId
+									LEFT OUTER JOIN
+							(
+								SELECT E.SystemId,E.GroupID,E.CompanyId,E.BudgetCode,E.LegalDesignationId,E.PlantId,lET.LeaveType,apd.WorkDate FROM AttdnProcessData  APD  
+								LEFT JOIN  EmployeeInformation E ON E.SystemId=APD.EmpSystemID
+								left join (select * from [dbo].[LeaveTransaction]
+								where  (@date Between FromDate and ToDate ))LT on LT.EmpSystemID=e.SystemId and APD.LTSystemID=LT.LTSystemID 
+								left join [dbo].[LeaveType] lET on  lET.Id = APD.LTSystemId 
+							)
+
+								E ON e.GroupID = CG.Id and c.Id = E.CompanyId
+                                Left join MST.ManpowerBudget MB ON mb.Id = E.BudgetCode
+                                left join [HKP].[LegalDesignation] as Ld on Ld.Id=E.LegalDesignationId
+                                INNER JOIN ORG.Position P ON P.Id=MB.PositionId
+								WHERE E.PlantId = @plantId and E.LeaveType='Maternity' and E.WorkDate=@date GROUP BY P.Id,LD.Id
+						) MATERNITY ON ONROLL.PositionId=MATERNITY.PositionId AND ONROLL.LegalDesignationId=MATERNITY.LegalDesignationId
+			) MAIN
+			LEFT JOIN  ORG.Position P ON P.Id=MAIN.PositionId
+			LEFT JOIN [HKP].[LegalDesignation] as Ld on Ld.Id=MAIN.LegalDesignationId
+			LEFT JOIN [MST].DesignationMasterLegalDesignation LDM ON LDM.LegalDesignationId=MAIN.LegalDesignationId
+			LEFT JOIN [MST].DesignationMaster DesM ON DesM.Id = LDM.DesignationMasterId
+            LEFT JOIN [HKP].EmployeeCategory EmpC ON EmpC.Id = DesM.EmployeeCategoryId
+			LEFT JOIN [HKP].Designation GDes ON GDes.Id = DesM.DesignationId
+			LEFT JOIN ORG.Plant PL ON PL.Id=MAIN.PlantId
+            " + wc + @"
+		    GROUP BY MAIN.PositionId,MAIN.Date,PL.UserName ,EmpC.Id,EmpC.UserName,GDes.Id,GDes.UserName
+				,P.UserDefineGroup1,P.UserDefineGroup2,P.UserDefineGroup3,P.UserDefineGroup4,LD.UserName, LD.UserDefineReportDesignation
+				,MAIN.OnRoleEmployee,MAIN.TotalPresentEmployee,MAIN.TotalAbsentEmployee
+                ,MAIN.TotalLateEmployee,MAIN.TotalLeaveEmployee,MAIN.TotalWeekoffEmployee,MAIN.TotalMaternithyEmployee,P.Id,P.Code " + grpBy + @"";
+
+                return _sqlRepository.GetDataTable(strSql);
+            }
+            catch (Exception ex)
+            {
+                throw (ex);
+            }
+            finally
+            {
+
+            }
+
+        }//End Function
+
+
+        #endregion
     }
 }
