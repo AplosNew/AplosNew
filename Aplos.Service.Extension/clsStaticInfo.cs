@@ -1381,49 +1381,119 @@ namespace Library.Service.Extension
             }
         }//End Function
 
+        /* public void SaveDataSets(params DataSet[] dsRef)
+         {
+             //throw new Exception("test");
+             bool IsTransactionStarted = false;
+             ConnectionManager.DAL.ConManager objCon = null;
+             try
+             {
+                 objCon = new ConnectionManager.DAL.ConManager("1");
+                 objCon.OpenConnection("1");
+                 objCon.BeginTransaction();
+                 IsTransactionStarted = true;
+                 int i = 0;
+                 foreach (DataSet value in dsRef)
+                 {
+                     if (dsRef[i] != null)
+                         if (dsRef[i].Tables.Count > 0)
+                             objCon.SaveDataSetThroughAdapter(ref dsRef[i], true, "1");
+                     i++;
+                 }
+                 objCon.CommitTransaction();
+                 IsTransactionStarted = false;
+             }
+             catch (Exception ex)
+             {
+                 try
+                 {
+                     if (IsTransactionStarted)
+                     {
+                         objCon.RollBack();
+                     }
+                     objCon.CloseConnection();
+                 }
+                 catch (Exception exp)
+                 {
+
+                     throw exp;
+                 }
+             }
+             finally
+             {
+                 objCon = null;
+             }
+         }*///End Function
+
+
         public void SaveDataSets(params DataSet[] dsRef)
         {
-            //throw new Exception("test");
-            bool IsTransactionStarted = false;
             ConnectionManager.DAL.ConManager objCon = null;
+            bool transactionStarted = false;
+
             try
             {
+                if (dsRef == null || dsRef.Length == 0)
+                    return;
+
                 objCon = new ConnectionManager.DAL.ConManager("1");
+
                 objCon.OpenConnection("1");
+
                 objCon.BeginTransaction();
-                IsTransactionStarted = true;
-                int i = 0;
-                foreach (DataSet value in dsRef)
+                transactionStarted = true;
+
+                foreach (DataSet ds in dsRef)
                 {
-                    if (dsRef[i] != null)
-                        if (dsRef[i].Tables.Count > 0)
-                            objCon.SaveDataSetThroughAdapter(ref dsRef[i], true, "1");
-                    i++;
+                    if (ds != null && ds.Tables.Count > 0)
+                    {
+                        int index = Array.IndexOf(dsRef, ds);
+
+                        objCon.SaveDataSetThroughAdapter(
+                            ref dsRef[index],
+                            true,
+                            "1");
+                    }
                 }
+
                 objCon.CommitTransaction();
-                IsTransactionStarted = false;
+                transactionStarted = false;
             }
-            catch (Exception ex)
+            catch
             {
-                try
+                if (transactionStarted && objCon != null)
                 {
-                    if (IsTransactionStarted)
+                    try
                     {
                         objCon.RollBack();
                     }
-                    objCon.CloseConnection();
+                    catch
+                    {
+                        // Do not hide original exception
+                    }
+
+                    transactionStarted = false;
                 }
-                catch (Exception exp)
-                {
-                    
-                    throw exp;
-                }
+
+                throw;
             }
             finally
             {
-                objCon = null;
+                if (objCon != null)
+                {
+                    try
+                    {
+                        objCon.CloseConnection();
+                    }
+                    catch
+                    {
+                        // Connection cleanup
+                    }
+                }
             }
-        }//End Function
+        }
+
+
         public void SaveDataSetsWithQuery(List<string> ExecutableQueries, params DataSet[] dsRef)
         {
             //throw new Exception("test");
