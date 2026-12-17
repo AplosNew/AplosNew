@@ -246,4 +246,21 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
         $rootScope.report(file_src);
        // $window.open(url, '_blank');
     };
+
+    // মাসের যেকোনো একটা তারিখ দিলেই হবে, রিপোর্ট পুরো মাসের হবে
+    $scope.absenteeism = { Month: null, CuttingReqMp: 60, FinishingReqMp: 170 };
+
+    $scope.MonthlyAbsenteeismReport = function () {
+        if (!$scope.absenteeism.Month) {
+            alert("Month is required.");
+            return;
+        }
+
+        var url = $scope.path + 'MonthlyAbsenteeismReport'
+            + '?month=' + encodeURIComponent($scope.absenteeism.Month)
+            + '&cuttingReqMp=' + encodeURIComponent($scope.absenteeism.CuttingReqMp || 60)
+            + '&finishingReqMp=' + encodeURIComponent($scope.absenteeism.FinishingReqMp || 170);
+        $rootScope.report(url);
+    };
+
 }
