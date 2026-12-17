@@ -84,17 +84,16 @@ function ComplianceController(cboService, commonMessage, $scope, $rootScope, bas
         { 'Value': "4", 'Text': "4" }
     ];
 
-    //$scope.getData = function () {
-    //    $http({
-    //        method: 'POST',
-    //        url: $scope.path + "GetList",
-    //        data: { column: $scope.searchBy, value: $scope.search },
-    //        dataType: 'JSON'
-    //    }).then(function successCallback(response) {
-    //        $scope.ModelList = response.data;
-    //    });
-    //}
-    //$scope.getData();
+    $scope.EntityList = [];
+    $scope.GetEntityCbo = function () {
+        $http({
+            method: 'GET',
+            url: "Commercial/Compliance/GetEntityCbo",
+        }).then(function successCallback(response) {
+            $scope.EntityList = response.data;
+        });
+    }
+    $scope.GetEntityCbo();
 
     baseService.init($scope.getListUrl);
     $scope.getData = function (pageno) {
@@ -344,9 +343,7 @@ function ComplianceController(cboService, commonMessage, $scope, $rootScope, bas
                 $scope.ModelNew.DeleteExistingFile = false;
             }
 
-            console.log('File attachment cleared');
         } else {
-            console.log('File input element not found');
         }
     }
 

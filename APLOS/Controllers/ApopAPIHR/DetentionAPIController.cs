@@ -3966,7 +3966,7 @@ left join MachineandEquipmentHelpDesk MEH on MEH.Id = MI.MachineandEquipmentHelp
 left join scs.WorkCenterMaster Wcm on Wcm.Id = MI.WCMId
 left join EmployeeInformation EI on EI.SystemId = Mi.EmployeeId
 left join MachineandEquipmentHelpDeskResponsiblePerson Mer on Mer.MachineandEquipmentHelpDeskId = Meh.Id
-where MI.IsClosed = '0'  and MI.ResponsiblePersonId is null and Mer.EmpSystemId = '" +  Systemid + "'"));
+where MI.IsClosed = '0'  and MI.ResponsiblePersonId is null and Mer.EmpSystemId = '" + Systemid + "'"));
             }
             catch (Exception ex)
             {
@@ -3988,14 +3988,28 @@ where MI.IsClosed = '0'  and MI.ResponsiblePersonId is null and Mer.EmpSystemId 
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel,  Concat(Wcm.UserName ,'-', EI.EmployeeCode) LineNum 
+                return Json(_sqlRepository.GetDataTable(@"Declare @Systemid varchar(50) = '" + Systemid + @"';
+
+Select MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel,  Concat(Wcm.UserName ,'-', EI.EmployeeCode) LineNum 
 ,MI.Remarks 
 from MachineIssue MI 
 left join mst.MachineMaster MM on MM.Id = Mi.MachineMasterId
 left join MachineandEquipmentHelpDesk MEH on MEH.Id = MI.MachineandEquipmentHelpDeskId 
 left join EmployeeInformation EI on EI.SystemId = Mi.EmployeeId
 left join scs.WorkCenterMaster Wcm on Wcm.Id = MI.WCMId
-where MI.IsClosed = '0'  and MI.ResponsiblePersonId = '" + Systemid + "'"));
+where MI.IsClosed = '0'  and MI.ResponsiblePersonId = @Systemid
+
+Union all 
+
+Select MM.UserName Machine , MEH.IssueType Issue , MI.CriticalLevel,  Concat(Wcm.UserName ,'-', EI.EmployeeCode) LineNum 
+,MI.Remarks 
+from MachineIssue MI 
+left join mst.MachineMaster MM on MM.Id = Mi.MachineMasterId
+left join MachineandEquipmentHelpDesk MEH on MEH.Id = MI.MachineandEquipmentHelpDeskId 
+left join EmployeeInformation EI on EI.SystemId = Mi.EmployeeId
+left join scs.WorkCenterMaster Wcm on Wcm.Id = MI.WCMId
+left join sec.[User] Us on Us.Userid = Mi.Addedby
+where MI.IsClosed = '0'  and Us.EmployeeId = @Systemid"));
             }
             catch (Exception ex)
             {
@@ -4102,7 +4116,7 @@ where Ei.Employeestatus = 'Active' and Mer.MachineandEquipmentHelpDeskId = '" + 
         }
 
         [HttpPost]
-        public string UpdateMachineIssue([FromBody] IEnumerable<MachineIssueControl> DataToSave , string UpdateType)
+        public string UpdateMachineIssue([FromBody] IEnumerable<MachineIssueControl> DataToSave, string UpdateType)
         {
             try
             {
@@ -4148,6 +4162,102 @@ where Ei.Employeestatus = 'Active' and Mer.MachineandEquipmentHelpDeskId = '" + 
 
 
         #endregion Machine System
+
+        #region Gatepass
+
+        public IHttpActionResult GetGatePassMaster()
+        {
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select Convert(Varchar(50) , Id) Value , UserName Name from [HKP].[GatePassReasonMaster] "));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+        public IHttpActionResult GetGatePassList()
+        {
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select Convert(varchar(50) , Egp.Id) Id , EI.Employeecode , Ei.EmployeeName , GPM.UserName Reason , Egp.Remark , Egp.[From] , Egp.[To]  from mst.EmployeeGatePass EGP
+left join hkp.GatePassReasonMaster GPM on GPM.Id = Egp.GatePassReasonMasterId
+left join Employeeinformation Ei on Ei.Systemid = Egp.Employeeid
+where Convert(Date,Egp.AddedDate) = Convert(Date,GetDate())"));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+        public IHttpActionResult GetGatePassListByUser(string Aplosid)
+        {
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select EI.Employeecode , Ei.EmployeeName , GPM.UserName Reason , Egp.Remark from mst.EmployeeGatePass EGP
+left join hkp.GatePassReasonMaster GPM on GPM.Id = Egp.GatePassReasonMasterId
+left join Employeeinformation Ei on Ei.Systemid = Egp.Employeeid
+where Convert(Date,Egp.AddedDate) = Convert(Date,GetDate()) and  Egp.AddedBy = '" + Aplosid + "' "));
+
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
+
+        [HttpPost]
+        public string SaveGatePass([FromBody] IEnumerable<GatePassControl> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.SaveGatePass(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+        [HttpPost]
+        public string UpdateGatePass([FromBody] IEnumerable<GatePassControl> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.UpdateGatePass(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+        #endregion Gatepass
 
 
         #endregion

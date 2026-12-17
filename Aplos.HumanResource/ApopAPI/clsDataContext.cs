@@ -15894,6 +15894,163 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
             }
         }
 
+
+
+        #region Gatepass
+
+        public string SaveGatePass(
+    IEnumerable<GatePassControl> DataToSave)
+        {
+            try
+            {
+                if (DataToSave == null)
+                    throw new ArgumentNullException(
+                        nameof(DataToSave), "Gate Pass data is null.");
+
+                List<GatePassControl> items = DataToSave.ToList();
+
+                if (items.Count == 0)
+                    return "";
+
+                string tableName = "[MST].[EmployeeGatePass]";
+
+                ConnectionManager.DAL.ConManager con =
+                    new ConnectionManager.DAL.ConManager("1");
+
+                // ------------------------------------------
+                // 1. Prepare ToolIssueControl Dataset
+                // ------------------------------------------
+
+                DataSet dsMaster;
+
+                con.OpenDataSetThroughAdapter(
+                    "SELECT * FROM " + tableName + " WHERE 1=2",
+                    out dsMaster,
+                    false,
+                    "1");
+
+                if (dsMaster.Tables.Count == 0)
+                    throw new Exception("EmployeeGatePass table not found.");
+
+                foreach (GatePassControl item in items)
+                {
+                    if (string.IsNullOrWhiteSpace(item.GatePassReasonMasterId))
+                        throw new Exception("EmployeeGatePass is required.");
+
+                    DataRow dr = dsMaster.Tables[0].NewRow();
+
+                    // Id is IDENTITY, so do not assign it.
+
+                    dr["DateTime"] = DateTime.Now;
+                    dr["EmployeeId"] = item.EmployeeId.Trim();
+                    dr["GatePassReasonMasterId"] = item.GatePassReasonMasterId.Trim();
+                    dr["Remark"] = item.Remark.Trim();
+                    dr["SanctionBy"] = item.SanctionBy.Trim();
+                    dr["From"] = item.From.Trim();
+                    dr["To"] = item.To.Trim();
+                    dr["WorkAffected"] = item.WorkAffected.Trim();
+                    dr["AddedFromIP"] = ":01";
+
+                    dr["AddedBy"] = item.AddedBy ?? "";
+                    dr["AddedDate"] = DateTime.Now;
+
+
+                    dsMaster.Tables[0].Rows.Add(dr);
+                }
+
+                // Save issue records.
+                clsStaticInfo info = new clsStaticInfo();
+
+                info.SaveDataSets(dsMaster);
+
+                return "Employee GatePass successfully.";
+            }
+            catch (Exception)
+            {
+                throw;
+            }
+        }
+
+
+
+
+        public string UpdateGatePass(
+            IEnumerable<GatePassControl> DataToSave)
+        {
+            try
+            {
+                if (DataToSave == null)
+                    throw new ArgumentNullException(
+                        nameof(DataToSave), "Gate Pass data is null.");
+
+                List<GatePassControl> items = DataToSave.ToList();
+
+                if (items.Count == 0)
+                    return "";
+
+                string tableName = "[MST].[EmployeeGatePass]";
+
+                ConnectionManager.DAL.ConManager con =
+                    new ConnectionManager.DAL.ConManager("1");
+
+                DataSet dsMaster;
+
+                con.OpenDataSetThroughAdapter(
+                    "SELECT * FROM " + tableName + " WHERE 1=2",
+                    out dsMaster,
+                    false,
+                    "1");
+
+                if (dsMaster.Tables.Count == 0)
+                    throw new Exception("EmployeeGatePass table not found.");
+
+                foreach (GatePassControl item in items)
+                {
+                    if (string.IsNullOrWhiteSpace(item.Id))
+                        throw new Exception("Gate Pass Id is required.");
+
+                    if (string.IsNullOrWhiteSpace(item.UpdateType))
+                        throw new Exception("Update Type is required.");
+
+                    DataRow dr = dsMaster.Tables[0].NewRow();
+
+                    dr["Id"] = item.Id;
+
+                    if (item.UpdateType.ToUpper() == "OUT")
+                    {
+                        dr["ActualOuttime"] = DateTime.Now;
+                        dr["SecurityRemark"] = item.SecurityRemark ?? "";
+                        dr["UpdatedBy"] = item.UpdatedBy ?? "";
+                        dr["Updatedate"] = DateTime.Now;
+                    }
+                    else if (item.UpdateType.ToUpper() == "IN")
+                    {
+                        dr["ActualIntime"] = DateTime.Now;
+                    }
+                    else
+                    {
+                        throw new Exception(
+                            "Invalid Update Type. Use OUT or IN.");
+                    }
+
+                    dsMaster.Tables[0].Rows.Add(dr);
+                }
+
+                clsStaticInfo info = new clsStaticInfo();
+
+                info.SaveDataSets(dsMaster);
+
+                return "Employee GatePass successfully updated.";
+            }
+            catch (Exception)
+            {
+                throw;
+            }
+        }
+
+
+        #endregion Gatepass
+
         #endregion
 
     }
@@ -18152,6 +18309,30 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
         public string AddedFromIP { get; set; }
         public string UpdatedBy { get; set; }
         public string UpdatedDate { get; set; }
+
+    }
+
+
+    public class GatePassControl
+    {
+        public string Id { get; set; }
+        public string DateTime { get; set; }
+        public string EmployeeId { get; set; }
+        public string GatePassReasonMasterId { get; set; }
+        public string Remark { get; set; }
+        public string SanctionBy { get; set; }
+        public string From { get; set; }
+        public string To { get; set; }
+        public string ActualOutTime { get; set; }
+        public string SecurityRemark { get; set; }
+        public string AddedBy { get; set; }
+        public string AddedDate { get; set; }
+        public string AddedFromIP { get; set; }
+        public string UpdatedBy { get; set; }
+        public string UpdatedDate { get; set; }
+        public string ActualInTime { get; set; }
+        public string WorkAffected { get; set; }
+        public string UpdateType { get; set; }
 
     }
 
