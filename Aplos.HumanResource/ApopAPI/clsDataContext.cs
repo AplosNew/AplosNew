@@ -15973,9 +15973,96 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
 
 
-
-
         public string UpdateGatePass(
+    IEnumerable<GatePassControl> DataToUpdate,
+    string UpdateType)
+        {
+            try
+            {
+                if (DataToUpdate == null)
+                    throw new ArgumentNullException(
+                        nameof(DataToUpdate),
+                        "EmployeeGatePass data is null.");
+
+                List<GatePassControl> items = DataToUpdate.ToList();
+
+                if (items.Count == 0)
+                    return "";
+
+                if (UpdateType != "OUT" && UpdateType != "IN")
+                    throw new Exception("Invalid UpdateType.");
+
+                string tableName = "[MST].[EmployeeGatePass]";
+
+                ConnectionManager.DAL.ConManager con =
+                    new ConnectionManager.DAL.ConManager("1");
+
+                DataSet dsMaster;
+
+                con.OpenDataSetThroughAdapter(
+                    "SELECT * FROM " + tableName + " ",
+                    out dsMaster,
+                    false,
+                    "1");
+
+                if (dsMaster == null || dsMaster.Tables.Count == 0)
+                    throw new Exception("EmployeeGatePass table not found.");
+
+                DataTable dt = dsMaster.Tables[0];
+
+                int updatedCount = 0;
+
+                foreach (GatePassControl item in items)
+                {
+                    if (string.IsNullOrWhiteSpace(item.Id))
+                        throw new Exception("Id is required.");
+
+                    // Find existing open machine issues
+                    DataRow[] existingRows = dt.Select(
+                        "Id = '" +
+                        item.Id.Replace("'", "''") + "'");
+
+                    if (existingRows.Length == 0)
+                        continue;
+
+                    foreach (DataRow dr in existingRows)
+                    {
+                        if (UpdateType == "OUT")
+                        {
+                            // Update Responsible Person
+                            dr["ActualOuttime"] = DateTime.Now;
+                            dr["SecurityRemark"] = item.SecurityRemark ?? "";
+                            dr["UpdatedBy"] = item.UpdatedBy ?? "";
+                            dr["Updatedate"] = DateTime.Now;
+                        }
+                        else if (UpdateType == "IN")
+                        {
+                            dr["ActualIntime"] = DateTime.Now;
+                        }
+
+                        updatedCount++;
+                    }
+                }
+
+                if (updatedCount == 0)
+                    return "No open EmployeeGatePass found for the selected Employee.";
+
+                clsStaticInfo info = new clsStaticInfo();
+
+                info.SaveDataSets(dsMaster);
+
+                return "Employee GatePass successfully updated.";
+            }
+            catch (Exception ex)
+            {
+                throw new Exception(
+                    "UpdateEmployeeGatePass failed: " + ex.Message, ex);
+            }
+        }
+
+
+
+        /*public string UpdateGatePass(
             IEnumerable<GatePassControl> DataToSave)
         {
             try
@@ -16063,7 +16150,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
             {
                 throw;
             }
-        }
+        }*/
 
 
 

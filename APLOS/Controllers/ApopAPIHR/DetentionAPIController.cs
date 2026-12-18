@@ -4244,11 +4244,11 @@ where Convert(Date,Egp.AddedDate) = Convert(Date,GetDate()) and  Egp.AddedBy = '
         }
 
         [HttpPost]
-        public string UpdateGatePass([FromBody] IEnumerable<GatePassControl> DataToSave)
+        public string UpdateGatePass([FromBody] IEnumerable<GatePassControl> DataToSave, string UpdateType)
         {
             try
             {
-                string Id = clsData.UpdateGatePass(DataToSave);
+                string Id = clsData.UpdateGatePass(DataToSave, UpdateType);
                 return Id;
             }
             catch (Exception ex)
