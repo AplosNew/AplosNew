@@ -544,9 +544,9 @@ LEFT JOIN hkp.MachineCategory SD ON SD.Id=TT.MachineCategoryId) AS TEMP WHERE " 
             {
                 DataSet dsMaster;
                 ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
-                con.OpenDataSetThroughAdapter("select * from " + TableName1 + " where Category='" + data["Category"] + "' AND  Id<>'" + data["Id"] + "'", out dsMaster, false, "1");
-                if (dsMaster.Tables[0].Rows.Count > 0)
-                    throw new Exception("Same Category already exists!!!");
+                //con.OpenDataSetThroughAdapter("select * from " + TableName1 + " where Category='" + data["Category"] + "' AND  Id<>'" + data["Id"] + "'", out dsMaster, false, "1");
+                //if (dsMaster.Tables[0].Rows.Count > 0)
+                //    throw new Exception("Same Category already exists!!!");
 
                 con.OpenDataSetThroughAdapter("select * from " + TableName1 + " where UserName='" + data["UserName"] + "' AND  Id<>'" + data["Id"] + "'", out dsMaster, false, "1");
                 if (dsMaster.Tables[0].Rows.Count > 0)
@@ -636,9 +636,10 @@ LEFT JOIN dbo.EmployeeInformation EI ON EI.SystemId=IM.ResponsiblePersonId ";
             try
             {
                 DataSet dsMaster;
-                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1"); con.OpenDataSetThroughAdapter("select * from " + TableName2 + " where ToolMasterId='" + data["ToolMasterId"] + "' AND  Id<>'" + data["Id"] + "'", out dsMaster, false, "1");
-                if (dsMaster.Tables[0].Rows.Count > 0)
-                    throw new Exception("Same Tool Master already exists!!!");
+                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1"); 
+                //con.OpenDataSetThroughAdapter("select * from " + TableName2 + " where ToolMasterId='" + data["ToolMasterId"] + "' AND  Id<>'" + data["Id"] + "'", out dsMaster, false, "1");
+                //if (dsMaster.Tables[0].Rows.Count > 0)
+                //    throw new Exception("Same Tool Master already exists!!!");
                 con.OpenDataSetThroughAdapter("select * from " + TableName2 + " where Id='" + data["Id"] + "'", out dsMaster, false, "1");
 
                 string _Id = "";
