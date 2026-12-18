@@ -172,7 +172,8 @@ function employeeInformationController(addressService, fileReader, cboService, c
         IsOutSider: false,
         EmpCodeType: null,
         CasteId: null,
-        IsGlobalEmployee: false
+        IsGlobalEmployee: false,
+        Relation: null
 
     };
     $scope.employeeNew = Object.assign({}, $scope.model);
