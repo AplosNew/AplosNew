@@ -5367,7 +5367,7 @@ ORDER BY P.SortOrder";
 
             const float cellPadding = 4f;
             const float qrSize = 95f;
-            const float textFontSize = 14f;
+            const float textFontSize = 8f;
             const float textLineHeight = textFontSize + 3f;
             float pageWidth = cellPadding + qrSize + cellPadding;   // content-sized width
             
@@ -5479,7 +5479,7 @@ ORDER BY P.SortOrder";
 
             const float cellPadding = 4f;
             const float qrSize = 95f;
-            const float textFontSize = 14f;
+            const float textFontSize = 8f;
             const float textLineHeight = textFontSize + 3f;
             float pageWidth = cellPadding + qrSize + cellPadding;   // content-sized width
 
