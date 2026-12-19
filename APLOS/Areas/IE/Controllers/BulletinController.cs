@@ -9,6 +9,7 @@ using Library.Model.Enums;
 using Library.Model.IE;
 using Library.Security.Core;
 using Library.Service.Helpers;
+using Library.Service.HumanResources;
 using Library.Service.IEnumerable;
 using Library.Service.Machines;
 using Library.Service.Materials;
@@ -405,7 +406,7 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             try
             {
                 var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
-                var workbook = DailyBulletinManpowerReport(out string reportFileName, identity.Name, reportDate,identity.PlantId);
+                var workbook = DailyBulletinManpowerReport(out string reportFileName, identity.Name, reportDate, identity.PlantId);
                 switch (reportFormat)
                 {
                     case ReportFormat.Pdf:
@@ -423,7 +424,6 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
                 throw ex;
             }
         }
-
         // =====================================================================================
         //  Daily Bulletin Manpower Report  (Manpower Summary + নিচের সামারি অংশ)
         //  - উপরের অংশ (হেডার, লাইন ডাটা, Total) আগের মতোই আছে, শুধু totalRow ধরে রাখা হয়েছে।
@@ -464,8 +464,10 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             const int cBOp = 6, cBHp = 7, cReq = 8;
             const int cPOp = 9, cPHp = 10, cPTot = 11;
             const int cSOp = 12, cSHp = 13;
-            const int cAch = 14, cYes = 15, cWh1 = 16, cToday = 17;
-            const int cAlloc = 18;   // CHANGED (০৯-ডিসেম্বর): দ্বিতীয় Working hour কলাম (cWh2) বাদ
+            // CHANGED (১৯-ডিসেম্বর): Target & achievement -> Yesterday (Achieve, Comited Tgt, WH, 5-7, 2) + Today (Focus Target, WH)
+            const int cAch = 14, cYes = 15, cWh1 = 16, c57 = 17, c2 = 18;   // Yesterday
+            const int cToday = 19, cWh2 = 20;                                // Today
+            const int cAlloc = 21;
             const int colLast = cAlloc;
 
             const int hdr1 = 4, hdr2 = 5;
@@ -496,12 +498,12 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             group(cPOp, cPHp, "Present M/P", new[] { "Op", "Hp" });
             single(cPTot, "Total present", 9);
             group(cSOp, cSHp, "Short/Excess", new[] { "Op", "Hp" });
-            reportUtility.SetHeaderText(ref sheet, hdr1, cAch, "Target & achievement", 9);
-            sheet.Range[hdr1, cAch, hdr1, cToday].Merge();
-            reportUtility.SetHeaderText(ref sheet, hdr2, cAch, "Achieve", 9);
-            reportUtility.SetHeaderText(ref sheet, hdr2, cYes, "Yesterday committed tgt", 11);
-            reportUtility.SetHeaderText(ref sheet, hdr2, cWh1, "Working hour", 8);
-            reportUtility.SetHeaderText(ref sheet, hdr2, cToday, "Today focus target", 10);
+            // CHANGED (১৯-ডিসেম্বর): Yesterday ও Today দুটো আলাদা গ্রুপ
+            group(cAch, c2, "Yesterday", new[] { "Achieve", "Comited Tgt.", "WH", "5-7", "2" });
+            group(cToday, cWh2, "Today", new[] { "Focus Target", "WH" });
+            sheet.SetColumnWidth(cAch, 9);
+            sheet.SetColumnWidth(cYes, 9);
+            sheet.SetColumnWidth(cToday, 9);
             single(cAlloc, "Allocate (Excess)", 22);
 
             var hdrRange = sheet.Range[hdr1, 1, hdr2, colLast];
@@ -544,7 +546,10 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
                     reportUtility.SetText(ref sheet, row, cAch, DbmToD(r["Achieve"]));
                     reportUtility.SetText(ref sheet, row, cYes, DbmToD(r["YesterdayCommittedTarget"]));
                     reportUtility.SetText(ref sheet, row, cWh1, DbmToD(r["WorkingHour"]));
+                    reportUtility.SetText(ref sheet, row, c57, DbmToD(r["Yesterday_5_7"]));      // NEW: DBM.[5To7]
+                    reportUtility.SetText(ref sheet, row, c2, DbmToD(r["Yesterday_2"]));         // NEW: DBM.[2]
                     reportUtility.SetText(ref sheet, row, cToday, DbmToD(r["TodayForecastTarget"]));
+                    reportUtility.SetText(ref sheet, row, cWh2, DbmToD(r["TodayWorkingHour"])); // NEW: Today WH
                     reportUtility.SetText(ref sheet, row, cAlloc, r["Allocate_Excess"].ToString());
 
                     sheet.Range[row, 1, row, colLast].BorderInside(ExcelLineStyle.Hair);
@@ -572,7 +577,8 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
             fmt(cBOp, "0.0"); fmt(cReq, "0.0"); fmt(cPOp, "0.0"); fmt(cPTot, "0.0"); fmt(cSOp, "0.0");
             fmt(cBHp, "General"); fmt(cPHp, "General"); fmt(cSHp, "General");
             fmt(cAch, "0"); fmt(cYes, "0"); fmt(cToday, "0");
-            sheet.Range[hdr2 + 1, cDays, dataEnd, cToday].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+            fmt(c57, "0"); fmt(c2, "0");                        // NEW
+            sheet.Range[hdr2 + 1, cDays, dataEnd, cWh2].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
             sheet.Range[hdr2 + 1, cLine, dataEnd, cStyle].CellStyle.Font.Bold = true;
 
             sheet.UsedRange.CellStyle.Font.Size = 9;
@@ -612,7 +618,7 @@ LEFT JOIN DBO.ProducitonBulletinCalculation PDC ON PDC.Id = DBM.ProducitonBullet
         {
             // মেইন টেবিলের একই কলাম নম্বর
             const int cBOp = 6, cBHp = 7, cReq = 8, cPOp = 9, cPHp = 10, cPTot = 11;
-            const int cSOp = 12, cSHp = 13, cAch = 14, cYes = 15, cToday = 17;
+            const int cSOp = 12, cSHp = 13, cAch = 14, cYes = 15, cToday = 19;   // CHANGED (১৯-ডিসেম্বর): cToday 17 -> 19
 
             int sectionStart = row;
 
@@ -1256,7 +1262,10 @@ SELECT
     ,Achieve                  = ISNULL(DBM.Achieve, 0)
     ,YesterdayCommittedTarget = ISNULL(DBM.YesterdayCommittedTarget, 0)
     ,WorkingHour              = ISNULL(DBM.WorkingHour, 0)
+    ,Yesterday_5_7            = ISNULL(DBM.[5To7], 0)         -- NEW
+    ,Yesterday_2              = ISNULL(DBM.[2], 0)            -- NEW
     ,TodayForecastTarget      = ISNULL(DBM.TodayForecastTarget, 0)
+    ,TodayWorkingHour         = ISNULL(DBM.WorkingHour, 0)    -- NEW: Today WH (আলাদা কলাম নেই, তাই একই WorkingHour)
     ,Allocate_Excess          = ''
     ,DBM.TargetDate
     ,DBM.StyleNo
@@ -1321,7 +1330,6 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
             // Sewing Mp Total Summery (যেগুলো ফর্মুলা দিয়ে আসে না)
             public double SummaryCutting, SummaryPad, SummaryMedical, SummaryAlterRepair, SummaryLeave, SummaryHr;
         }
-
 
         // =====================================================================================
         //  DailyBulletinManpower MVC কন্ট্রোলারে এই অ্যাকশনটা যোগ করো
@@ -1846,7 +1854,7 @@ FROM (
         SUM(ISNULL(DT.Achieve,0)*ISNULL(PBC.TotalSPT,0)) ProduceMinute,
         SUM(ISNULL(DT.WorkingHour,0)*60) WorkingHour,
         SUM(ISNULL(DT.TodayForecastTarget,0)) TargetQty,
-        SUM(ISNULL((ISNULL(DT.Operator,0)+ISNULL(DT.Helper,0))*(DT.WorkingHour*60),0)) AvailableMinute,
+        SUM(ISNULL((ISNULL(DT.Operator,0)+ISNULL(DT.Helper,0))*(DT.WorkingHour*60),0))+(ISNULL(DT.5To7,0)*2*60)+(ISNULL(DT.2,0)*2*60) AvailableMinute,
         PartyName = REPLACE(REPLACE(STUFF((SELECT DISTINCT ','+P.UserName FROM hkp.Party P
                         LEFT JOIN  trn.MasterOrder XMOI ON P.Id=XMOI.PartyId
                         INNER JOIN trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id
@@ -1874,6 +1882,7 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
 
         #endregion
 
+        #region Daily Manpower Absenteeism
         #region Daily Manpower Absenteeism
 
         // =====================================================================================
@@ -1935,7 +1944,7 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
         //    Q  From Required +/-    = O-J
         //    R  Finishing Required MP= ডিফল্ট 170 (UI থেকে বদলানো যায়, Excel এও এডিট করা যায়)
         //    X  Average Fty Absent % = (I+P+W)/3
-        //    Y..AG Production (Target / Achi. / +/-) = ম্যানুয়াল এন্ট্রির জন্য ফাঁকা, +/- = Achi - Target (লাইভ)
+        //    Y..AG Production Target / Achi. = dbo.DailyAbsenteeismTargetAchieve (TargetDate ধরে), +/- = Target - Achi (লাইভ)
         //
         //  যে দিনে ফ্যাক্টরিতে কোনো Present/Late নেই (ছুটির দিন / অ্যাটেনডেন্স প্রসেস হয়নি / ভবিষ্যতের দিন),
         //  সেই রোর ডাটা কলাম ফাঁকা থাকে। শুক্রবার Day কলাম লাল।
@@ -1970,7 +1979,7 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
         //    Q  From Required +/-    = O-J
         //    R  Finishing Required MP= ডিফল্ট 170 (UI থেকে বদলানো যায়, Excel এও এডিট করা যায়)
         //    X  Average Fty Absent % = (I+P+W)/3
-        //    Y..AG Production (Target / Achi. / +/-) = ম্যানুয়াল এন্ট্রির জন্য ফাঁকা, +/- = Achi - Target (লাইভ)
+        //    Y..AG Production Target / Achi. = dbo.DailyAbsenteeismTargetAchieve (TargetDate ধরে), +/- = Target - Achi (লাইভ)
         //
         //  যে দিনে ফ্যাক্টরিতে কোনো Present/Late নেই (ছুটির দিন / অ্যাটেনডেন্স প্রসেস হয়নি / ভবিষ্যতের দিন),
         //  সেই রোর ডাটা কলাম ফাঁকা থাকে। শুক্রবার Day কলাম লাল।
@@ -2003,6 +2012,8 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
             public double TtlOnRoll, TtlPresentLate;
             public MarSection Cutting = new MarSection(), Sewing = new MarSection(), Finishing = new MarSection();
             public double? SewingRequired;
+            // Production Target / Achieve (dbo.DailyAbsenteeismTargetAchieve)
+            public double? CutTarget, CutAchieve, SewTarget, SewAchieve, FinTarget, FinAchieve;
         }
 
         public IWorkbook MonthlyAbsenteeismReport(out string reportFileName, string companyName, string companyGroupId, string companyId, string plantId, DateTime anyDateOfMonth,
@@ -2218,9 +2229,19 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
 
                 sheet.Range[row, MarAvgAbsPct].Formula = "=IFERROR((" + A(row, MarCutAbsPct) + "+" + A(row, MarSewAbsPct) + "+" + A(row, MarFinAbsPct) + ")/3,\"\")";
 
-                // Production +/- = Achi - Target (দুটোই থাকলে)
+                // ---- Production Target / Achi. : dbo.DailyAbsenteeismTargetAchieve (TargetDate ধরে) ----
+                MarDayData prod;
+                if (days.TryGetValue(d.Date, out prod))
+                {
+                    Action<int, double?> setNum = (c, v) => { if (v.HasValue) sheet.Range[row, c].Number = v.Value; };
+                    setNum(MarProdCutTarget, prod.CutTarget); setNum(MarProdCutAchi, prod.CutAchieve);
+                    setNum(MarProdSewTarget, prod.SewTarget); setNum(MarProdSewAchi, prod.SewAchieve);
+                    setNum(MarProdFinTarget, prod.FinTarget); setNum(MarProdFinAchi, prod.FinAchieve);
+                }
+
+                // Production +/- = Target - Achi (দুটোই থাকলে, লাইভ ফর্মুলা)
                 foreach (var t in new[] { MarProdCutTarget, MarProdSewTarget, MarProdFinTarget })
-                    sheet.Range[row, t + 2].Formula = "=IF(OR(" + A(row, t) + "=\"\"," + A(row, t + 1) + "=\"\"),\"\"," + A(row, t + 1) + "-" + A(row, t) + ")";
+                    sheet.Range[row, t + 2].Formula = "=IF(OR(" + A(row, t) + "=\"\"," + A(row, t + 1) + "=\"\"),\"\"," + A(row, t) + "-" + A(row, t + 1) + ")";
             }
             int lastDataRow = row - 1;
 
@@ -2355,12 +2376,43 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
                 if (!result.TryGetValue(date, out day)) { day = new MarDayData(); result[date] = day; }
                 day.SewingRequired = D(r["RequiredManPower"]);
             }
+
+            // Production Target / Achieve = dbo.DailyAbsenteeismTargetAchieve (TargetDate অনুযায়ী)
+            Func<object, double?> N = v => v == null || v == DBNull.Value ? (double?)null : Convert.ToDouble(v);
+            var dtProd = GetMonthlyTargetAchieveSQL(fromDate, toDate);
+            foreach (DataRow r in dtProd.Rows)
+            {
+                var date = Convert.ToDateTime(r["TargetDate"]).Date;
+                MarDayData day;
+                if (!result.TryGetValue(date, out day)) { day = new MarDayData(); result[date] = day; }
+                day.CutTarget = N(r["CuttingTarget"]); day.CutAchieve = N(r["CuttingAchieve"]);
+                day.SewTarget = N(r["SewingTarget"]); day.SewAchieve = N(r["SewingAchieve"]);
+                day.FinTarget = N(r["FinishingTarget"]); day.FinAchieve = N(r["FinishingAchieve"]);
+            }
             return result;
         }
 
-       
 
 
+
+
+        // NEW: মাসের Production Target / Achieve (একই তারিখে একাধিক রো থাকলে যোগ হবে)
+        private DataTable GetMonthlyTargetAchieveSQL(DateTime fromDate, DateTime toDate)
+        {
+            var cmdText = @"DECLARE @fromDate DATE = '" + fromDate.ToString("yyyyMMdd") + @"'
+       ,@toDate   DATE = '" + toDate.ToString("yyyyMMdd") + @"';
+SELECT TargetDate       = CAST(T.TargetDate AS DATE)
+      ,CuttingTarget    = SUM(T.CuttingTarget)
+      ,CuttingAchieve   = SUM(T.CuttingAchieve)
+      ,SewingTarget     = SUM(T.SewingTarget)
+      ,SewingAchieve    = SUM(T.SewingAchieve)
+      ,FinishingTarget  = SUM(T.FinishingTarget)
+      ,FinishingAchieve = SUM(T.FinishingAchieve)
+FROM [dbo].[DailyAbsenteeismTargetAchieve] T
+WHERE CAST(T.TargetDate AS DATE) BETWEEN @fromDate AND @toDate
+GROUP BY CAST(T.TargetDate AS DATE);";
+            return _sqlRepository.GetDataTable(cmdText);
+        }
 
         // ASSUMED (যাচাই করো): Sewing Required MP = DailyBulletinManpower.RequiredManPower এর দিন-ওয়াইজ যোগফল।
         // টেবিলে PlantId থাকলে WHERE এ প্লান্ট ফিল্টার যোগ করো।
@@ -2719,6 +2771,110 @@ DROP TABLE #Dates; DROP TABLE #OnRoll; DROP TABLE #Attn; DROP TABLE #AttnSum;";
 
         }//End Function
 
+
+        #endregion
+
+        #endregion
+
+        #region DailyAbsenteeismTargetAchieve
+        // =====================================================================================
+        //  DailyBulletinManpower MVC কন্ট্রোলারে এই দুটো অ্যাকশন যোগ করো
+        //  JS থেকে:
+        //    GET  {path}GetAbsenteeismTargetAchieve?targetDate=15-Dec-2026   -> ওই তারিখের রো (না থাকলে null)
+        //    POST {path}SaveAbsenteeismTargetAchieve  (Dictionary)          -> তারিখ থাকলে Update, না থাকলে Insert
+        //  TryParseReportDate, AddNewRow, EditRow আগে থেকেই কন্ট্রোলারে আছে।
+        //  Id = BIGINT IDENTITY, তাই clsGenID ব্যবহার করা হয়নি।
+        //  (AddNewRow/EditRow না থাকলে housekeeping কন্ট্রোলার থেকে কপি করে নিও।)
+        // =====================================================================================
+
+        private static readonly string[] _absTargetColumns =
+        {
+            "CuttingTarget", "CuttingAchieve",
+            "FinishingTarget", "FinishingAchieve",
+            "SewingTarget", "SewingAchieve"
+        };
+
+        [HttpGet, Authorize]
+        public JsonResult GetAbsenteeismTargetAchieve(string targetDate)
+        {
+            DateTime dDate;
+            if (!TryParseReportDate(targetDate, out dDate))
+                return Json(new { Error = true, Message = "Invalid Date." }, JsonRequestBehavior.AllowGet);
+
+            string sql = @"SELECT Id, CONVERT(varchar(11), TargetDate, 106) TargetDate,
+                                  CuttingTarget, CuttingAchieve, FinishingTarget, FinishingAchieve, SewingTarget, SewingAchieve
+                           FROM dbo.DailyAbsenteeismTargetAchieve
+                           WHERE TargetDate = '" + dDate.ToString("yyyy-MM-dd") + "'";
+
+            return Json(new { Error = false, Data = _sqlRepository.GetDataCollection(sql, null) }, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost, Authorize]
+        public JsonResult SaveAbsenteeismTargetAchieve(Dictionary<string, object> data)
+        {
+            try
+            {
+                if (data == null || !data.ContainsKey("TargetDate") || data["TargetDate"] == null)
+                    throw new Exception("Date is required.");
+
+                DateTime dDate;
+                if (!TryParseReportDate(data["TargetDate"].ToString(), out dDate))
+                    throw new Exception("Invalid Date.");
+
+                // শুধু দরকারি কলামগুলো রাখি, ফাঁকা ঘর হলে NULL
+                var row = new Dictionary<string, object>();
+                row["TargetDate"] = dDate.Date;
+                foreach (string col in _absTargetColumns)
+                {
+                    object v = data.ContainsKey(col) ? data[col] : null;
+                    decimal d;
+                    if (v == null || string.IsNullOrWhiteSpace(v.ToString()))
+                        row[col] = DBNull.Value;
+                    else if (decimal.TryParse(v.ToString(), out d))
+                        row[col] = d;
+                    else
+                        throw new Exception(col + " must be a number.");
+                }
+
+                string smg;
+                DataSet dsMaster;
+                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
+
+                // Id দিয়ে না, তারিখ দিয়ে খুঁজি -> একটা তারিখে সবসময় একটাই রো
+                con.OpenDataSetThroughAdapter("SELECT * FROM dbo.DailyAbsenteeismTargetAchieve WHERE TargetDate='" + dDate.ToString("yyyy-MM-dd") + "'",
+                                              out dsMaster, false, "1");
+
+                if (dsMaster.Tables[0].Rows.Count == 0)
+                {
+                    // Id = BIGINT IDENTITY, তাই Id সেট করি না, ডাটাবেজ নিজেই দেবে
+                    AddNewRow(dsMaster.Tables[0], row);
+                    smg = AplosMessage.Insert;
+                }
+                else
+                {
+                    EditRow(dsMaster.Tables[0].Rows[0], row);
+                    smg = AplosMessage.Updated;
+                }
+
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(dsMaster);
+
+                // সেভের পর নতুন/পুরনো Id টা ফেরত পাঠাই
+                DataSet dsId;
+                con.OpenDataSetThroughAdapter("SELECT Id FROM dbo.DailyAbsenteeismTargetAchieve WHERE TargetDate='" + dDate.ToString("yyyy-MM-dd") + "'",
+                                              out dsId, false, "1");
+                row["Id"] = dsId.Tables[0].Rows.Count > 0 ? (object)Convert.ToInt64(dsId.Tables[0].Rows[0]["Id"]) : null;
+                row["TargetDate"] = dDate.ToString("dd-MMM-yyyy");
+                foreach (string col in _absTargetColumns)
+                    if (row[col] == DBNull.Value) row[col] = null;
+
+                return Json(new { Error = false, Data = row, Message = smg });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
 
         #endregion
     }
