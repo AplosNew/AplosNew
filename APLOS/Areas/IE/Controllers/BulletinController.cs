@@ -1758,11 +1758,11 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
             if (c.ShowNoOfDay) sheet.Range[firstData, c.NoOfDay, totalRow, c.NoOfDay].NumberFormat = "0";
             sheet.Range[firstData, c.Output, totalRow, c.Output].NumberFormat = "0";
             sheet.Range[firstData, c.SMV, totalRow, c.SMV].NumberFormat = "0.00";
-            sheet.Range[firstData, c.TargetQty, totalRow, c.TargetQty].NumberFormat = "0";
+            sheet.Range[firstData, c.TargetQty, totalRow, c.TargetQty].NumberFormat = "0.00";
             sheet.Range[firstData, c.MO, totalRow, c.MO].NumberFormat = "0.00";
-            sheet.Range[firstData, c.Cadre, totalRow, c.ProduceMinute].NumberFormat = "0";
+            sheet.Range[firstData, c.Cadre, totalRow, c.ProduceMinute].NumberFormat = "0.00";
             sheet.Range[firstData, c.WorkingHour, totalRow, c.AvailableMinute].NumberFormat = "0.00";
-            sheet.Range[firstData, c.McBreakdown, totalRow, c.LostValue].NumberFormat = "0";
+            sheet.Range[firstData, c.McBreakdown, totalRow, c.LostValue].NumberFormat = "0.00";
             sheet.Range[firstData, c.OverAllEff, totalRow, c.StandardEff].NumberFormat = "0.00%";
 
             // হেল্পার কলাম লুকানো
