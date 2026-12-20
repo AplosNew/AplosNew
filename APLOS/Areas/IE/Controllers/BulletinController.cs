@@ -1873,7 +1873,7 @@ FROM (
     LEFT JOIN trn.ProductionBulletinTemplate pb ON pbm.ProductionBulletinTemplateId = pb.Id
     LEFT JOIN trn.ProductionOrder PO ON PO.Id=pb.ProductionOrderId
     WHERE CAST(DT.TargetDate AS DATE) BETWEEN @fromDate AND @toDate
-    GROUP BY CAST(DT.TargetDate AS DATE), DT.StyleNo, ISNULL(DT.NoOfDays,0), PO.Id, pb.ProductionOrderId, DT.Line, ISNULL(DT.Operator,0), ISNULL(DT.Helper,0)
+    GROUP BY CAST(DT.TargetDate AS DATE), DT.StyleNo, ISNULL(DT.NoOfDays,0), PO.Id, pb.ProductionOrderId, DT.Line, ISNULL(DT.Operator,0), ISNULL(DT.Helper,0),ISNULL(DT.FiveToSeven,0),ISNULL(DT.Two,0)
 ) X
 ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
 
