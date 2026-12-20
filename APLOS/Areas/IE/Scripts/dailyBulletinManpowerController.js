@@ -21,7 +21,9 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
             Achieve: null,
             YesterdayCommittedTarget: null,
             WorkingHour: null,
-            TodayForecastTarget: null
+            TodayForecastTarget: null,
+            FiveToSeven: null,
+            Two: null
         };
     }
 
@@ -257,12 +259,12 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
         }
 
         var url = $scope.path + 'MonthlyAbsenteeismReport'
-            + '?month=' + encodeURIComponent($scope.absenteeism.Month)
-            + '&cuttingReqMp=' + encodeURIComponent($scope.absenteeism.CuttingReqMp || 60)
-            + '&finishingReqMp=' + encodeURIComponent($scope.absenteeism.FinishingReqMp || 170);
+            + '?month=' + encodeURIComponent($scope.absenteeism.Month);
+            
         $rootScope.report(url);
     };
 
+    
     // =====================================================================================
     //  DailyBulletinManpowerController.js -> কন্ট্রোলারের ভেতরে যোগ করো (ট্যাব ৪)
     //  কন্ট্রোলারের $inject এ "$http" না থাকলে যোগ করো।
@@ -272,9 +274,9 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
         return {
             Id: null,
             TargetDate: targetDate || null,
-            CuttingTarget: null, CuttingAchieve: null,
-            FinishingTarget: null, FinishingAchieve: null,
-            SewingTarget: null, SewingAchieve: null
+            CuttingTarget: null, CuttingAchieve: null, CuttingRequiredMP: null,
+            FinishingTarget: null, FinishingAchieve: null, FinishingRequiredMP: null,
+            SewingTarget: null, SewingAchieve: null, SewingRequiredMP: null
         };
     }
     $scope.absTarget = newAbsTarget();
@@ -320,7 +322,7 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
         $http({
             method: "POST",
             url: $scope.path + "SaveAbsenteeismTargetAchieve",
-            data: { data: $scope.absTarget} ,
+            data: { data: $scope.absTarget},
             dataType: "JSON"
         }).then(function (response) {
             if (response.data.Error === true) {
@@ -335,9 +337,32 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
         });
     };
 
+    // Delete: Get করে ডাটা আসার পর (Update মোডে) ওই তারিখের রো মুছে দেয়
+    $scope.DeleteAbsenteeismTargetAchieve = function () {
+        if (!$scope.absTarget.TargetDate || $scope.absTargetAction !== "Update") return;
+        if (!confirm("Are you sure you want to delete data of " + $scope.absTarget.TargetDate + "?")) return;
+
+        $http({
+            method: "POST",
+            url: $scope.path + "DeleteAbsenteeismTargetAchieve",
+            params: { targetDate: $scope.absTarget.TargetDate }
+        }).then(function (response) {
+            if (response.data.Error === true) {
+                ShowResult(response.data.Message, "failure");
+            } else {
+                ShowResult(response.data.Message, "success");
+                $scope.absTarget = newAbsTarget($scope.absTarget.TargetDate);
+                $scope.absTargetAction = "Save";
+            }
+        }, function () {
+            ShowResult(commonMessage.NetworkError, "failure");
+        });
+    };
+
     $scope.ClearAbsenteeismTargetAchieve = function () {
         $scope.absTarget = newAbsTarget();
         $scope.absTargetAction = "Save";
     };
+
 
 }

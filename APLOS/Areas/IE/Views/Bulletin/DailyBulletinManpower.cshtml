@@ -85,8 +85,8 @@
                                 <td><input type="text" class="form-control text-right" ng-model="x.Achieve" n-decimals="2" autocomplete="off"></td>
                                 <td><input type="text" class="form-control text-right" ng-model="x.YesterdayCommittedTarget" n-decimals="2" autocomplete="off"></td>
                                 <td><input type="text" class="form-control text-right" ng-model="x.WorkingHour" n-decimals="2" autocomplete="off"></td>
-                                <td><input type="text" class="form-control text-right" ng-model="x.5To7" n-decimals="2" autocomplete="off"></td>
-                                <td><input type="text" class="form-control text-right" ng-model="x.2" n-decimals="2" autocomplete="off"></td>
+                                <td><input type="text" class="form-control text-right" ng-model="x.FiveToSeven" n-decimals="2" autocomplete="off"></td>
+                                <td><input type="text" class="form-control text-right" ng-model="x.Two" n-decimals="2" autocomplete="off"></td>
                                 <td><input type="text" class="form-control text-right" ng-model="x.TodayForecastTarget" n-decimals="2" autocomplete="off"></td>
                                 <td class="text-right">
                                     <button ng-click="confirmRemoveRow($index)" class="btn btn-action tooltip-here" data-placement="top" title="Remove">
@@ -104,8 +104,8 @@
                                 <td class="text-right"><b>{{ detailList | sumByKey:'Achieve' | number:2 }}</b></td>
                                 <td class="text-right"><b>{{ detailList | sumByKey:'YesterdayCommittedTarget' | number:2 }}</b></td>
                                 <td class="text-right"><b>{{ detailList | sumByKey:'WorkingHour' | number:2 }}</b></td>
-                                <td class="text-right"><b>{{ detailList | sumByKey:'5To7' | number:2 }}</b></td>
-                                <td class="text-right"><b>{{ detailList | sumByKey:'2' | number:2 }}</b></td>
+                                <td class="text-right"><b>{{ detailList | sumByKey:'FiveToSeven' | number:2 }}</b></td>
+                                <td class="text-right"><b>{{ detailList | sumByKey:'Two' | number:2 }}</b></td>
                                 <td class="text-right"><b>{{ detailList | sumByKey:'TodayForecastTarget' | number:2 }}</b></td>
                                 <td></td>
                             </tr>
@@ -188,6 +188,12 @@
                                         <input type="text" name="CuttingAchieve" class="form-control text-right" ng-model="absTarget.CuttingAchieve" n-decimals="2" autocomplete="off" tabindex="34">
                                     </div>
                                 </div>
+                                <div class="form-group">
+                                    <label class="col-sm-4 control-label">Required MP</label>
+                                    <div class="col-sm-8">
+                                        <input type="text" name="CuttingRequiredMP" class="form-control text-right" ng-model="absTarget.CuttingRequiredMP" n-decimals="0" autocomplete="off" tabindex="35">
+                                    </div>
+                                </div>
                             </div>
                         </fieldset>
                     </div>
@@ -198,13 +204,19 @@
                                 <div class="form-group">
                                     <label class="col-sm-4 control-label">Target</label>
                                     <div class="col-sm-8">
-                                        <input type="text" name="FinishingTarget" class="form-control text-right" ng-model="absTarget.FinishingTarget" n-decimals="2" autocomplete="off" tabindex="35">
+                                        <input type="text" name="FinishingTarget" class="form-control text-right" ng-model="absTarget.FinishingTarget" n-decimals="2" autocomplete="off" tabindex="36">
                                     </div>
                                 </div>
                                 <div class="form-group">
                                     <label class="col-sm-4 control-label">Achieve</label>
                                     <div class="col-sm-8">
-                                        <input type="text" name="FinishingAchieve" class="form-control text-right" ng-model="absTarget.FinishingAchieve" n-decimals="2" autocomplete="off" tabindex="36">
+                                        <input type="text" name="FinishingAchieve" class="form-control text-right" ng-model="absTarget.FinishingAchieve" n-decimals="2" autocomplete="off" tabindex="37">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-sm-4 control-label">Required MP</label>
+                                    <div class="col-sm-8">
+                                        <input type="text" name="FinishingRequiredMP" class="form-control text-right" ng-model="absTarget.FinishingRequiredMP" n-decimals="0" autocomplete="off" tabindex="38">
                                     </div>
                                 </div>
                             </div>
@@ -217,13 +229,19 @@
                                 <div class="form-group">
                                     <label class="col-sm-4 control-label">Target</label>
                                     <div class="col-sm-8">
-                                        <input type="text" name="SewingTarget" class="form-control text-right" ng-model="absTarget.SewingTarget" n-decimals="2" autocomplete="off" tabindex="37">
+                                        <input type="text" name="SewingTarget" class="form-control text-right" ng-model="absTarget.SewingTarget" n-decimals="2" autocomplete="off" tabindex="39">
                                     </div>
                                 </div>
                                 <div class="form-group">
                                     <label class="col-sm-4 control-label">Achieve</label>
                                     <div class="col-sm-8">
-                                        <input type="text" name="SewingAchieve" class="form-control text-right" ng-model="absTarget.SewingAchieve" n-decimals="2" autocomplete="off" tabindex="38">
+                                        <input type="text" name="SewingAchieve" class="form-control text-right" ng-model="absTarget.SewingAchieve" n-decimals="2" autocomplete="off" tabindex="40">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-sm-4 control-label">Required MP</label>
+                                    <div class="col-sm-8">
+                                        <input type="text" name="SewingRequiredMP" class="form-control text-right" ng-model="absTarget.SewingRequiredMP" n-decimals="0" autocomplete="off" tabindex="41">
                                     </div>
                                 </div>
                             </div>
@@ -231,8 +249,9 @@
                     </div>
                 </div>
                 <div class="common-btn">
-                    <ul class="list-inline">
-                        <li><button ng-click="SaveAbsenteeismTargetAchieve();" class="btn" ng-disabled="!detailList.length" tabindex="2"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button></li>
+                    <ul class="list-inline text-right">
+                        <li><button ng-click="SaveAbsenteeismTargetAchieve();" class="btn" ng-disabled="!absTarget.TargetDate" tabindex="2"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button></li>
+                        <li ng-show="absTargetAction === 'Update'"><button ng-click="DeleteAbsenteeismTargetAchieve();" class="btn" tabindex="43"><i class="glyphicon glyphicon-trash"></i> Delete</button></li>
                         <li><button ng-click="ClearAbsenteeismTargetAchieve();" class="btn" tabindex="3"><i class="glyphicon glyphicon-refresh"></i> Clear</button></li>
                     </ul>
                 </div>
@@ -246,18 +265,7 @@
                         <input type="text" name="AbsMonth" ng-model="absenteeism.Month" datepicker class="form-control" required tabindex="21">
                     </div>
                 </div>
-                <div class="col-md-3">
-                    <div class="form-group">
-                        <label>Cutting Required MP</label>
-                        <input type="text" class="form-control text-right" ng-model="absenteeism.CuttingReqMp" n-decimals="0" autocomplete="off" tabindex="22">
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="form-group">
-                        <label>Finishing Required MP</label>
-                        <input type="text" class="form-control text-right" ng-model="absenteeism.FinishingReqMp" n-decimals="0" autocomplete="off" tabindex="23">
-                    </div>
-                </div>
+                
             </div>
             <div class="row">
                 <div class="col-md-12">

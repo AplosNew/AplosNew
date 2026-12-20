@@ -1262,8 +1262,8 @@ SELECT
     ,Achieve                  = ISNULL(DBM.Achieve, 0)
     ,YesterdayCommittedTarget = ISNULL(DBM.YesterdayCommittedTarget, 0)
     ,WorkingHour              = ISNULL(DBM.WorkingHour, 0)
-    ,Yesterday_5_7            = ISNULL(DBM.[5To7], 0)         -- NEW
-    ,Yesterday_2              = ISNULL(DBM.[2], 0)            -- NEW
+    ,Yesterday_5_7            = ISNULL(DBM.[FiveToSeven], 0)         -- NEW
+    ,Yesterday_2              = ISNULL(DBM.[Two], 0)            -- NEW
     ,TodayForecastTarget      = ISNULL(DBM.TodayForecastTarget, 0)
     ,TodayWorkingHour         = ISNULL(DBM.WorkingHour, 0)    -- NEW: Today WH (আলাদা কলাম নেই, তাই একই WorkingHour)
     ,Allocate_Excess          = ''
@@ -1854,7 +1854,7 @@ FROM (
         SUM(ISNULL(DT.Achieve,0)*ISNULL(PBC.TotalSPT,0)) ProduceMinute,
         SUM(ISNULL(DT.WorkingHour,0)*60) WorkingHour,
         SUM(ISNULL(DT.TodayForecastTarget,0)) TargetQty,
-        SUM(ISNULL((ISNULL(DT.Operator,0)+ISNULL(DT.Helper,0))*(DT.WorkingHour*60),0))+(ISNULL(DT.5To7,0)*2*60)+(ISNULL(DT.2,0)*2*60) AvailableMinute,
+        SUM(ISNULL((ISNULL(DT.Operator,0)+ISNULL(DT.Helper,0))*(DT.WorkingHour*60),0))+(ISNULL(DT.FiveToSeven,0)*2*60)+(ISNULL(DT.Two,0)*2*60) AvailableMinute,
         PartyName = REPLACE(REPLACE(STUFF((SELECT DISTINCT ','+P.UserName FROM hkp.Party P
                         LEFT JOIN  trn.MasterOrder XMOI ON P.Id=XMOI.PartyId
                         INNER JOIN trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id
@@ -1883,17 +1883,16 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
         #endregion
 
         #region Daily Manpower Absenteeism
-        #region Daily Manpower Absenteeism
 
         // =====================================================================================
         //  DailyBulletinManpower MVC কন্ট্রোলারে এই অ্যাকশনটা যোগ করো
-        //  JS থেকে: GET {path}MonthlyAbsenteeismReport?month=..&cuttingReqMp=60&finishingReqMp=170
+        //  JS থেকে: GET {path}MonthlyAbsenteeismReport?month=..   (আপডেট ২০-ডিসেম্বর: cuttingReqMp/finishingReqMp আর লাগে না)
         //  রিপোর্ট মেথড: MonthlyAbsenteeismReport(...)  (MonthlyAbsenteeismReport.cs)
         //  TryParseReportDate ও GetReportCompanyAndPlantName আগের Efficiency অ্যাকশনের সাথেই আছে।
         // =====================================================================================
 
         [HttpGet]
-        public ActionResult MonthlyAbsenteeismReport(string month, double? cuttingReqMp, double? finishingReqMp)
+        public ActionResult MonthlyAbsenteeismReport(string month)
         {
             DateTime dMonth;
             if (!TryParseReportDate(month, out dMonth))
@@ -1906,8 +1905,8 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
             // companyGroupId / companyId : GetDailyCustomizedGroupWiseSummarySql এর SQL এ এখন ব্যবহার হয় না।
             // R-1/R-2 রিপোর্টে যেটা পাঠাও, এখানেও সেটাই পাঠাতে পারো।
             string companyGroupId = "", companyId = "";
-            IWorkbook workbook = MonthlyAbsenteeismReport(out reportFileName, names.CompanyName, companyGroupId, companyId, identity.PlantId, dMonth,
-                                                                  cuttingReqMp ?? 60, finishingReqMp ?? 170);
+            // Required MP (Cutting / Sewing / Finishing) এখন dbo.DailyAbsenteeismTargetAchieve থেকে আসে
+            IWorkbook workbook = MonthlyAbsenteeismReport(out reportFileName, names.CompanyName, companyGroupId, companyId, identity.PlantId, dMonth);
 
             using (var ms = new MemoryStream())
             {
@@ -1932,7 +1931,7 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
         //    Cutting / Sewing / Finishing = Category 'Worker' + UserDefineGroup1 'Production'
         //                                   + UserDefineGroup2 (Section) = Cutting / Sewing / Finishing
         //                                   (Staff / Sub-Staff বাদ, এই ফিল্টার SQL এই করা)
-        //    D  Cutting Required MP  = ডিফল্ট 60 (UI থেকে বদলানো যায়, Excel এও এডিট করা যায়)
+        //    D/J/R Required MP       = dbo.DailyAbsenteeismTargetAchieve (Cutting/Sewing/FinishingRequiredMP), না থাকলে 0
         //    E/K/S On Roll           = SUM(OnRoleEmployee)
         //    F/L/T Absent            = SUM(TotalAbsentEmployee)
         //    G/U Leave+Maternity     = SUM(TotalLeaveEmployee) + SUM(totalMaternithyEmployee)
@@ -1940,11 +1939,9 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
         //    N  Sewing Maternity     = SUM(totalMaternithyEmployee)
         //    H = E-F-G,  O = K-L-M-N,  V = S-T-U        (Present Manpower, লাইভ ফর্মুলা)
         //    I = F/E,    P = L/K,      W = T/S          (Absent %, লাইভ ফর্মুলা)
-        //    J  Sewing Required MP   = ঐ দিনের DailyBulletinManpower.RequiredManPower এর যোগ (Manpower Bulletin)
         //    Q  From Required +/-    = O-J
-        //    R  Finishing Required MP= ডিফল্ট 170 (UI থেকে বদলানো যায়, Excel এও এডিট করা যায়)
         //    X  Average Fty Absent % = (I+P+W)/3
-        //    Y..AG Production Target / Achi. = dbo.DailyAbsenteeismTargetAchieve (TargetDate ধরে), +/- = Target - Achi (লাইভ)
+        //    Y..AG Production Target / Achi. = dbo.DailyAbsenteeismTargetAchieve (TargetDate ধরে), না থাকলে 0, +/- = Target - Achi (লাইভ)
         //
         //  যে দিনে ফ্যাক্টরিতে কোনো Present/Late নেই (ছুটির দিন / অ্যাটেনডেন্স প্রসেস হয়নি / ভবিষ্যতের দিন),
         //  সেই রোর ডাটা কলাম ফাঁকা থাকে। শুক্রবার Day কলাম লাল।
@@ -1967,7 +1964,7 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
         //              + UserDefineGroup2 (Section) = Cutting / Sewing / Finishing  -> R-2 এর সেকশন Subtotal
         //              R-2 এর মতোই:  Leave = TotalLeaveEmployee - totalMaternithyEmployee
         //                            Total Present = TotalPresentEmployee + TotalLateEmployee
-        //    D  Cutting Required MP  = ডিফল্ট 60 (UI থেকে বদলানো যায়, Excel এও এডিট করা যায়)
+        //    D/J/R Required MP       = dbo.DailyAbsenteeismTargetAchieve (Cutting/Sewing/FinishingRequiredMP), না থাকলে 0
         //    E/K/S On Roll           = R-2 OnRoll
         //    F/L/T Absent            = R-2 Absent
         //    G/U Leave+Maternity     = R-2 Leave + R-2 Maternity
@@ -1975,11 +1972,9 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
         //    N  Sewing Maternity     = R-2 Maternity
         //    H/O/V Present Manpower  = R-2 Total Present (Present + Late)
         //    I = F/E,    P = L/K,      W = T/S          (Absent %, লাইভ ফর্মুলা)
-        //    J  Sewing Required MP   = ঐ দিনের DailyBulletinManpower.RequiredManPower এর যোগ (Manpower Bulletin)
         //    Q  From Required +/-    = O-J
-        //    R  Finishing Required MP= ডিফল্ট 170 (UI থেকে বদলানো যায়, Excel এও এডিট করা যায়)
         //    X  Average Fty Absent % = (I+P+W)/3
-        //    Y..AG Production Target / Achi. = dbo.DailyAbsenteeismTargetAchieve (TargetDate ধরে), +/- = Target - Achi (লাইভ)
+        //    Y..AG Production Target / Achi. = dbo.DailyAbsenteeismTargetAchieve (TargetDate ধরে), না থাকলে 0, +/- = Target - Achi (লাইভ)
         //
         //  যে দিনে ফ্যাক্টরিতে কোনো Present/Late নেই (ছুটির দিন / অ্যাটেনডেন্স প্রসেস হয়নি / ভবিষ্যতের দিন),
         //  সেই রোর ডাটা কলাম ফাঁকা থাকে। শুক্রবার Day কলাম লাল।
@@ -2011,13 +2006,13 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
         {
             public double TtlOnRoll, TtlPresentLate;
             public MarSection Cutting = new MarSection(), Sewing = new MarSection(), Finishing = new MarSection();
-            public double? SewingRequired;
             // Production Target / Achieve (dbo.DailyAbsenteeismTargetAchieve)
             public double? CutTarget, CutAchieve, SewTarget, SewAchieve, FinTarget, FinAchieve;
+            // Required MP (dbo.DailyAbsenteeismTargetAchieve) - আপডেট ২০-ডিসেম্বর
+            public double? CutRequired, SewRequired, FinRequired;
         }
 
-        public IWorkbook MonthlyAbsenteeismReport(out string reportFileName, string companyName, string companyGroupId, string companyId, string plantId, DateTime anyDateOfMonth,
-                                                  double cuttingRequiredMp = 60, double finishingRequiredMp = 170)
+        public IWorkbook MonthlyAbsenteeismReport(out string reportFileName, string companyName, string companyGroupId, string companyId, string plantId, DateTime anyDateOfMonth)
         {
             var fromDate = new DateTime(anyDateOfMonth.Year, anyDateOfMonth.Month, 1);
             var toDate = fromDate.AddMonths(1).AddDays(-1);
@@ -2033,16 +2028,19 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
             var dataTo = toDate > DateTime.Today ? DateTime.Today : toDate;
             var days = dataTo >= fromDate ? GetMonthlyAbsenteeismData(fromDate, dataTo, companyGroupId, companyId, plantId) : new Dictionary<DateTime, MarDayData>();
 
+            // Required MP + Target / Achieve : dbo.DailyAbsenteeismTargetAchieve, পুরো মাস (ভবিষ্যতের দিনে এন্ট্রি থাকলেও আসবে)
+            LoadMonthlyTargetAchieve(days, fromDate, toDate);
+
             var sheet = workbook.Worksheets[0];
             sheet.Name = fromDate.ToString("MMM-yyyy");
-            BuildMonthlyAbsenteeismSheet(sheet, days, companyName, fromDate, toDate, cuttingRequiredMp, finishingRequiredMp);
+            BuildMonthlyAbsenteeismSheet(sheet, days, companyName, fromDate, toDate);
 
             workbook.ActiveSheetIndex = 0;
             return workbook;
         }
 
         private void BuildMonthlyAbsenteeismSheet(IWorksheet sheet, Dictionary<DateTime, MarDayData> days, string companyName,
-                                                  DateTime fromDate, DateTime toDate, double cuttingRequiredMp, double finishingRequiredMp)
+                                                  DateTime fromDate, DateTime toDate)
         {
             Func<int, string> col = MarColName;
             Func<int, int, string> A = (r, c) => col(c) + r;
@@ -2183,15 +2181,14 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
                     sheet.Range[row, MarDay].CellStyle.Font.Color = ExcelKnownColors.Red;
                 }
 
-                // Required MP (এডিট করা যায়)
-                sheet.Range[row, MarCutReq].Number = cuttingRequiredMp;
-                sheet.Range[row, MarFinReq].Number = finishingRequiredMp;
-
                 MarDayData day;
-                bool hasData = days.TryGetValue(d.Date, out day) && day.TtlPresentLate > 0;
+                days.TryGetValue(d.Date, out day);
+                bool hasData = day != null && day.TtlPresentLate > 0;
 
-                if (days.TryGetValue(d.Date, out day) && day.SewingRequired.HasValue && hasData)
-                    sheet.Range[row, MarSewReq].Number = day.SewingRequired.Value;
+                // Required MP : dbo.DailyAbsenteeismTargetAchieve থেকে, না থাকলে 0
+                sheet.Range[row, MarCutReq].Number = day != null && day.CutRequired.HasValue ? day.CutRequired.Value : 0;
+                sheet.Range[row, MarSewReq].Number = day != null && day.SewRequired.HasValue ? day.SewRequired.Value : 0;
+                sheet.Range[row, MarFinReq].Number = day != null && day.FinRequired.HasValue ? day.FinRequired.Value : 0;
 
                 if (hasData)
                 {
@@ -2230,14 +2227,11 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
                 sheet.Range[row, MarAvgAbsPct].Formula = "=IFERROR((" + A(row, MarCutAbsPct) + "+" + A(row, MarSewAbsPct) + "+" + A(row, MarFinAbsPct) + ")/3,\"\")";
 
                 // ---- Production Target / Achi. : dbo.DailyAbsenteeismTargetAchieve (TargetDate ধরে) ----
-                MarDayData prod;
-                if (days.TryGetValue(d.Date, out prod))
-                {
-                    Action<int, double?> setNum = (c, v) => { if (v.HasValue) sheet.Range[row, c].Number = v.Value; };
-                    setNum(MarProdCutTarget, prod.CutTarget); setNum(MarProdCutAchi, prod.CutAchieve);
-                    setNum(MarProdSewTarget, prod.SewTarget); setNum(MarProdSewAchi, prod.SewAchieve);
-                    setNum(MarProdFinTarget, prod.FinTarget); setNum(MarProdFinAchi, prod.FinAchieve);
-                }
+                //      ভ্যালু না থাকলে 0
+                Action<int, double?> setNum = (c, v) => sheet.Range[row, c].Number = v.HasValue ? v.Value : 0;
+                setNum(MarProdCutTarget, day != null ? day.CutTarget : null); setNum(MarProdCutAchi, day != null ? day.CutAchieve : null);
+                setNum(MarProdSewTarget, day != null ? day.SewTarget : null); setNum(MarProdSewAchi, day != null ? day.SewAchieve : null);
+                setNum(MarProdFinTarget, day != null ? day.FinTarget : null); setNum(MarProdFinAchi, day != null ? day.FinAchieve : null);
 
                 // Production +/- = Target - Achi (দুটোই থাকলে, লাইভ ফর্মুলা)
                 foreach (var t in new[] { MarProdCutTarget, MarProdSewTarget, MarProdFinTarget })
@@ -2367,28 +2361,6 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
                 result[d] = day;
             }
 
-            // Sewing Required MP = Manpower Bulletin
-            var dtReq = GetMonthlySewingRequiredSQL(fromDate, toDate);
-            foreach (DataRow r in dtReq.Rows)
-            {
-                var date = Convert.ToDateTime(r["Date"]).Date;
-                MarDayData day;
-                if (!result.TryGetValue(date, out day)) { day = new MarDayData(); result[date] = day; }
-                day.SewingRequired = D(r["RequiredManPower"]);
-            }
-
-            // Production Target / Achieve = dbo.DailyAbsenteeismTargetAchieve (TargetDate অনুযায়ী)
-            Func<object, double?> N = v => v == null || v == DBNull.Value ? (double?)null : Convert.ToDouble(v);
-            var dtProd = GetMonthlyTargetAchieveSQL(fromDate, toDate);
-            foreach (DataRow r in dtProd.Rows)
-            {
-                var date = Convert.ToDateTime(r["TargetDate"]).Date;
-                MarDayData day;
-                if (!result.TryGetValue(date, out day)) { day = new MarDayData(); result[date] = day; }
-                day.CutTarget = N(r["CuttingTarget"]); day.CutAchieve = N(r["CuttingAchieve"]);
-                day.SewTarget = N(r["SewingTarget"]); day.SewAchieve = N(r["SewingAchieve"]);
-                day.FinTarget = N(r["FinishingTarget"]); day.FinAchieve = N(r["FinishingAchieve"]);
-            }
             return result;
         }
 
@@ -2396,12 +2368,34 @@ ORDER BY X.TargetDate, X.WorkCenterName, X.Style;";
 
 
 
-        // NEW: মাসের Production Target / Achieve (একই তারিখে একাধিক রো থাকলে যোগ হবে)
+        // dbo.DailyAbsenteeismTargetAchieve -> Required MP + Target / Achieve, TargetDate অনুযায়ী সেই দিনে বসে
+        private void LoadMonthlyTargetAchieve(Dictionary<DateTime, MarDayData> days, DateTime fromDate, DateTime toDate)
+        {
+            Func<object, double?> N = v => v == null || v == DBNull.Value ? (double?)null : Convert.ToDouble(v);
+            var dtProd = GetMonthlyTargetAchieveSQL(fromDate, toDate);
+            foreach (DataRow r in dtProd.Rows)
+            {
+                var date = Convert.ToDateTime(r["TargetDate"]).Date;
+                MarDayData day;
+                if (!days.TryGetValue(date, out day)) { day = new MarDayData(); days[date] = day; }
+                day.CutRequired = N(r["CuttingRequiredMP"]);
+                day.SewRequired = N(r["SewingRequiredMP"]);
+                day.FinRequired = N(r["FinishingRequiredMP"]);
+                day.CutTarget = N(r["CuttingTarget"]); day.CutAchieve = N(r["CuttingAchieve"]);
+                day.SewTarget = N(r["SewingTarget"]); day.SewAchieve = N(r["SewingAchieve"]);
+                day.FinTarget = N(r["FinishingTarget"]); day.FinAchieve = N(r["FinishingAchieve"]);
+            }
+        }
+
+        // মাসের Required MP + Production Target / Achieve (একই তারিখে একাধিক রো থাকলে যোগ হবে)
         private DataTable GetMonthlyTargetAchieveSQL(DateTime fromDate, DateTime toDate)
         {
             var cmdText = @"DECLARE @fromDate DATE = '" + fromDate.ToString("yyyyMMdd") + @"'
        ,@toDate   DATE = '" + toDate.ToString("yyyyMMdd") + @"';
 SELECT TargetDate       = CAST(T.TargetDate AS DATE)
+      ,CuttingRequiredMP   = SUM(T.CuttingRequiredMP)
+      ,SewingRequiredMP    = SUM(T.SewingRequiredMP)
+      ,FinishingRequiredMP = SUM(T.FinishingRequiredMP)
       ,CuttingTarget    = SUM(T.CuttingTarget)
       ,CuttingAchieve   = SUM(T.CuttingAchieve)
       ,SewingTarget     = SUM(T.SewingTarget)
@@ -2411,20 +2405,6 @@ SELECT TargetDate       = CAST(T.TargetDate AS DATE)
 FROM [dbo].[DailyAbsenteeismTargetAchieve] T
 WHERE CAST(T.TargetDate AS DATE) BETWEEN @fromDate AND @toDate
 GROUP BY CAST(T.TargetDate AS DATE);";
-            return _sqlRepository.GetDataTable(cmdText);
-        }
-
-        // ASSUMED (যাচাই করো): Sewing Required MP = DailyBulletinManpower.RequiredManPower এর দিন-ওয়াইজ যোগফল।
-        // টেবিলে PlantId থাকলে WHERE এ প্লান্ট ফিল্টার যোগ করো।
-        private DataTable GetMonthlySewingRequiredSQL(DateTime fromDate, DateTime toDate)
-        {
-            var cmdText = @"DECLARE @fromDate DATE = '" + fromDate.ToString("yyyy-MM-dd") + @"'
-       ,@toDate   DATE = '" + toDate.ToString("yyyy-MM-dd") + @"';
-SELECT [Date] = CAST(DBM.TargetDate AS DATE)
-      ,RequiredManPower = SUM(ISNULL(DBM.RequiredManPower, 0))
-FROM [dbo].[DailyBulletinManpower] DBM
-WHERE CAST(DBM.TargetDate AS DATE) BETWEEN @fromDate AND @toDate
-GROUP BY CAST(DBM.TargetDate AS DATE);";
             return _sqlRepository.GetDataTable(cmdText);
         }
 
@@ -2774,24 +2754,22 @@ DROP TABLE #Dates; DROP TABLE #OnRoll; DROP TABLE #Attn; DROP TABLE #AttnSum;";
 
         #endregion
 
-        #endregion
-
         #region DailyAbsenteeismTargetAchieve
         // =====================================================================================
-        //  DailyBulletinManpower MVC কন্ট্রোলারে এই দুটো অ্যাকশন যোগ করো
+        //  DailyBulletinManpower MVC কন্ট্রোলারে আগের পুরো region টা এটা দিয়ে রিপ্লেস করো
         //  JS থেকে:
-        //    GET  {path}GetAbsenteeismTargetAchieve?targetDate=15-Dec-2026   -> ওই তারিখের রো (না থাকলে null)
-        //    POST {path}SaveAbsenteeismTargetAchieve  (Dictionary)          -> তারিখ থাকলে Update, না থাকলে Insert
+        //    GET  {path}GetAbsenteeismTargetAchieve?targetDate=15-Dec-2026     -> ওই তারিখের রো (না থাকলে খালি লিস্ট)
+        //    POST {path}SaveAbsenteeismTargetAchieve  (Dictionary)            -> তারিখ থাকলে Update, না থাকলে Insert
+        //    POST {path}DeleteAbsenteeismTargetAchieve?targetDate=15-Dec-2026  -> ওই তারিখের রো Delete
         //  TryParseReportDate, AddNewRow, EditRow আগে থেকেই কন্ট্রোলারে আছে।
         //  Id = BIGINT IDENTITY, তাই clsGenID ব্যবহার করা হয়নি।
-        //  (AddNewRow/EditRow না থাকলে housekeeping কন্ট্রোলার থেকে কপি করে নিও।)
         // =====================================================================================
 
         private static readonly string[] _absTargetColumns =
         {
-            "CuttingTarget", "CuttingAchieve",
-            "FinishingTarget", "FinishingAchieve",
-            "SewingTarget", "SewingAchieve"
+            "CuttingTarget", "CuttingAchieve", "CuttingRequiredMP",
+            "FinishingTarget", "FinishingAchieve", "FinishingRequiredMP",
+            "SewingTarget", "SewingAchieve", "SewingRequiredMP"
         };
 
         [HttpGet, Authorize]
@@ -2802,7 +2780,9 @@ DROP TABLE #Dates; DROP TABLE #OnRoll; DROP TABLE #Attn; DROP TABLE #AttnSum;";
                 return Json(new { Error = true, Message = "Invalid Date." }, JsonRequestBehavior.AllowGet);
 
             string sql = @"SELECT Id, CONVERT(varchar(11), TargetDate, 106) TargetDate,
-                                  CuttingTarget, CuttingAchieve, FinishingTarget, FinishingAchieve, SewingTarget, SewingAchieve
+                                  CuttingTarget, CuttingAchieve, CuttingRequiredMP,
+                                  FinishingTarget, FinishingAchieve, FinishingRequiredMP,
+                                  SewingTarget, SewingAchieve, SewingRequiredMP
                            FROM dbo.DailyAbsenteeismTargetAchieve
                            WHERE TargetDate = '" + dDate.ToString("yyyy-MM-dd") + "'";
 
@@ -2876,6 +2856,38 @@ DROP TABLE #Dates; DROP TABLE #OnRoll; DROP TABLE #Attn; DROP TABLE #AttnSum;";
             }
         }
 
+        [HttpPost, Authorize]
+        public JsonResult DeleteAbsenteeismTargetAchieve(string targetDate)
+        {
+            try
+            {
+                DateTime dDate;
+                if (!TryParseReportDate(targetDate, out dDate))
+                    throw new Exception("Invalid Date.");
+
+                DataSet dsMaster;
+                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
+                con.OpenDataSetThroughAdapter("SELECT * FROM dbo.DailyAbsenteeismTargetAchieve WHERE TargetDate='" + dDate.ToString("yyyy-MM-dd") + "'",
+                                              out dsMaster, false, "1");
+
+                if (dsMaster.Tables[0].Rows.Count == 0)
+                    throw new Exception("No data found for this date.");
+
+                foreach (DataRow dr in dsMaster.Tables[0].Rows)
+                    dr.Delete();
+
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(dsMaster);
+
+                return Json(new { Error = false, Message = AplosMessage.Deleted });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
         #endregion
+
     }
 }
