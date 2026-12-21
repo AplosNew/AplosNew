@@ -3935,7 +3935,7 @@ where PO.PlantId = '" + Plantid + "' and SO.OrderStatusId not in ('Closed' , 'Ca
             {
                 return Json(_sqlRepository.GetDataTable(@"Select TTD.Id Value , CONCAT(TTD.Id , ' - ' ,TM.UserName ) Name  from [dbo].[ToolItemDetail] TTD
                                                             left join [dbo].[ToolMaster] TM on TM.Id = TTD.ToolMasterId
-                                                            where TTD.IsAvailable = 1
+                                                            where TTD.IsAvailable = 1 and TTD.Active = 1
                                                             order by Convert(numeric(18),TTD.Id) Asc"));
             }
             catch (Exception ex)
