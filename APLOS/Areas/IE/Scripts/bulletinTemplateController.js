@@ -1452,9 +1452,9 @@ function bulletinTemplateController(cboService, commonMessage, $scope, $rootScop
             $scope.calculatedBulletinModel.LineTargetPerHour = $scope.LineTargetPerHour;
             $scope.calculatedBulletinModel.BulletinTemplateMasterId = $scope.BulletinTemplateMasterId;
 
-            for (var i = 0; i < $scope.operationList.length; i++) {
-                $scope.operationList[i].BulletinTemplateMasterId = $scope.BulletinTemplateMasterId;
-            }
+            //for (var i = 0; i < $scope.operationList.length; i++) {
+            //    $scope.operationList[i].BulletinTemplateMasterId = $scope.BulletinTemplateMasterId;
+            //}
             $http({
                 method: 'POST',
                 url: $scope.saveOperationUrl,
