@@ -39,6 +39,7 @@ function ToolMasterController(cboService,commonMessage, $scope, $rootScope, base
         ShortName: null,
         StandardName: null,
         UserName: null,
+        Active: true,
         Remarks: null
     };
     $scope.ToolMasterNew = Object.assign({}, $scope.ToolMasters);
@@ -139,6 +140,7 @@ function ToolMasterController(cboService,commonMessage, $scope, $rootScope, base
         ToolMasterId: null,
         Remarks: null,
         IsAvailable: true,
+        Active: true,
         IsSpareParts: false
     };
     $scope.ToolItemMasterNew = Object.assign({}, $scope.ToolItemMaster);

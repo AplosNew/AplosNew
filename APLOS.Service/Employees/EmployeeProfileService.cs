@@ -395,6 +395,7 @@ namespace Library.Service.Employees
                 dblist.CellPhnNo = entity.CellPhnNo;
                 dblist.EmailId = entity.EmailId;
 
+                dblist.RelationId = entity.RelationId;
                 dblist.EmrCntPer1Name = entity.EmrCntPer1Name;
                 dblist.EmrCntPer2Name = entity.EmrCntPer2Name;
                 dblist.EmrCntPer1CellNo = entity.EmrCntPer1CellNo;

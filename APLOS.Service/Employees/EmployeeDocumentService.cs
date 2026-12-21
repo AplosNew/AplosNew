@@ -212,6 +212,59 @@ namespace Library.Service.Employees
 					) E ON E.SystemId=ED.EmpSystemID
 					LEFT JOIN PreRecruitmentEmployee PRE ON PRE.Id=E.PreRecruitmentEmployeeId
 					WHERE ISNULL(ED.FileId,'') = ''   AND ISNULL(ED.FileName,'') = ''";
+            sql = @"UPDATE EmployeeDocument
+SET DueProcessDateTime = CASE WHEN ISNULL(ED.DueProcessDateTime,'') = '' THEN GETDATE() ELSE ED.DueProcessDateTime END,
+    IsMailSend = CASE WHEN ISNULL(ED.DueProcessDateTime,'') = '' THEN 1 ELSE ED.IsMailSend END,
+    DueDate =
+        CASE
+            -- Already has a DueDate in EmployeeDocument: keep it as is
+            WHEN ED.DueDate IS NOT NULL THEN ED.DueDate
+
+            WHEN CD.DependateDate='AsAndWhen' THEN NULL
+            WHEN CD.DependateDate='AppointmentDate' THEN
+                CASE WHEN ISNULL(E.PreRecruitmentEmployeeId,'') = '' AND ISNULL(E.DOJ,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays, E.DOJ) ELSE
+                    CASE WHEN ISNULL(PRE.ApprovedDateTime,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays, PRE.ApprovedDateTime)
+                    END
+                END
+            WHEN CD.DependateDate='AgreedJoinDate' THEN
+                CASE WHEN ISNULL(E.PreRecruitmentEmployeeId,'') = '' AND ISNULL(E.DOJ,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays, E.DOJ) ELSE
+                    CASE WHEN ISNULL(PRE.AgreedDOJ,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays, PRE.AgreedDOJ)
+                    END
+                END
+            WHEN CD.DependateDate='ResignationApplyDate' THEN (SELECT TOP(1) CASE WHEN ISNULL(ResignationDate,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays,ResignationDate)
+                                                                ELSE NULL END FROM TRN.Resignation WHERE EmployeeId=E.SystemId ORDER BY ResignationDate DESC)
+            WHEN CD.DependateDate='ApprovedResignationEffectiveDate' THEN (SELECT TOP(1) CASE WHEN ISNULL(ApprovedEffectiveDate,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays,ApprovedEffectiveDate)
+                                                                ELSE NULL END FROM TRN.Resignation WHERE EmployeeId=E.SystemId ORDER BY ApprovedEffectiveDate DESC)
+            WHEN CD.DependateDate='JoiningDate' AND ISNULL(E.DOJ,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays, E.DOJ)
+            WHEN CD.DependateDate='LetterOfIndentDate' THEN
+                CASE WHEN ISNULL(E.PreRecruitmentEmployeeId,'') = '' AND ISNULL(E.DOJ,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays, E.DOJ) ELSE
+                    CASE WHEN ISNULL(PRE.SelectionDateTime,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays, PRE.SelectionDateTime)
+                    END
+                END
+            WHEN CD.DependateDate='ProfileSubmit' THEN
+                CASE WHEN ISNULL(E.PreRecruitmentEmployeeId,'') = '' AND ISNULL(E.DOJ,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays, E.DOJ) ELSE
+                    CASE WHEN ISNULL(PRE.SelectionDateTime,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays, PRE.SelectionDateTime)
+                    END
+                END
+            WHEN CD.DependateDate='ProbitionPeriodConfirmationDate' AND ISNULL(E.ProbationConfirmEntryDate,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays, E.ProbationConfirmEntryDate)
+            WHEN CD.DependateDate='PromotionDate' THEN NULL
+            WHEN CD.DependateDate='SeparationDate' AND ISNULL(E.DOS,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays, E.DOS)
+            WHEN CD.DependateDate='SelectionDate' THEN
+                CASE WHEN ISNULL(E.PreRecruitmentEmployeeId,'')= '' AND ISNULL(E.DOJ,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays, E.DOJ) ELSE
+                    CASE WHEN ISNULL(PRE.SelectionDateTime,'')<>'' THEN DATEADD(DAY, CD.LeadOrLagDays, PRE.SelectionDateTime)
+                    END
+                END
+        END
+FROM EmployeeDocument ED
+JOIN HKP.ComplianceDocument CD ON CD.Id=ED.ComplianceDocumentId
+LEFT JOIN
+(
+    SELECT EI.SystemId, EI.PreRecruitmentEmployeeId, EI.DOJ, EI.DOS, EI.ProbationConfirmEntryDate
+    FROM EmployeeInformation EI
+    WHERE EI.EmployeeStatus='Active'
+) E ON E.SystemId=ED.EmpSystemID
+LEFT JOIN PreRecruitmentEmployee PRE ON PRE.Id=E.PreRecruitmentEmployeeId
+WHERE ISNULL(ED.FileId,'') = '' AND ISNULL(ED.FileName,'') = '';";
             _employeeDocumentRepository.ExecuteSqlCommand(sql);
         }
 

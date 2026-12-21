@@ -46,3 +46,15 @@ WHERE  CASE
               THEN OBJECT_ID(QUOTENAME(name) + '.SCS.RptConfigTemplate', 'U')
        END IS NOT NULL 
 -----------------
+
+EXEC sp_rename 'dbo.EmployeeInformation.Relation', 'RelationId', 'COLUMN';
+
+
+ALTER TABLE dbo.EmployeeInformation ALter Column RelationId varchar(10) null
+
+ALTER TABLE [dbo].[EmployeeInformation]  WITH CHECK ADD  CONSTRAINT [FK_EmployeeInformation_Relation] FOREIGN KEY([RelationId])
+REFERENCES SCS.RelationShip ([Id])
+GO
+
+ALTER TABLE [dbo].[EmployeeInformation] CHECK CONSTRAINT [FK_EmployeeInformation_Relation]
+GO
