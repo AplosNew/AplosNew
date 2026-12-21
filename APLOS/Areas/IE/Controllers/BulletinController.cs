@@ -1399,11 +1399,11 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
         //      * লাইনের ভেতরে যতগুলো স্টাইল ততগুলো রো : Style, SMV, Target, Output (+ Summary তে No of Day)
         //      * বাকি কলাম লাইনের জন্য একটাই মার্জ করা সেল : MO, Cadre, Produced Minute, W/H,
         //        Available Min, MC Breakdown, Lost Time, Lost Value, Efficiency, Remarks
-        //      * Overall Efficiency = লাইনের স্টাইলগুলোর efficiency এর গড় (২টা স্টাইল হলে ২টার গড়, ৩টা হলে ৩টার)
-        //      * On Stand Efficiency (লাইভ) = স্টাইল-ওয়াইজ Produced ÷ (Available − ভাগ করা Lost Time) এর গড়
-        //        (Lost Time স্টাইলগুলোর মধ্যে (Target−Output)×SMV অনুপাতে ভাগ; এক স্টাইলে = Produced ÷ (Available − Lost Time))
+        //      * Overall Efficiency (লাইভ)  = Produced Minute ÷ Available Min          (আপডেট ২১-ডিসেম্বর)
+        //      * On Stand Efficiency (লাইভ) = Produced Minute ÷ (Available Min − Lost Time)
+        //      * Overall কলামের লাল/হলুদ রং Conditional Formatting দিয়ে, তাই ভ্যালু বদলালে রংও বদলায়
         //  - Buyer : পাশাপাশি রো তে একই বায়ার হলে মার্জ করে একবার দেখায়
-        //  - Total রো : যোগফল লাইভ SUM; Overall টোটাল = মোট Produced Minute / মোট Available Min
+        //  - Total রো : যোগফল লাইভ SUM; Overall টোটাল (লাইভ) = মোট Produced Minute / মোট Available Min
         //               On Stand টোটাল (লাইভ) = মোট Produced / (মোট Available − মোট Lost Time)
         //  - Lost Time (লাইনের) : আগের ফর্মুলাই, লাইনের সব স্টাইলের যোগফলে
         //        =IF(MC=60, SUMPRODUCT((Target-Output)*SMV)/1, SUMPRODUCT((Target-Output)*SMV)/60 - MC)
@@ -1431,9 +1431,7 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                 WorkingHour = c++; AvailableMinute = c++; McBreakdown = c++; LostTime = c++; LostValue = c++;
                 OverAllEff = c++; StandardEff = c++; Remarks = c++;
                 LastCol = Remarks;
-                HidProduce = c++; HidAvailable = c++;   // লুকানো হেল্পার কলাম (স্টাইল-ওয়াইজ Produced/Available)
             }
-            public int HidProduce, HidAvailable;
         }
         private const int SerHeaderRow1 = 6, SerHeaderRow2 = 7;
         private const double SerLostValueRate = 2.7;
@@ -1525,14 +1523,14 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
             single(c.Buyer, "Buyer", 14);
             single(c.Style, "Style", 16);
             single(c.SMV, "SMV", 9);
-            single(c.TargetQty, "Target", 11);
-            single(c.Output, "Output", 11);
+            single(c.TargetQty, "Target", 14);
+            single(c.Output, "Output", 12);
             if (c.ShowNoOfDay) single(c.NoOfDay, "No of Day", 8);
-            single(c.MO, "MO", 11);
-            single(c.Cadre, "cadre", 10);
-            single(c.ProduceMinute, "produced minute", 13);
+            single(c.MO, "MO", 13);
+            single(c.Cadre, "cadre", 13);
+            single(c.ProduceMinute, "produced minute", 16);
             single(c.WorkingHour, "W/H", 11);
-            single(c.AvailableMinute, "Available min", 14);
+            single(c.AvailableMinute, "Available min", 16);
             single(c.McBreakdown, "mc breakdown", 10);
             single(c.LostTime, "Lost Time", 10);
             single(c.LostValue, "Lost Value", 10);
@@ -1598,10 +1596,6 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                 double lineProduce = styles.Sum(s => s.Produce);
                 double lineAvailable = styles.Sum(s => s.Available);
 
-                // Efficiency = স্টাইলগুলোর efficiency এর গড়
-                var effList = styles.Where(s => s.Available > 0).Select(s => s.Produce / s.Available).ToList();
-                double lineEff = effList.Count > 0 ? Math.Round(effList.Average(), 4) : 0;   // % এ ২ ডেসিমাল
-
                 int r1 = row;
                 foreach (var s in styles)
                 {
@@ -1611,9 +1605,6 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                     sheet.Range[row, c.Output].Number = s.Output;
                     sheet.Range[row, c.SMV].Number = s.SMV;
                     sheet.Range[row, c.TargetQty].Number = s.TargetQty;
-                    // On Stand এর জন্য স্টাইল-ওয়াইজ Produced / Available (লুকানো কলাম)
-                    sheet.Range[row, c.HidProduce].Number = s.Produce;
-                    sheet.Range[row, c.HidAvailable].Number = s.Available;
                     row++;
                 }
                 int r2 = row - 1;
@@ -1648,36 +1639,20 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                 sheet.Range[r1, c.LostValue].Formula =
                     "=" + cLt + r1 + "*" + SerLostValueRate.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-                sheet.Range[r1, c.OverAllEff].Number = lineEff;
-
-                // On Stand Efficiency (লাইভ ফর্মুলা, আপডেট ১৫-ডিসেম্বর)
-                //   ১) স্টাইলের লস = (Target − Output) × SMV
-                //   ২) স্টাইলের Lost Time = লাইনের Lost Time × (স্টাইলের লস ÷ লাইনের সব স্টাইলের লসের যোগ)
-                //      (লসের যোগ 0 হলে সমান ভাগ)
-                //   ৩) স্টাইলের On Stand = স্টাইলের Produced ÷ (স্টাইলের Available − স্টাইলের Lost Time)
-                //   ৪) লাইনের On Stand = স্টাইলগুলোর On Stand এর গড় (Overall এর মতোই, Available 0 এমন স্টাইল বাদ)
-                //   এক স্টাইলের লাইনে এটা সরাসরি Produced ÷ (Available − Lost Time)।
-                //   Lost Time মাইনাস হলে মাইনাসই। IFERROR নেই (আগে #N/A দিত)।
+                // ---- Efficiency (আপডেট ২১-ডিসেম্বর): দুটোই লাইভ ফর্মুলা, সেলে ক্লিক করলে দেখা যাবে ----
+                //   Overall  = Produced Minute ÷ Available Min
+                //   On Stand = Produced Minute ÷ (Available Min − Lost Time)
+                //   (আগে স্টাইল-ওয়াইজ efficiency এর গড় ছিল; সেটা Line-08 / Line-12 এ ভুল ফল দিচ্ছিল)
+                //   IFERROR নেই (আগে #N/A দিত), IF দিয়ে 0 ভাগ আটকানো।
                 {
-                    string lineLt = cLt + r1;
-                    string sumLoss = "SUMPRODUCT((" + tgt + "-" + outp + ")*" + smv + ")";
-                    string hp = "$" + GetSerColumnName(c.HidProduce), ha = "$" + GetSerColumnName(c.HidAvailable);
-                    int nStyles = r2 - r1 + 1;
-                    var parts = new List<string>();
-                    for (int i = 0; i < nStyles; i++)
-                    {
-                        if (styles[i].Available <= 0) continue;           // Overall এর মতোই বাদ
-                        int ri = r1 + i;
-                        string loss = "((" + cT + ri + "-" + cO + ri + ")*" + cS + ri + ")";
-                        string share = "IF(" + sumLoss + "=0,1/" + nStyles + "," + loss + "/" + sumLoss + ")";
-                        string den = "(" + ha + ri + "-" + lineLt + "*" + share + ")";
-                        parts.Add("IF(" + den + "=0,0," + hp + ri + "/" + den + ")");
-                    }
-                    sheet.Range[r1, c.StandardEff].Formula = parts.Count == 0
-                        ? "=0"
-                        : "=ROUND((" + string.Join("+", parts) + ")/" + parts.Count + ",4)";
+                    string pm = "$" + GetSerColumnName(c.ProduceMinute) + r1;
+                    string av = "$" + GetSerColumnName(c.AvailableMinute) + r1;
+                    string lt = cLt + r1;
+                    sheet.Range[r1, c.OverAllEff].Formula =
+                        "=IF(" + av + "=0,0,ROUND(" + pm + "/" + av + ",4))";
+                    sheet.Range[r1, c.StandardEff].Formula =
+                        "=IF((" + av + "-" + lt + ")=0,0,ROUND(" + pm + "/(" + av + "-" + lt + "),4))";
                 }
-                sheet.Range[r1, c.OverAllEff].CellStyle.Color = lineEff < SerEffTarget ? System.Drawing.Color.Red : System.Drawing.Color.Yellow;
 
                 // লাইন-লেভেল সেলগুলো বড় ফন্ট, মাঝখানে
                 var lineCells = sheet.Range[r1, c.MO, r2, c.LastCol];
@@ -1730,13 +1705,12 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                 string cn = GetSerColumnName(col);
                 sheet.Range[totalRow, col].Formula = "=SUM(" + cn + firstData + ":" + cn + lastData + ")";
             }
-            // Efficiency টোটাল = মোট Produced Minute / মোট Available Min
-            // FIX (১৪-ডিসেম্বর): IFERROR ফর্মুলা #N/A দেখাচ্ছিল, তাই এখন C# এ হিসাব করে সরাসরি ভ্যালু বসে।
-            // NULL/ফাঁকা = 0 (SerD), Available 0 হলে 0, আর % এ ২ ডেসিমাল (0.7802 = 78.02%)
-            double totProduce = rows.Sum(x => x.ProduceMinute);
-            double totAvailable = rows.Sum(x => x.AvailableMinute);
-            double effTotal = totAvailable > 0 ? Math.Round(totProduce / totAvailable, 4) : 0;
-            sheet.Range[totalRow, c.OverAllEff].Number = effTotal;
+            // Overall টোটাল (লাইভ) = মোট Produced ÷ মোট Available
+            {
+                string pmT = "$" + GetSerColumnName(c.ProduceMinute) + totalRow;
+                string avT = "$" + GetSerColumnName(c.AvailableMinute) + totalRow;
+                sheet.Range[totalRow, c.OverAllEff].Formula = "=IF(" + avT + "=0,0,ROUND(" + pmT + "/" + avT + ",4))";
+            }
 
             // On Stand টোটাল (লাইভ) = মোট Produced / (মোট Available − মোট Lost Time)
             {
@@ -1765,9 +1739,25 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
             sheet.Range[firstData, c.McBreakdown, totalRow, c.LostValue].NumberFormat = "0.00";
             sheet.Range[firstData, c.OverAllEff, totalRow, c.StandardEff].NumberFormat = "0.00%";
 
-            // হেল্পার কলাম লুকানো
-            sheet.ShowColumn(c.HidProduce, false);
-            sheet.ShowColumn(c.HidAvailable, false);
+            // Overall কলামের রং এখন Conditional Formatting দিয়ে (ভ্যালু বদলালে রংও বদলাবে)
+            //   85% এর নিচে লাল, 85% বা বেশি হলে হলুদ (SerEffTarget)
+            {
+                var effRange = sheet.Range[firstData, c.OverAllEff, lastData, c.OverAllEff];
+                string target = SerEffTarget.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+                IConditionalFormat cfRed = effRange.ConditionalFormats.AddCondition();
+                cfRed.FormatType = ExcelCFType.CellValue;
+                cfRed.Operator = ExcelComparisonOperator.Less;
+                cfRed.FirstFormula = target;
+                cfRed.BackColor = ExcelKnownColors.Red;
+
+                IConditionalFormat cfYellow = effRange.ConditionalFormats.AddCondition();
+                cfYellow.FormatType = ExcelCFType.CellValue;
+                cfYellow.Operator = ExcelComparisonOperator.GreaterOrEqual;
+                cfYellow.FirstFormula = target;
+                cfYellow.BackColor = ExcelKnownColors.Yellow;
+            }
+
             sheet.IsGridLinesVisible = false;
             sheet.Range[SerHeaderRow2 + 1, c.Buyer].FreezePanes();
 

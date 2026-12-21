@@ -2403,20 +2403,22 @@ namespace Library.Service.Banks
         }
 
 
-
+        #region Monthly Expenses and Asset Report
         /* ---------------------------------------------------------------------
-    Sheet 1 : EXPENDITURE STATEMENT   (existing proc, unchanged in SQL;
-              C# merges (B) Capital + (C) Liability into one subtotal
-              and leaves one blank row after (A) TOTAL REVENUE EXPENSES)
-    Sheet 2 : CASH BASIC PAYMENT      (weekly columns, Sat-Fri)
-    Sheet 3 : PETTY CASH PAYMENT      (weekly columns, Sat-Fri)
-    Sheet 4+: one CHEQUE sheet per bank (payment-sequence columns)
-    --------------------------------------------------------------------- */
+   Sheet 1 : EXPENDITURE STATEMENT   (existing proc, unchanged in SQL)
+   Sheet 2 : CASH BASIC PAYMENT      (weekly columns, Sat-Fri)
+   Sheet 3 : PETTY CASH PAYMENT      (weekly columns, Sat-Fri)
+   Sheet 4+: one CHEQUE sheet per bank (payment-sequence columns)
+
+   On EVERY sheet, C# merges (B) Capital + (C) Liability into one subtotal
+   "(B) TOTAL CAPITAL EXPENSES & LIABILITY" and leaves one blank row after
+   (A) TOTAL REVENUE EXPENSES. No SQL change is needed.
+   --------------------------------------------------------------------- */
 
         private const string CashBasicName = "Cash Basic";   // CashMaster.UserName values
         private const string PettyCashName = "PETTY CASH";
 
-        // Label of the merged Capital + Liability subtotal on Sheet 1
+        // Label of the merged Capital + Liability subtotal (all sheets)
         private const string CapitalAndLiabilityTotalLabel = "(B) TOTAL CAPITAL EXPENSES & LIABILITY";
 
         public IWorkbook GetMontlyExpensesAndAssetWorkBook(out string reportFileName, string companyGroupId, string companyId, string plantId, string plantName, DateTime fromDate, DateTime toDate)
@@ -2432,9 +2434,8 @@ namespace Library.Service.Banks
             // ---- Sheet 1 ----
             IWorksheet ws1 = workbook.Worksheets[0];
             ws1.Name = "EXPENDITURE STATEMENT";
-            DataTable dtStatement = GetPaymentsStatementData(companyGroupId, companyId, plantId, fromDate, toDate);
-            MergeCapitalAndLiabilityTotals(dtStatement);           // Sheet 1 only
-            BuildStatementSheet(ws1, dtStatement, " EXPENDITURE STATEMENT ", fromDate, toDate);
+            BuildStatementSheet(ws1, GetPaymentsStatementData(companyGroupId, companyId, plantId, fromDate, toDate),
+                " EXPENDITURE STATEMENT ", fromDate, toDate);
 
             // ---- Sheet 2: Cash Basic (weeks) ----
             IWorksheet ws2 = workbook.Worksheets.Create("CASH BASIC PAYMENT");
@@ -2466,7 +2467,7 @@ namespace Library.Service.Banks
             return workbook;
         }
 
-        /* Sheet 1 post-processing:
+        /* Post-processing used by every sheet (called from BuildStatementSheet):
            - (A) TOTAL REVENUE EXPENSES stays as it is
            - one blank row is inserted right after (A)
            - (B) TOTAL CAPITAL EXPENSES and (C) Liability TOTAL are replaced by
@@ -2474,7 +2475,7 @@ namespace Library.Service.Banks
            - TOTAL EXPENSES (grand total) stays as it is                       */
         private void MergeCapitalAndLiabilityTotals(DataTable dt)
         {
-            if (dt == null || dt.Rows.Count == 0 || !dt.Columns.Contains("ACCOUNTS HEAD") || !dt.Columns.Contains("SL #"))
+            if (dt == null || dt.Rows.Count == 0 || !dt.Columns.Contains("ACCOUNTS HEAD"))
                 return;
 
             int idxA = -1, idxB = -1, idxC = -1;
@@ -2482,7 +2483,7 @@ namespace Library.Service.Banks
             for (int i = 0; i < dt.Rows.Count; i++)
             {
                 DataRow dr = dt.Rows[i];
-                if (!IsTotalRow(dr)) continue;
+                if (dt.Columns.Contains("SL #") && !IsTotalRow(dr)) continue;
 
                 string head = dr["ACCOUNTS HEAD"].ToString().ToUpperInvariant();
 
@@ -2533,12 +2534,19 @@ namespace Library.Service.Banks
             }
         }
 
+        /* Total row: SL # is empty (Sheet 1). Sheets without an SL # column
+           (Cash / Petty Cash / Cheque): ACCOUNTS HEAD contains "TOTAL".     */
         private static bool IsTotalRow(DataRow dr)
         {
-            return dr["SL #"] == DBNull.Value || string.IsNullOrEmpty(dr["SL #"].ToString());
+            DataTable dt = dr.Table;
+            if (dt.Columns.Contains("SL #"))
+                return dr["SL #"] == DBNull.Value || string.IsNullOrEmpty(dr["SL #"].ToString());
+
+            return dt.Columns.Contains("ACCOUNTS HEAD")
+                && dr["ACCOUNTS HEAD"].ToString().ToUpperInvariant().Contains("TOTAL");
         }
 
-        /* A row where every cell is empty/NULL = spacer row (only Sheet 1 creates one) */
+        /* A row where every cell is empty/NULL = spacer row (inserted by MergeCapitalAndLiabilityTotals) */
         private static bool IsBlankRow(DataRow dr)
         {
             foreach (DataColumn dc in dr.Table.Columns)
@@ -2563,6 +2571,9 @@ namespace Library.Service.Banks
         private void BuildStatementSheet(IWorksheet worksheet, DataTable dt, string title, DateTime fromDate, DateTime toDate)
         {
             var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+
+            // Same layout on every sheet: blank row after (A), one combined (B) Capital + Liability subtotal
+            MergeCapitalAndLiabilityTotals(dt);
 
             int COL = 1; int ROW = 5;
 
@@ -2701,6 +2712,9 @@ namespace Library.Service.Banks
             var sql = "EXEC dbo.usp_GetPaymentBanksForPeriod '" + plantId + "' ,'" + fromDate.ToString("yyyy-MM-dd") + "' ,'" + toDate.ToString("yyyy-MM-dd") + "'";
             return _sqlRepository.GetDataTable(sql);
         }
+
+        #endregion
+
 
 
     }
