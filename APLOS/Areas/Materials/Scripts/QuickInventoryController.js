@@ -358,10 +358,11 @@ function QuickInventoryController(cboService, commonMessage, $scope, $rootScope,
             var ob = {};
             for (var i = 0; i < $scope.searchdata.length; i++) {
                 if ($scope.searchdata[i].isSelected == true) {
-                    if (checkDoubleGWS($scope.BudgetCodeList, $scope.searchdata[i].BudgetId) === false) {
+                    if (checkDoubleGWS($scope.BudgetCodeList, $scope.searchdata[i].Id) === false) {
                         ob.Id = null;
                         ob.Activity = $scope.searchdata[i].Activity;
-                        ob.ManpowerBudgetId = $scope.searchdata[i].BudgetId;
+                        ob.QuickInventoryId = $scope.ModelNew.Id;
+                        ob.ManpowerBudgetId = $scope.searchdata[i].Id;
                         ob.Code = $scope.searchdata[i].Code;
                         ob.Department = $scope.searchdata[i].Department;
                         ob.DepartmentId = $scope.searchdata[i].DepartmentId;
@@ -444,7 +445,7 @@ function QuickInventoryController(cboService, commonMessage, $scope, $rootScope,
                 }
                 else {
                     ShowResult(response.data.Message, 'success');
-                    //scope.getSavedOperationData($scope.BulletinTemplateMasterId);
+                    scope.GetSaveBudgetCode();
 
                 }
             }), function errorCallBack(response) {
@@ -455,6 +456,18 @@ function QuickInventoryController(cboService, commonMessage, $scope, $rootScope,
             ShowResult(e, 'failure');
         }
     };
+
+    $scope.GetSaveBudgetCode = function () {
+        $http({
+            method: 'GET',
+            url: "Materials/QuickInventory/GetQRBudgetCode?masterId=" + $scope.ModelNew.Id,
+            dataType: 'JSON'
+        }).then(function successCallback(response) {
+            $scope.BudgetCodeList = response.data;
+        });
+    }
+  
+    
 
     //#endregion BudgetCode
 
