@@ -3935,7 +3935,7 @@ where PO.PlantId = '" + Plantid + "' and SO.OrderStatusId not in ('Closed' , 'Ca
             {
                 return Json(_sqlRepository.GetDataTable(@"Select TTD.Id Value , CONCAT(TTD.Id , ' - ' ,TM.UserName ) Name  from [dbo].[ToolItemDetail] TTD
                                                             left join [dbo].[ToolMaster] TM on TM.Id = TTD.ToolMasterId
-                                                            where TTD.IsAvailable = 1
+                                                            where TTD.IsAvailable = 1 and TTD.Active = 1
                                                             order by Convert(numeric(18),TTD.Id) Asc"));
             }
             catch (Exception ex)
@@ -4189,9 +4189,11 @@ where Ei.Employeestatus = 'Active' and Mer.MachineandEquipmentHelpDeskId = '" + 
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select Convert(varchar(50) , Egp.Id) Id , EI.Employeecode , Ei.EmployeeName , GPM.UserName Reason , Egp.Remark , Egp.[From] , Egp.[To]  from mst.EmployeeGatePass EGP
+                return Json(_sqlRepository.GetDataTable(@"Select Convert(varchar(50) , Egp.Id) Id , EI.Employeecode , Ei.EmployeeName , GPM.UserName Reason , 
+Concat(Egp.Remark, '-', '(',EI.EmrCntPer1Name , '(',Rs.UserName,')' , '-',EI.EmrCntPer1CellNo , ')') Remark , Egp.[From] , Egp.[To]  from mst.EmployeeGatePass EGP
 left join hkp.GatePassReasonMaster GPM on GPM.Id = Egp.GatePassReasonMasterId
 left join Employeeinformation Ei on Ei.Systemid = Egp.Employeeid
+left join [SCS].[Relationship] Rs on Rs.Id = Ei.RelationId
 where Convert(Date,Egp.AddedDate) = Convert(Date,GetDate())"));
 
             }

@@ -310,19 +310,21 @@ function QuickInventoryController(cboService, commonMessage, $scope, $rootScope,
         $scope.budgetpopUpParameters.sort = 'Code';
         $scope.budgetpopUpParameters.searchBy = 'Code';
         $scope.popUpUrl = 'employees/recruitment/getbudgetcodelist';
-        $scope.getPopUpData = function (pageno) {
-            baseService.paginationBase($scope.popUpUrl, pageno, $scope.budgetpopUpParameters)
-                .then(function (result) {
-                    $scope.searchdata = result.Rows;
-                    $scope.budgetpopUpParameters.total_count = result.Total;
-                    if (baseService.arrayLength($scope.popUpList) === 0) {
-                        baseService.getDDLSearchColumn(result.Rows, $scope.popUpList);
-                    }
-                }, function () {
-                    ShowResult(commonMessage.NetworkError, 'failure', 'popUpId');
-                }).finally(function () {
-                });
-        };
+        if ($scope.searchdata.length == 0) {
+            $scope.getPopUpData = function (pageno) {
+                baseService.paginationBase($scope.popUpUrl, pageno, $scope.budgetpopUpParameters)
+                    .then(function (result) {
+                        $scope.searchdata = result.Rows;
+                        $scope.budgetpopUpParameters.total_count = result.Total;
+                        if (baseService.arrayLength($scope.popUpList) === 0) {
+                            baseService.getDDLSearchColumn(result.Rows, $scope.popUpList);
+                        }
+                    }, function () {
+                        ShowResult(commonMessage.NetworkError, 'failure', 'popUpId');
+                    }).finally(function () {
+                    });
+            };
+        }
         angular.element(document.querySelector('#popUpId')).modal('show');
         $scope.getPopUpData();
     };
@@ -356,10 +358,11 @@ function QuickInventoryController(cboService, commonMessage, $scope, $rootScope,
             var ob = {};
             for (var i = 0; i < $scope.searchdata.length; i++) {
                 if ($scope.searchdata[i].isSelected == true) {
-                    if (checkDoubleGWS($scope.BudgetCodeList, $scope.searchdata[i].BudgetId) === false) {
+                    if (checkDoubleGWS($scope.BudgetCodeList, $scope.searchdata[i].Id) === false) {
                         ob.Id = null;
                         ob.Activity = $scope.searchdata[i].Activity;
-                        ob.BudgetId = $scope.searchdata[i].BudgetId;
+                        ob.QuickInventoryId = $scope.ModelNew.Id;
+                        ob.ManpowerBudgetId = $scope.searchdata[i].Id;
                         ob.Code = $scope.searchdata[i].Code;
                         ob.Department = $scope.searchdata[i].Department;
                         ob.DepartmentId = $scope.searchdata[i].DepartmentId;
@@ -415,7 +418,7 @@ function QuickInventoryController(cboService, commonMessage, $scope, $rootScope,
         return false;
     }
 
-    $scope.BudgetCode = function () {
+    $scope.CloseBudgetCode = function () {
         try {
             $scope.selecteddata();
             $scope.SaveBudgetCode();
@@ -430,11 +433,11 @@ function QuickInventoryController(cboService, commonMessage, $scope, $rootScope,
             if (baseService.arrayLength($scope.BudgetCodeList) < 0) {
                 throw "Select Budget Code.";
             }
-            
+
             $http({
                 method: 'POST',
-                url: $scope.saveOperationUrl,
-                data: { 'dataList': $scope.BudgetCodeList, 'masterId': $scope.ModelNew.Id },
+                url: 'Materials/QuickInventory/CreateResPerson',
+                data: { 'data': $scope.BudgetCodeList, 'masterId': $scope.ModelNew.Id },
                 dataType: 'JSON'
             }).then(function successCallback(response) {
                 if (response.data.Error === true) {
@@ -442,8 +445,8 @@ function QuickInventoryController(cboService, commonMessage, $scope, $rootScope,
                 }
                 else {
                     ShowResult(response.data.Message, 'success');
-                    //scope.getSavedOperationData($scope.BulletinTemplateMasterId);
-                    
+                    scope.GetSaveBudgetCode();
+
                 }
             }), function errorCallBack(response) {
                 ShowResult(response.data.Message, 'failure');
@@ -453,6 +456,18 @@ function QuickInventoryController(cboService, commonMessage, $scope, $rootScope,
             ShowResult(e, 'failure');
         }
     };
+
+    $scope.GetSaveBudgetCode = function () {
+        $http({
+            method: 'GET',
+            url: "Materials/QuickInventory/GetQRBudgetCode?masterId=" + $scope.ModelNew.Id,
+            dataType: 'JSON'
+        }).then(function successCallback(response) {
+            $scope.BudgetCodeList = response.data;
+        });
+    }
+  
+    
 
     //#endregion BudgetCode
 

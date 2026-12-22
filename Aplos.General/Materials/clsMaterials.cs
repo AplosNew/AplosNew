@@ -186,6 +186,45 @@ LEFT JOIN SCS.UnitOfMeasurement U ON U.Id=QI.UOMId) AS TEMP WHERE " + strkey + "
                 throw ex;
             }
         }
+
+        public IEnumerable<object> GetQRBudgetCode(string CompanyGroupId,string CompanyId, string PlantId, string QuickInventoryId)
+        {
+            try
+            {
+                string sql = @"
+SELECT QR.*,M.Code,M.EntityCode,M.EntityName,M.PositionCode,M.PositionName,M.EmploymentType,M.Plant,M.Division,M.Unit,M.Department,M.Section,M.SubSection,M.Line,M.ShiftDefination,M.Designation
+FROM MST.ManpowerBudgetQuickInventoryResponsible AS QR
+LEFT JOIN
+(
+    SELECT
+        PMB.Id,PMB.Code,ERD.Code AS EntityCode,ERD.UserName AS EntityName,PRD.Code AS PositionCode,PRD.UserName AS PositionName,PMB.EmploymentType,P.UserName AS Plant,
+        D.UserName AS Division,U.UserName AS Unit,DEPT.UserName AS Department, SEC.UserName AS Section,SUBSEC.UserName AS SubSection,L.UserName AS Line,SH.UserName AS ShiftDefination,DES.UserName AS Designation
+    FROM MST.ManpowerBudget AS PMB
+    INNER JOIN ORG.Entity AS ERD ON ERD.Id = PMB.EntityId
+    INNER JOIN ORG.Position AS PRD ON PRD.Id = PMB.PositionId
+    LEFT JOIN ORG.Plant AS P ON P.Id = ERD.PlantId
+    LEFT JOIN ORG.Division AS D ON D.Id = ERD.DivisionId
+    LEFT JOIN ORG.Unit AS U ON U.Id = ERD.UnitId
+    LEFT JOIN ORG.Department AS DEPT ON DEPT.Id = PRD.DepartmentId
+    LEFT JOIN ORG.Section AS SEC ON SEC.Id = PRD.SectionId
+    LEFT JOIN ORG.SubSection AS SUBSEC ON SUBSEC.Id = PRD.SubSectionId
+    LEFT JOIN ORG.Line AS L ON L.Id = PMB.LineId
+    LEFT JOIN dbo.ShiftDefination AS SH ON SH.SystemID = PMB.ShiftDefinationId
+    LEFT JOIN HKP.Designation AS DES ON DES.Id = PRD.DesignationId
+    WHERE
+        PMB.Active = 1 AND PMB.Archive = 0 AND ERD.CompanyGroupId = '"+CompanyGroupId+@"' AND ERD.CompanyId = '"+CompanyId+@"' AND ERD.PlantId = '"+PlantId+@"' AND ERD.Active = 1 AND ERD.Archive = 0
+) AS M  ON M.Id = QR.ManpowerBudgetId
+WHERE QR.QuickInventoryId = '"+ QuickInventoryId + @"'";
+
+                return _sqlRepository.GetDataCollection(sql, null);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+
     }
 }
 
