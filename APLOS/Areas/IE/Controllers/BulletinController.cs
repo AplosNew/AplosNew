@@ -1392,6 +1392,7 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
         //
         //  - Sheet 1  "Summary"    : fromDate..toDate এর পুরো সামারি (Output এর পরে No of Day = শুধু To Date এর ভ্যালু)
         //                            (আপডেট ১৫-ডিসেম্বর: নতুন কলাম ক্রম + On Stand Efficiency ফর্মুলা)
+        //                            (আপডেট ২২-ডিসেম্বর: W/H এর পরে "5-7" আর "2" কলাম; Available min লাইভ ফর্মুলা)
         //  - Sheet 2+ "dd-MM-yyyy" : প্রতিটা তারিখের আলাদা শিট, No of Day কলাম ছাড়া (যে তারিখে ডাটা নেই সেটা বাদ)
         //  - হেডার : কোম্পানির নাম (লাল, বোল্ড, বড়) / Industrial Engineering Department / Daily Efficiency Report
         //            বামে Plant :- ... আর Date: ...
@@ -1413,11 +1414,11 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
 
         // ---- কলাম নম্বর (আপডেট ১৫-ডিসেম্বর) ----
         //   NEW LINE, Buyer, Style, SMV, Target, Output, [No of Day : শুধু Summary শিটে], MO, cadre, produced minute,
-        //   W/H, Available min, mc breakdown, Lost Time, Lost Value, Overall Eff, On Stand Eff, Remarks
+        //   W/H, 5-7, 2, Available min, mc breakdown, Lost Time, Lost Value, Overall Eff, On Stand Eff, Remarks
         private class SerCols
         {
             public int Line = 1, Buyer = 2, Style = 3, SMV, TargetQty, Output, NoOfDay, StyleLast, MO, Cadre, ProduceMinute,
-                       WorkingHour, AvailableMinute, McBreakdown, LostTime, LostValue, OverAllEff, StandardEff, Remarks, LastCol;
+                       WorkingHour, FiveToSeven, Two, AvailableMinute, McBreakdown, LostTime, LostValue, OverAllEff, StandardEff, Remarks, LastCol;
             public bool ShowNoOfDay;
 
             public SerCols(bool showNoOfDay)
@@ -1428,7 +1429,7 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                 NoOfDay = showNoOfDay ? c++ : -1;
                 StyleLast = c - 1;            // স্টাইল-লেভেল কলামের শেষ (Style..StyleLast)
                 MO = c++; Cadre = c++; ProduceMinute = c++;
-                WorkingHour = c++; AvailableMinute = c++; McBreakdown = c++; LostTime = c++; LostValue = c++;
+                WorkingHour = c++; FiveToSeven = c++; Two = c++; AvailableMinute = c++; McBreakdown = c++; LostTime = c++; LostValue = c++;
                 OverAllEff = c++; StandardEff = c++; Remarks = c++;
                 LastCol = Remarks;
             }
@@ -1442,7 +1443,7 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
         {
             public DateTime TargetDate;
             public string Line, Buyer, Style;
-            public double NoOfDay, Output, SMV, TargetQty, MO, Cadre, WorkingMinute, ProduceMinute, AvailableMinute;
+            public double NoOfDay, Output, SMV, TargetQty, MO, Cadre, WorkingMinute, ProduceMinute, AvailableMinute, FiveToSeven, Two;
         }
 
         public IWorkbook SummaryEfficiencyReport(out string reportFileName, string companyName, string plantName, DateTime fromDate, DateTime toDate)
@@ -1530,6 +1531,8 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
             single(c.Cadre, "cadre", 13);
             single(c.ProduceMinute, "produced minute", 16);
             single(c.WorkingHour, "W/H", 11);
+            single(c.FiveToSeven, "5-7", 9);
+            single(c.Two, "2", 9);
             single(c.AvailableMinute, "Available min", 16);
             single(c.McBreakdown, "mc breakdown", 10);
             single(c.LostTime, "Lost Time", 10);
@@ -1595,6 +1598,8 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                 double lineWH = byDay.Sum(g => g.Max(x => x.WorkingMinute));
                 double lineProduce = styles.Sum(s => s.Produce);
                 double lineAvailable = styles.Sum(s => s.Available);
+                double lineFts = line.Sum(x => x.FiveToSeven);   // 5-7 (সব রো এর যোগ, SQL এর Available এর সাথে মিল রেখে)
+                double lineTwo = line.Sum(x => x.Two);           // 2
 
                 int r1 = row;
                 foreach (var s in styles)
@@ -1610,7 +1615,7 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                 int r2 = row - 1;
 
                 // লাইন-লেভেল সেল (r1..r2 মার্জ)
-                foreach (int col in new[] { c.Line, c.MO, c.Cadre, c.ProduceMinute, c.WorkingHour, c.AvailableMinute,
+                foreach (int col in new[] { c.Line, c.MO, c.Cadre, c.ProduceMinute, c.WorkingHour, c.FiveToSeven, c.Two, c.AvailableMinute,
                                           c.McBreakdown, c.LostTime, c.LostValue, c.OverAllEff, c.StandardEff, c.Remarks })
                 {
                     if (r2 > r1) sheet.Range[r1, col, r2, col].Merge();
@@ -1624,7 +1629,23 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                 sheet.Range[r1, c.Cadre].Number = lineCadre;
                 sheet.Range[r1, c.ProduceMinute].Number = lineProduce;
                 sheet.Range[r1, c.WorkingHour].Number = lineWH;
-                sheet.Range[r1, c.AvailableMinute].Number = lineAvailable;
+                if (lineFts != 0) sheet.Range[r1, c.FiveToSeven].Number = lineFts;
+                if (lineTwo != 0) sheet.Range[r1, c.Two].Number = lineTwo;
+
+                // Available min (লাইভ ফর্মুলা, আপডেট ২২-ডিসেম্বর) = cadre × W/H + (5-7 × 2 × 60) + (2 × 2 × 60)
+                //   SQL এর হিসাবের সাথে হুবহু মিল রেখে; ভ্যালু আগের মতোই থাকবে।
+                //   Summary শিটে কয়েক দিনের যোগ হলে (মোট cadre × মোট W/H) আর (প্রতিদিনের cadre × W/H এর যোগ)
+                //   এক হয় না, তখন cadre × W/H অংশটা সংখ্যা হিসেবে বসে, বাকি অংশ ফর্মুলায় থাকে।
+                {
+                    double baseMin = lineAvailable - lineFts * 120 - lineTwo * 120;
+                    string ca = "$" + GetSerColumnName(c.Cadre) + r1, whc = "$" + GetSerColumnName(c.WorkingHour) + r1;
+                    string fts = "$" + GetSerColumnName(c.FiveToSeven) + r1, two = "$" + GetSerColumnName(c.Two) + r1;
+                    string basePart = Math.Abs(baseMin - lineCadre * lineWH) < 0.01
+                        ? ca + "*" + whc
+                        : Math.Round(baseMin, 2).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    sheet.Range[r1, c.AvailableMinute].Formula =
+                        "=" + basePart + "+(" + fts + "*2*60)+(" + two + "*2*60)";
+                }
                 // mc breakdown আর Remarks : ইউজার নিজে দিবে
                 sheet.Range[r1, c.McBreakdown].CellStyle.Locked = false;
                 sheet.Range[r1, c.Remarks].CellStyle.Locked = false;
@@ -1699,7 +1720,7 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
             int totalRow = row;
             sheet.Range[totalRow, 1, totalRow, c.Style].Merge();
             sheet.Range[totalRow, 1].Text = "Total";
-            foreach (int col in new[] { c.Output, c.TargetQty, c.MO, c.Cadre, c.ProduceMinute, c.WorkingHour,
+            foreach (int col in new[] { c.Output, c.TargetQty, c.MO, c.Cadre, c.ProduceMinute, c.WorkingHour, c.FiveToSeven, c.Two,
                                       c.AvailableMinute, c.McBreakdown, c.LostTime, c.LostValue })
             {
                 string cn = GetSerColumnName(col);
@@ -1810,7 +1831,9 @@ WHERE CAST(DBM.TargetDate AS DATE) = @ReportDate
                     Cadre = SerD(r["Carder"]),
                     WorkingMinute = SerD(r["WorkingHour"]),
                     ProduceMinute = SerD(r["ProduceMinute"]),
-                    AvailableMinute = SerD(r["AvailableMinute"])
+                    AvailableMinute = SerD(r["AvailableMinute"]),
+                    FiveToSeven = SerD(r["FiveToSeven"]),
+                    Two = SerD(r["Two"])
                 });
             }
             return list;
@@ -1843,7 +1866,9 @@ FROM (
         MAX(ISNULL(PBC.TotalSPT,0)) SMV,
         SUM(ISNULL(DT.Achieve,0)*ISNULL(PBC.TotalSPT,0)) ProduceMinute,
         SUM(ISNULL(DT.WorkingHour,0)*60) WorkingHour,
-        SUM(ISNULL(DT.TodayForecastTarget,0)) TargetQty,
+        FiveToSeven = ISNULL(DT.FiveToSeven,0),
+        Two = ISNULL(DT.Two,0),
+        SUM(ISNULL(DT.YesterdayCommittedTarget,0)) TargetQty,
         SUM(ISNULL((ISNULL(DT.Operator,0)+ISNULL(DT.Helper,0))*(DT.WorkingHour*60),0))+(ISNULL(DT.FiveToSeven,0)*2*60)+(ISNULL(DT.Two,0)*2*60) AvailableMinute,
         PartyName = REPLACE(REPLACE(STUFF((SELECT DISTINCT ','+P.UserName FROM hkp.Party P
                         LEFT JOIN  trn.MasterOrder XMOI ON P.Id=XMOI.PartyId

@@ -283,7 +283,15 @@ namespace Aplos.Areas.Materials.Controllers
             }
         }
 
+        [HttpGet, Authorize]
+        public ActionResult GetQRBudgetCode(string masterId)
+        {
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
 
+            var jsondata = Json(materials.GetQRBudgetCode(identity.CompanyGroupId,identity.CompanyId,identity.PlantId,masterId), JsonRequestBehavior.AllowGet);
+            jsondata.MaxJsonLength = int.MaxValue;
+            return jsondata;
+        }
         #endregion
     }
 }
