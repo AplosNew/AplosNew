@@ -15593,6 +15593,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 foreach (DataRow toolRow in dsTool.Tables[0].Rows)
                 {
                     toolRow["IsAvailable"] = 0;
+                    toolRow["IsSpareParts"] = 0;
                 }
 
                 // Save availability update separately.
