@@ -1660,8 +1660,8 @@ SELECT * FROM (SELECT IR.Id,IR.Id GRNNo, REPLACE(CONVERT(CHAR(11), IR.GRNDate, 1
 							LEFT JOIN SCS.BusinessProcess BP ON MMBP.BusinessProcessId=BP.Id
                         WHERE BP.BusinessProcessName='FabricRollManagement'
 						) D ON D.InventoryReceiveId=IR.Id 
-                        WHERE IR.PlantId=@plantId AND V.Archive=0 AND IR.[Status]='Posting' AND IR.IsPaymentHold=0 AND IR.PlantId=@plantId AND IR.FixedAssetOrInventory='Inventory' AND IR.OpeningBalanceId IS NULL
-                        and IR.GRNType in('GRNBYPO','GRN' ,'EMPGRN','GRNBYBOQ') AND IR.AddedDate between '" + fromDate + @"' AND '" + toDate + @"' And IR.Id Not IN(SELECT GRNId FROM [BPDT].[FabricRollManagementMaster] Where PlantId=@plantId AND ISNULL(IsConfirm,0)=1)) AS TEMP WHERE " + strkey;
+                        WHERE IR.PlantId=@plantId AND V.Archive=0 AND IR.[Status]='Posting' AND IR.IsPaymentHold=0 AND IR.FixedAssetOrInventory='Inventory' AND IR.OpeningBalanceId IS NULL
+                        and IR.GRNType in('GRNBYPO','GRN' ,'EMPGRN','GRNBYBOQ') AND IR.AddedDate >= CONVERT(DATETIME, '"+fromDate+ @"', 106) AND IR.AddedDate < DATEADD(DAY, 1, CONVERT(DATETIME, '" + toDate + @"', 106)) And IR.Id Not IN(SELECT GRNId FROM [BPDT].[FabricRollManagementMaster] Where PlantId=@plantId AND ISNULL(IsConfirm,0)=1)) AS TEMP WHERE " + strkey;
                 return _sqlRepository.GetDataCollection(_sql, null);
 
             }

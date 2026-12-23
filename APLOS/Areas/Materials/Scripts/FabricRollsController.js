@@ -198,7 +198,7 @@ function FabricRollsController(commonMessage, $controller, $scope, $rootScope, b
     $scope.obj = {};
     $scope.SelectOption = function (args) {
 
-       // $("#CreateNewPopUp").data("ejDialog").open();
+        // $("#CreateNewPopUp").data("ejDialog").open();
 
         //$scope.obj = Object.assign({}, args.data);
 
@@ -217,7 +217,7 @@ function FabricRollsController(commonMessage, $controller, $scope, $rootScope, b
         $scope.getSaveMaster($scope.fabricRollMaster.GRNNo);
     }
 
- 
+
     $scope.MasterFabricRollId = null;
     $scope.getSaveMaster = function (GRNNo) {
         $http({
@@ -334,7 +334,7 @@ function FabricRollsController(commonMessage, $controller, $scope, $rootScope, b
         });
         var gridObj = $("#GridFabricSummary").data("ejGrid"); gridObj.refreshContent(); gridObj.refreshTemplate();
     }
- 
+
 
 
     $scope.closeGRNSummaryPopUp = function () {
@@ -348,7 +348,7 @@ function FabricRollsController(commonMessage, $controller, $scope, $rootScope, b
         try {
             $http({
                 method: 'GET',
-                url: 'Materials/FabricRoll/GetFilterList?GRNId='+ $scope.fabricRollMaster.GRNNo,
+                url: 'Materials/FabricRoll/GetFilterList?GRNId=' + $scope.fabricRollMaster.GRNNo,
                 dataType: 'JSON'
             }).then(function successCallback(response) {
                 $scope.filters = response.data;
@@ -421,7 +421,7 @@ function FabricRollsController(commonMessage, $controller, $scope, $rootScope, b
             ShowResult(ex, 'Info');
         }
     };
-   
+
     $scope.MaterialsearchBy = "Material Master";
     $scope.Materialsearch = "";
     $scope.MaterialGridList = [];
@@ -1000,7 +1000,7 @@ function FabricRollsController(commonMessage, $controller, $scope, $rootScope, b
     $scope.buyerNew = {
         FileName: null
     }
-    
+
     $scope.fileName = $scope.fabricRollMaster.GRNNo + '-' + "Fabric Roll Management Template.xlsx";
     $scope.ModelNew = { FileName: null };
     $scope.downloadgriddataUrlPath = 'GridReports/DownloadUsingFullPath';//DownloadUsingPath
@@ -1061,7 +1061,7 @@ function FabricRollsController(commonMessage, $controller, $scope, $rootScope, b
     $scope.ImportData = function () {
         try {
             $scope.msg = "";
-
+            $scope.grnDetailList = [];
             var picData = new FormData();
             if (!baseService.isUndefinedOrNull($scope.picdata)) {
                 $scope.ModelNew.FileName = $scope.picdata.name;
@@ -1118,15 +1118,16 @@ function FabricRollsController(commonMessage, $controller, $scope, $rootScope, b
     $scope.employee = [];
     $scope.name = null;
     $scope.getPopUpData = function (name) {
-        $scope.employee = [];
         $scope.name = name;
 
-        $http({
-            method: 'GET',
-            url: 'HumanResource/leaveApplicationNew/getemployeelist'
-        }).then(function successCallback(response) {
-            $scope.employee = response.data;
-        });
+        if ($scope.employee.length == 0) {
+            $http({
+                method: 'GET',
+                url: 'HumanResource/leaveApplicationNew/getemployeelist'
+            }).then(function successCallback(response) {
+                $scope.employee = response.data;
+            });
+        }
         angular.element(document.querySelector('#employeeNewPopUp')).modal('show');
     }
 
@@ -1284,8 +1285,7 @@ function FabricRollsController(commonMessage, $controller, $scope, $rootScope, b
                 if ($scope.grnSummaryList[i].MarkerGroup !== null && $scope.grnSummaryList[i].FabricGroup !== null && $scope.grnSummaryList[i].ShadeGroup !== null) {
                     $scope.SaveList.push($scope.grnSummaryList[i]);
                 }
-                else
-                {
+                else {
                     throw "Please Update MarkerGroup,FabricGroup and ShadeGroup then proceed....";
                 }
             }
