@@ -15676,10 +15676,9 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 DataSet dsMaster;
 
                 string masterQuery = @"
-            SELECT *
-            FROM dbo.ToolIssueControl
-            WHERE UpdatedBy IS NULL
-            AND ToolItemDetailId IN (" + toolIdList + ")";
+    SELECT *
+    FROM dbo.ToolIssueControl
+    WHERE ToolItemDetailId IN (" + toolIdList + ")";
 
                 con.OpenDataSetThroughAdapter(
                     masterQuery,
