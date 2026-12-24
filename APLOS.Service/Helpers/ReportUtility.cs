@@ -1791,6 +1791,7 @@ namespace Library.Service.Helpers
             sheet.Range[row, col].ColumnWidth = width;
             sheet.Range[row, col].CellStyle.Font.Bold = true;
             sheet.Range[row, col].CellStyle.ColorIndex = color;
+            sheet.Range[row, col].CellStyle.Font.Color = color;
             sheet.Range[row, col].HorizontalAlignment = ExcelHAlign.HAlignLeft;
             sheet.Range[row, col].VerticalAlignment = ExcelVAlign.VAlignCenter;
             sheet.Range[row, col].BorderAround(ExcelLineStyle.Thin);
