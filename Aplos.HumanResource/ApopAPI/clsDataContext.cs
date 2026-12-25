@@ -7967,7 +7967,7 @@ LEFT JOIN HKP.LegalDesignation GDSG on GDSG.Id=EI.LegalDesignationId
 left join mst.DesignationMasterLegalDesignation dmld on dmld.LegalDesignationId = GDSG.Id
 left join mst.DesignationMaster dm on dm.Id = dmld.DesignationMasterId
 left join hkp.EmployeeCategory x on x.Id=dm.EmployeeCategoryId
-where EI.EmployeeStatus = 'Active' and x.UserName = 'Staff'  and MB.ROBudgetCode = '" + Id + "'";
+where EI.EmployeeStatus = 'Active' and x.UserName = 'Staff'  and MB.ROBudgetCode = '" + Id + "'  order by EI.DOJ asc";
                 objCon = new clsConnectionManager();
                 objCon.BeginTransaction();
                 objCon.getDataSet(strSQL, out dsRef);
