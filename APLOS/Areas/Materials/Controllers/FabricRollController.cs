@@ -498,8 +498,8 @@ Where MaterialMasterId IN(SELECT MBP.MaterialMasterId FROM [MST].[MaterialMaster
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "GSMVariation"); colGSMVariation = xlsCol; xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "GSMVariationPer",16); colGSMVariationPer = xlsCol; xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "Shade", ExcelKnownColors.Red); colShade = xlsCol; xlsCol += 1;
-                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "ShrinkageLengthWise", ExcelKnownColors.Red); colShrinkageLength = xlsCol; xlsCol += 1;
-                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "ShrinkageWidthWise", ExcelKnownColors.Red); colShrinkagewidth = xlsCol; xlsCol += 1;
+                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "ShrinkageLengthWise",20, ExcelKnownColors.Red); colShrinkageLength = xlsCol; xlsCol += 1;
+                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "ShrinkageWidthWise",20, ExcelKnownColors.Red); colShrinkagewidth = xlsCol; xlsCol += 1;
                 //ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "ShrinkageGroup"); colShrinkageGroup = xlsCol; xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "Dia",10); colDia = xlsCol; xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "SupplierQualityGrade",20); colSupplierQualityGrade = xlsCol; xlsCol += 1;
