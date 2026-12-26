@@ -2011,31 +2011,31 @@ function employeeInformationController(addressService, fileReader, cboService, c
         GetCasteCboList();
     }
 
-    $scope.employee = [];
-    $scope.getEmpData = function () {
-        if ($scope.employee.length == 0) {
+    $scope.employeeList = [];
+    $scope.getDocAppEmpData = function () {
+        if ($scope.employeeList.length == 0) {
             $http({
                 method: 'Get',
                 url: 'employees/authorizationconfig/getallemployeedata',
                 dataType: 'JSON'
             }).then(function successCallback(response) {
-                $scope.employee = response.data;
+                $scope.employeeList = response.data;
             });
         }
-        angular.element(document.querySelector('#employeeNewPopUp')).modal('show');
+        angular.element(document.querySelector('#DocemployeeNewPopUp')).modal('show');
 
     }
 
-    $scope.setEmpData = function (obj) {
+    $scope.setDocAppEmpData = function (obj) {
         var data = obj.data;
-        $scope.DailyIssueNew.DocApprovedBy = data.EmpSystemId;
-        $scope.DailyIssueNew.DocApprovedByName = data.EmployeeName;
-        angular.element(document.querySelector('#employeeNewPopUp')).modal('hide');
+        $scope.employeeInformation.DocApprovedBy = data.SystemId;
+        $scope.employeeInformation.DocApprovedByName = data.EmployeeName;
+        angular.element(document.querySelector('#DocemployeeNewPopUp')).modal('hide');
 
     }
 
     $scope.closeEmployeePopUp = function () {
-        angular.element(document.querySelector('#employeeNewPopUp')).modal('hide');
+        angular.element(document.querySelector('#DocemployeeNewPopUp')).modal('hide');
     }
 
     $scope.Save = function () {

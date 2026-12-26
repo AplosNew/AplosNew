@@ -257,9 +257,9 @@ namespace Library.Service.Employees
                 dblist.EmployeeNameLocal = entity.EmployeeNameLocal;
                 dblist.EntryLevel = entity.EntryLevel;
                 dblist.TrainingTypeId = entity.TrainingTypeId;
-                //dblist.EmpDocApprovalStatus = entity.EmpDocApprovalStatus;
-                //dblist.DocApprovedBy = entity.DocApprovedBy;
-                //dblist.DocApprovedDate = entity.DocApprovedDate;
+                dblist.EmpDocApprovalStatus = entity.EmpDocApprovalStatus;
+                dblist.DocApprovedBy = entity.DocApprovedBy;
+                dblist.DocApprovedDate = entity.DocApprovedDate;
 
 
                 //var emp = PlantWiseDOJ(dblist.PlantID);
