@@ -17,7 +17,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
     $scope.getSeqUrl = $scope.path + 'CountEmployeeVisiting';
 
     $scope.Get = function (args) {
-        
+
         $scope.ModalNew = Object.assign({}, args.data);
         $scope.GetMedicineChildForUpdate();
         $scope.GetSicknessChildForUpdate();
@@ -34,7 +34,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
         $http({
             method: 'POST',
             url: $scope.path + 'CountEmpVisits',
-            data: { 'empsystemCode': $scope.ModalNew.EmployeeSysId},
+            data: { 'empsystemCode': $scope.ModalNew.EmployeeSysId },
             dataType: 'JSON'
         }).then(function successCallback(response) {
             $scope.ModalNew.NoOfVisits = response.data[0].NoOfVisits;
@@ -74,7 +74,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
 
     }
     // #endregion POP UP 
-    
+
 
     // #region TAB CHANGE
     $scope.tab = 1;
@@ -93,29 +93,29 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
         else if ($scope.tabForm2.$invalid) {
             $scope.setTab(2);
         }
-       
+
     };
 
     // #endregion TAB CHANGE
 
     var todaysDate = new Date();
-    var curTime = todaysDate ;
+    var curTime = todaysDate;
 
     $scope.timechange = null;
     $scope.getTime = function () {
         var now = new Date();
         $scope.timechange = now.getHours() + ": " + now.getMinutes() + ": " + now.getSeconds();
     }
-   $interval($scope.getTime, 1000); 
+    $interval($scope.getTime, 1000);
     // Form Objects
     $scope.ModelTemp = {
         Id: null,
         Date: todaysDate,
         Time: curTime,
-        NoOfVisits:0,
+        NoOfVisits: 0,
         Remarks: null,
         EmployeeName: null,
-        EmployeeSysId:null
+        EmployeeSysId: null
     };
     $scope.ModalNew = Object.assign({}, $scope.ModelTemp);
 
@@ -132,7 +132,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
 
         });
     }
-    
+
 
     $scope.SendSickness = function () {
         if (baseService.arrayLength($scope.MedicinePurposeList) > 0) {
@@ -144,7 +144,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
                     ob.MedicinePurposeId = a.MedicinePurposeId;
                     ob.Sickness = a.Sickness;
                     ob.Category = a.Category;
-                    
+
                     $scope.UserSicknessList.push(ob);
                     ob = {};
                     a.chk = false;
@@ -152,7 +152,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
 
             });
         }
-        
+
     };
     // #endregion Get Sickness list and send in child grid
 
@@ -176,7 +176,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
             }
         });
     }
-    
+
     // #endregion Get Medicine list and send in child grid
 
     // #region Get All Employee and select by double click
@@ -188,12 +188,12 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
             dataType: 'JSON'
         }).then(function succ(resp) {
             $scope.EmployeeList = resp.data;
-            
+
         });
 
     }
     //$scope.getEmployee();
-    
+
     $scope.doubleEmployee = function (e) {
         todaysDate = new Date();
         curTime = todaysDate;
@@ -208,7 +208,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
         if (document.getElementById("savebuttonId").style.display == "none") {
             document.getElementById("savebuttonId").style.display = "block";
         }
-        
+
     }
     // #endregion Get All Employee and select by double click
 
@@ -235,7 +235,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
     // #region =======================================SAVE============================================
 
     $scope.Save = function () {
-       
+
         $scope.$broadcast('show-errors-check-validity');
 
         $http({
@@ -261,7 +261,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
                 $scope.GetMedicineChildForUpdate();
                 $scope.GetSicknessChildForUpdate();
                 $scope.medicallogGridView();
-                
+
 
             }
         }), function errorCallBack(response) {
@@ -287,7 +287,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
 
     //--------------------------------------------------------LISTS FOR SEARCH-------------------------------------------------------------------
     $scope.searchByMedicine = "UserName"; $scope.searchMedicine = "";
-    
+
     $scope.MedicineSearchByList = [
         {
             'name': 'Code',
@@ -312,7 +312,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
 
     ];
 
-    
+
     $scope.getData = function () {
         $http({
             method: 'POST',
@@ -336,12 +336,12 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
         },
     ];
 
-   // $scope.MedicinePurposeList = []
+    // $scope.MedicinePurposeList = []
     $scope.getSearchSicknessData = function () {
         $http({
             method: 'POST',
             url: $scope.path + 'getSearchSicknessData',
-            data: { column: $scope.searchBySickness, value: $scope.searchSickness},
+            data: { column: $scope.searchBySickness, value: $scope.searchSickness },
             dataType: 'JSON'
         }).then(function successCallback(response) {
             $scope.MedicinePurposeList = response.data;
@@ -364,14 +364,16 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
         }
     ]
     $scope.getSearchedEmployee = function () {
-        $http({
-            method: 'POST',
-            url: 'HumanResource/MedicalLog/getSearchedEmployee',
-            data: { column: $scope.searchByEmployee, value: $scope.searchEmployee },
-            dataType: 'JSON'
-        }).then(function successCallback(response) {
-            $scope.EmployeeList = response.data;
-        });
+        if ($scope.EmployeeList.length == 0) {
+            $http({
+                method: 'POST',
+                url: 'HumanResource/MedicalLog/getSearchedEmployee',
+                data: { column: $scope.searchByEmployee, value: $scope.searchEmployee },
+                dataType: 'JSON'
+            }).then(function successCallback(response) {
+                $scope.EmployeeList = response.data;
+            });
+        }
     }
     // #endregion
     // Get medicines pop up screen by medicine receipt 
@@ -397,7 +399,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
                 }
             }
 
-        
+
         });
     }
 
@@ -408,9 +410,9 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
                 if (a.chk) {
                     var ob = {};
                     ob.Id = a.Id;
-                    ob.MedicineReceiptChildId = a.MedicineReceiptChildId;                  
+                    ob.MedicineReceiptChildId = a.MedicineReceiptChildId;
                     ob.Medicine = a.Medicine;
-                   
+
                     ob.Quantity = a.Quantity;
                     ob.NoOfDays = a.NoOfDays;
                     ob.Remarks = a.Remarks;
@@ -440,7 +442,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
         gridObj.refreshTemplate();
     }
 
-   
+
     $scope.Clear = function () {
         ClearFields();
         return true;
@@ -464,15 +466,15 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
     }
 
     $scope.ValidateMedicineQuantity = function (e) {
-        
+
         for (var i = 0; i < $scope.MedicineList.length; i++) {
             $scope.stock = $scope.MedicineList[i].Stock;
             $scope.selectedId = $scope.MedicineList[i].Id;
-            
+
             if (e.data.Quantity < $scope.stock) {
                 ShowResult('Entered medicine quantity is greater then medicne stock');
                 throw 'Value is greater then stock';
             }
         }
     }
-}   
+}

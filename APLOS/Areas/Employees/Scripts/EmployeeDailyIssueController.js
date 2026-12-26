@@ -1,6 +1,6 @@
 ﻿'use strict';
-EmployeeDailyIssueController.$inject = ['cboService', 'commonMessage', '$scope', '$rootScope', 'baseService', '$routeParams', '$location', '$http', '$filter','$window'];
-function EmployeeDailyIssueController(cboService, commonMessage, $scope, $rootScope, baseService, $routeParams, $location, $http, $filter,$window) {
+EmployeeDailyIssueController.$inject = ['cboService', 'commonMessage', '$scope', '$rootScope', 'baseService', '$routeParams', '$location', '$http', '$filter', '$window'];
+function EmployeeDailyIssueController(cboService, commonMessage, $scope, $rootScope, baseService, $routeParams, $location, $http, $filter, $window) {
     $rootScope.title = 'Daily Issue';
     $scope.Action = 'Save';
     $scope.DailyIssues = [];
@@ -45,7 +45,7 @@ function EmployeeDailyIssueController(cboService, commonMessage, $scope, $rootSc
         HandleTime: null,
         Remarks: null,
         ShiftId: null,
-        Importance:null
+        Importance: null
     };
 
     $scope.DailyIssueNew = Object.assign({}, $scope.DailyIssue);
@@ -329,8 +329,120 @@ function EmployeeDailyIssueController(cboService, commonMessage, $scope, $rootSc
 
     };
 
+    $scope.employeeissueTemp = {
+        Id: null,
+        EmployeeDailyIssueId: null,
+        Reason: null,
+        ReasonLocal: null,
+        ActionTobeTaken: null,
+        ActionTobeTakenLocal: null,
+        Remarks: null
+    };
+
+    $scope.employeeissue = Object.assign({}, $scope.employeeissueTemp);
+
     $scope.GetAction = function () {
+        $scope.employeeissueTemp = {
+            Id: null,
+            EmployeeDailyIssueId: $scope.DailyIssueNew.Id,
+            Reason: null,
+            ReasonLocal: null,
+            ActionTobeTaken: null,
+            ActionTobeTakenLocal: null,
+            Remarks: null
+        };
+
+        $scope.employeeissue = Object.assign({}, $scope.employeeissueTemp);
+        $scope.GetDailyIssueAction();
         angular.element(document.querySelector('#ActionpopUp')).modal('show');
     }
+    $scope.closeActionPopUp = function () {
+        angular.element(document.querySelector('#ActionpopUp')).modal('hide');
+    }
+
+    $scope.ClearActionFields= function () {
+        $scope.employeeissueTemp = {
+            Id: null,
+            EmployeeDailyIssueId: null,
+            Reason: null,
+            ReasonLocal: null,
+            ActionTobeTaken: null,
+            ActionTobeTakenLocal: null,
+            Remarks: null
+        };
+
+        $scope.employeeissue = Object.assign({}, $scope.employeeissueTemp);
+    }
+
+    $scope.DailyIssuesActionList = [];
+    $scope.GetDailyIssueAction = function () {
+        $http({
+            method: 'GET',
+            url: 'employees/EmployeeInformation/GetDailyIssueActionList?masterId=' + $scope.DailyIssueNew.Id
+        }).then(function successCallback(response) {
+            $scope.DailyIssuesActionList = response.data;
+
+        });
+    };
+
+    $scope.GetActionData = function (data) {
+        $scope.employeeissue = Object.assign({}, data.data);
+    };
+
+    $scope.SaveAction = function () {
+        $scope.$broadcast('show-errors-check-validity');
+        if ($scope.ActionModelNewForm.$valid) {
+            $scope.employeeissue.EmployeeDailyIssueId = $scope.DailyIssueNew.Id;
+            $http({
+                method: 'POST',
+                url: 'employees/EmployeeInformation/CreateDailyIssueAction',
+                data: { 'data': $scope.employeeissue },
+                dataType: 'JSON'
+            }).then(function successCallback(response) {
+                if (response.data.Error === true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult(response.data.Message, 'success');
+                    $scope.ClearActionFields();
+                    $scope.GetDailyIssueAction();
+
+                }
+            }), function errorCallBack(response) {
+                ShowResult(response.data.Message, 'failure');
+            }
+
+        }
+    };
+
+    $scope.message_confirmation = null;
+    $scope.removeAction = function (obj) {
+        $scope.employeeissue = obj.data;
+        if (!baseService.isUndefinedOrNull($scope.employeeissue.Id))
+            $scope.message_confirmation = 'Are you sure want to delete permanently [ ' + $scope.employeeissue.Reason + ' ]';
+        angular.element(document.querySelector('#confirmChild1PopUp')).modal('show');
+    }
+
+    $scope.DeleteAction = function () {
+        if (!baseService.isUndefinedOrNull($scope.employeeissue.Id)) {
+            $http({
+                method: 'POST',
+                url: 'employees/EmployeeInformation/DeleteDailyIssueAction/' + $scope.employeeissue.Id,
+                dataType: 'JSON'
+            }).then(function successCallback(response) {
+                if (response.data.Error === true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult(response.data.Message, 'success');
+                    $scope.GetDailyIssueAction();
+                    $scope.ClearActionFields();
+                }
+                function errorCallBack(response) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+            });
+        }
+    };
 
 }

@@ -32,6 +32,9 @@ function employeeInformationController(addressService, fileReader, cboService, c
     }
     $scope.getData();
 
+    $scope.EmpDocApprovalStatusList = [{ Value: 'Approved', Text: "Approved" }, { Value: 'Pending', Text: "Pending" }];
+
+
     $scope.model = {
         SystemId: null,
         VendorId: null,
@@ -173,7 +176,10 @@ function employeeInformationController(addressService, fileReader, cboService, c
         EmpCodeType: null,
         CasteId: null,
         IsGlobalEmployee: false,
-        Relation: null
+        RelationId: null,
+        EmpDocApprovalStatus: "Pending",
+        DocApprovedBy: null,
+        DocApprovedDate: null
 
     };
     $scope.employeeNew = Object.assign({}, $scope.model);
@@ -1934,7 +1940,7 @@ function employeeInformationController(addressService, fileReader, cboService, c
             $http({
                 method: 'POST',
                 url: $scope.saveNewUrl,
-                data: { 'entity': $scope.employeeNew, 'EmployeeCodeCheckLevel': $scope.EmployeeCodeCheckLevel, 'empRef': $scope.empReferenceInformation, 'empBank': $scope.EmpBankInfoModel, 'employeeWeek': $scope.weekmodel},
+                data: { 'entity': $scope.employeeNew, 'EmployeeCodeCheckLevel': $scope.EmployeeCodeCheckLevel, 'empRef': $scope.empReferenceInformation, 'empBank': $scope.EmpBankInfoModel, 'employeeWeek': $scope.weekmodel },
                 dataType: 'JSON'
             }).then(function successCallback(response) {
                 if (response.data.Error === true) {
@@ -2003,6 +2009,33 @@ function employeeInformationController(addressService, fileReader, cboService, c
         $scope.EmpAddInfoLabel = null;
         $scope.EmpAddInfoLabelId = null;
         GetCasteCboList();
+    }
+
+    $scope.employee = [];
+    $scope.getEmpData = function () {
+        if ($scope.employee.length == 0) {
+            $http({
+                method: 'Get',
+                url: 'employees/authorizationconfig/getallemployeedata',
+                dataType: 'JSON'
+            }).then(function successCallback(response) {
+                $scope.employee = response.data;
+            });
+        }
+        angular.element(document.querySelector('#employeeNewPopUp')).modal('show');
+
+    }
+
+    $scope.setEmpData = function (obj) {
+        var data = obj.data;
+        $scope.DailyIssueNew.DocApprovedBy = data.EmpSystemId;
+        $scope.DailyIssueNew.DocApprovedByName = data.EmployeeName;
+        angular.element(document.querySelector('#employeeNewPopUp')).modal('hide');
+
+    }
+
+    $scope.closeEmployeePopUp = function () {
+        angular.element(document.querySelector('#employeeNewPopUp')).modal('hide');
     }
 
     $scope.Save = function () {

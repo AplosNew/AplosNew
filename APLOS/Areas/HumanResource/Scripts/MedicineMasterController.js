@@ -239,8 +239,7 @@ function MedicineMasterController(cboService, commonMessage, $scope, $rootScope,
    
     function ClearFields() {
         $scope.Action = 'Save';
-
-            $scope.ModelTemp = {
+        $scope.ModelTemp = {
             Id: null,
             Sequence: 0,
             ShortName: null,
@@ -248,15 +247,16 @@ function MedicineMasterController(cboService, commonMessage, $scope, $rootScope,
             UserName: null,
             Category: null,
             SubCategory: null,
-            ItemName: null,
-            Rate: 0.00,
-            Purpose: null,
+            Rate: null,
+            MedicinePurposeId: null,
             Remarks: null,
-            IsActive: true
+            IsActive: true,
+            UOMName: null,
+            UOMId: null,
+            MinStockQty: null
         };
-        $("#medicinePurposeId").data("ejDropDownList").clearText();
-
         $scope.ModelNew = Object.assign({}, $scope.ModelTemp);
+        $("#medicinePurposeId").data("ejDropDownList").clearText();
     }
 
     
