@@ -365,4 +365,188 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
     };
 
 
+    // =====================================================================================
+    //  DailyBulletinManpowerController.js : Daily Wash ট্যাব (ট্যাব ৫)
+    //  গতকালের DailyWashReport_controller.js এর পুরো কোড মুছে এটা বসাও।
+    //  সব নাম আলাদা (washList, SaveWash ...), তাই Manpower ট্যাবের detailList / Save / Clear / setStyleNoData এ হাত পড়ে না।
+    //  $http, $window, $scope লাগবে (আগে থেকেই আছে)।
+    // =====================================================================================
+
+    $scope.dailyWash = { TargetDate: null };
+    $scope.washList = [];
+    $scope.washPopupList = [];
+    $scope.washPopup = { Search: "", All: false };
+    var washTotals = {};
+
+    $scope.washSumCols = ["PRQty",
+        "SewingToday", "SewingTotal", "SewingWIP",
+        "SendToday", "SendTotal", "SendWIP",
+        "ReceivedToday", "ReceivedTotal", "ReceivedWIP"];
+
+    function washKey(style, so) {
+        return (String(style || "").trim() + "|" + String(so || "").trim()).toUpperCase();
+    }
+
+    // ---------- হিসাব ----------
+    $scope.washNum = function (v) {
+        return parseFloat(String(v == null ? "" : v).replace(/,/g, "")) || 0;
+    };
+    // Send / Received Total = আগের দিনগুলোর মোট + আজকের এন্ট্রি
+    $scope.washTotal = function (x, type) {
+        return type === "Sewing" ? $scope.washNum(x.SewingTotal)
+            : $scope.washNum(x[type + "Previous"]) + $scope.washNum(x[type + "Today"]);
+    };
+    // WIP = PR Qty (Production Quantity) - Today
+    $scope.washWip = function (x, type) {
+        return $scope.washNum(x.PRQty) - $scope.washNum(x[type + "Today"]);
+    };
+    $scope.washSum = function (col, styleNo) {
+        var m = /^(Sewing|Send|Received)(Total|WIP)$/.exec(col), total = 0;
+        angular.forEach($scope.washList, function (x) {
+            if (styleNo !== undefined && x.StyleNo !== styleNo) return;
+            total += !m ? $scope.washNum(x[col]) : m[2] === "WIP" ? $scope.washWip(x, m[1]) : $scope.washTotal(x, m[1]);
+        });
+        return total;
+    };
+    $scope.isFirstOfStyle = function (i) {
+        var l = $scope.washList;
+        return i === 0 || l[i - 1].StyleNo !== l[i].StyleNo;
+    };
+    $scope.isLastOfStyle = function (i) {
+        var l = $scope.washList;
+        return i === l.length - 1 || l[i + 1].StyleNo !== l[i].StyleNo;
+    };
+    $scope.styleRowCount = function (styleNo) {
+        return $scope.washList.filter(function (x) { return x.StyleNo === styleNo; }).length;
+    };
+
+    // তারিখ বদলালে গ্রিড খালি হয়, যাতে এক তারিখের রো অন্য তারিখে সেভ না হয়
+    $scope.$watch("dailyWash.TargetDate", function (n, o) {
+        if (n !== o) { $scope.washList = []; $scope.washPopupList = []; washTotals = {}; }
+    });
+
+    function washFail() { ShowResult(commonMessage.NetworkError, "failure"); }
+
+    // ---------- Load : সেভ করা ডাটা ----------
+    $scope.GetWashDetailList = function (afterSave) {
+        var date = $scope.dailyWash.TargetDate;
+        if (!date) { ShowResult("Target Date is required.", "failure"); return; }
+        $http({ method: "GET", url: $scope.path + "GetDailyWash", params: { date: date } }).then(function (response) {
+            if (date !== $scope.dailyWash.TargetDate) return;
+            if (response.data.Error === true) { ShowResult(response.data.Message, "failure"); return; }
+            $scope.washList = response.data.Data || [];
+            if (!$scope.washList.length && !afterSave) ShowResult("No data found for this date.", "failure");
+        }, washFail);
+    };
+
+    // ---------- Select Style No : পপআপ ----------
+    $scope.getWashStylePopupList = function () {
+        var date = $scope.dailyWash.TargetDate;
+        if (!date) { ShowResult("Target Date is required.", "failure"); return; }
+        $http({ method: "GET", url: $scope.path + "GetWashStylePopup", params: { date: date } }).then(function (response) {
+            if (date !== $scope.dailyWash.TargetDate) return;
+            if (response.data.Error === true) { ShowResult(response.data.Message, "failure"); return; }
+            washTotals = {};
+            angular.forEach(response.data.Totals, function (t) { washTotals[washKey(t.StyleNo, t.SoDescription)] = t; });
+            $scope.washPopupList = response.data.Data || [];
+            $scope.washPopup = { Search: "", All: false };
+            angular.element("#washStylePopUp").modal("show");
+        }, washFail);
+    };
+    $scope.closeWashPopup = function () {
+        angular.element("#washStylePopUp").modal("hide");
+    };
+
+    // পপআপের সার্চ (Line, Style, So Description, Quantity)
+    $scope.washPopupFilter = function (p) {
+        var s = ($scope.washPopup.Search || "").toLowerCase();
+        return !s || [p.FromWorkCenterMaster, p.BuyerOrder, p.Description, p.Quantity].some(function (v) {
+            return String(v || "").toLowerCase().indexOf(s) >= 0;
+        });
+    };
+    $scope.checkAllWash = function () {
+        angular.forEach($scope.washPopupList, function (p) {
+            if ($scope.washPopupFilter(p)) p.Checked = $scope.washPopup.All;
+        });
+    };
+    $scope.washCheckedCount = function () {
+        return $scope.washPopupList.filter(function (p) { return p.Checked; }).length;
+    };
+
+    // একটা স্টাইল গ্রিডে অ্যাড (Style No = BuyerOrder); আগে থাকলে false
+    function addWashRow(p) {
+        var key = washKey(p.BuyerOrder, p.Description);
+        if (!String(p.BuyerOrder || "").trim()) return false;
+        if ($scope.washList.some(function (x) { return washKey(x.StyleNo, x.SoDescription) === key; })) return false;
+        var row = angular.extend({
+            Id: null, StyleNo: p.BuyerOrder, SoDescription: p.Description, PRQty: 0,
+            SewingToday: 0, SewingTotal: 0,
+            SendToday: null, SendPrevious: 0, ReceivedToday: null, ReceivedPrevious: 0
+        }, washTotals[key]);
+        // একই স্টাইলের শেষ রো-এর ঠিক পরে বসে
+        var at = $scope.washList.length;
+        $scope.washList.forEach(function (x, i) { if (x.StyleNo === row.StyleNo) at = i + 1; });
+        $scope.washList.splice(at, 0, row);
+        return true;
+    }
+
+    // ডাবল ক্লিক : একটা অ্যাড করে পপআপ বন্ধ
+    $scope.setWashStyle = function (p) {
+        if (addWashRow(p)) $scope.closeWashPopup();
+        else ShowResult(String(p.BuyerOrder || "").trim() ? "This style is already added." : "This row has no Style No.", "failure");
+    };
+    // চেকবক্স : টিক দেওয়া সবগুলো অ্যাড
+    $scope.addCheckedWash = function () {
+        var added = 0;
+        angular.forEach($scope.washPopupList, function (p) {
+            if (p.Checked && addWashRow(p)) added++;
+            p.Checked = false;
+        });
+        $scope.washPopup.All = false;
+        if (added) $scope.closeWashPopup();
+        else ShowResult("Selected styles are already added.", "failure");
+    };
+
+    // ---------- Remove ----------
+    $scope.removeWashRow = function (i) {
+        var x = $scope.washList[i];
+        if (!x.Id) { $scope.washList.splice(i, 1); return; }
+        if (!confirm("This row is already saved. Delete it?")) return;
+        $http({ method: "POST", url: $scope.path + "DeleteDailyWash", params: { id: x.Id } }).then(function (response) {
+            if (response.data.Error === true) { ShowResult(response.data.Message, "failure"); return; }
+            ShowResult(response.data.Message, "success");
+            var at = $scope.washList.indexOf(x);
+            if (at >= 0) $scope.washList.splice(at, 1);
+        }, washFail);
+    };
+
+    // ---------- Save / Clear / Download ----------
+    $scope.SaveWash = function () {
+        var date = $scope.dailyWash.TargetDate;
+        if (!date) { ShowResult("Target Date is required.", "failure"); return; }
+        if (!$scope.washList.length) return;
+        $http({
+            method: "POST",
+            url: $scope.path + "SaveDailyWash",
+            params: { date: date },
+            data: {
+                data: $scope.washList.map(function (x) {
+                    return { StyleNo: x.StyleNo, SoDescription: x.SoDescription, SendToday: x.SendToday, ReceivedToday: x.ReceivedToday };
+                })
+            }
+        }).then(function (response) {
+            if (response.data.Error === true) { ShowResult(response.data.Message, "failure"); return; }
+            ShowResult(response.data.Message, "success");
+            if (date === $scope.dailyWash.TargetDate) $scope.GetWashDetailList(true);
+        }, washFail);
+    };
+    $scope.ClearWash = function () {
+        $scope.dailyWash.TargetDate = null;
+        $scope.washList = [];
+    };
+    $scope.DailyWashReport = function () {
+        if (!$scope.dailyWash.TargetDate) { ShowResult("Target Date is required.", "failure"); return; }
+        $window.open($scope.path + "DailyWashReport?date=" + encodeURIComponent($scope.dailyWash.TargetDate), "_blank");
+    };
+
 }

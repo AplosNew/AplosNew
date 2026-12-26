@@ -20,6 +20,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -2903,6 +2904,486 @@ DROP TABLE #Dates; DROP TABLE #OnRoll; DROP TABLE #Attn; DROP TABLE #AttnSum;";
         }
 
         #endregion
+
+        #region Daily Wash
+        // =====================================================================================
+        //  রিজিয়ন ১ : পুরনো "Daily Wash" রিজিয়ন পুরো মুছে এটা বসাও (GetWashStyleNolist এখানেই আছে)
+        //  আগে থেকে লাগবে: _sqlRepository, TryParseReportDate, AddNewRow, EditRow
+        // =====================================================================================
+
+        // Select Style No : ঐ তারিখের পপআপ লিস্ট + স্টাইলগুলোর Sewing/Wash টোটাল
+        [HttpGet, Authorize]
+        public JsonResult GetWashStylePopup(string date)
+        {
+            try
+            {
+                DateTime d = ParseWashDate(date);
+                var result = Json(new
+                {
+                    Error = false,
+                    Data = GetWashStyleNolist(d.ToString("yyyy-MM-dd")),
+                    Totals = GetDailyWashList(d, false)
+                }, JsonRequestBehavior.AllowGet);
+                result.MaxJsonLength = int.MaxValue;
+                return result;
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        // Load : ঐ তারিখে সেভ করা রো
+        [HttpGet, Authorize]
+        public JsonResult GetDailyWash(string date)
+        {
+            try
+            {
+                return Json(new { Error = false, Data = GetDailyWashList(ParseWashDate(date), true) }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        // Save : তারিখ + Style No + So Description থাকলে Update, না থাকলে Insert
+        [HttpPost, Authorize]
+        public JsonResult SaveDailyWash(List<Dictionary<string, object>> data, string date)
+        {
+            try
+            {
+                DateTime d = ParseWashDate(date);
+                if (data == null || data.Count == 0)
+                    throw new Exception("No data found to save.");
+
+                DataSet ds;
+                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
+                con.OpenDataSetThroughAdapter("SELECT * FROM dbo.DailyWashControl WHERE WashDate='" + d.ToString("yyyy-MM-dd") + "'", out ds, false, "1");
+                DataTable dt = ds.Tables[0];
+
+                foreach (var item in data)
+                {
+                    string style = WashText(item, "StyleNo"), so = WashText(item, "SoDescription");
+                    if (style == "") throw new Exception("Style No is required.");
+                    if (style.Length > 50) throw new Exception("Style No is longer than 50 characters: " + style);
+                    if (so.Length > 50) throw new Exception("So Description is longer than 50 characters: " + so);
+
+                    var row = new Dictionary<string, object>();
+                    row["IssueQty"] = WashQty(item, "SendToday", style);
+                    row["ReceiveQty"] = WashQty(item, "ReceivedToday", style);
+
+                    DataRow old = null;
+                    foreach (DataRow r in dt.Rows)
+                        if (string.Equals(r["StyleNo"].ToString().Trim(), style, StringComparison.OrdinalIgnoreCase)
+                            && string.Equals(r["SoDescription"].ToString().Trim(), so, StringComparison.OrdinalIgnoreCase))
+                        { old = r; break; }
+
+                    if (old != null)
+                        EditRow(old, row);
+                    else
+                    {
+                        row["WashDate"] = d.Date;          // Id = IDENTITY, ডাটাবেজ নিজেই দেবে
+                        row["StyleNo"] = style;
+                        row["SoDescription"] = so;
+                        AddNewRow(dt, row);
+                    }
+                }
+
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(ds);
+                return Json(new { Error = false, Message = AplosMessage.Success });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+        // সেভ করা একটা রো মুছে ফেলা (গ্রিডের Remove বাটন)
+        [HttpPost, Authorize]
+        public JsonResult DeleteDailyWash(int id)
+        {
+            try
+            {
+                DataSet ds;
+                ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
+                con.OpenDataSetThroughAdapter("SELECT * FROM dbo.DailyWashControl WHERE Id=" + id, out ds, false, "1");
+                foreach (DataRow r in ds.Tables[0].Rows) r.Delete();
+
+                clsStaticInfo _info = new clsStaticInfo();
+                _info.SaveDataSets(ds);
+                return Json(new { Error = false, Message = AplosMessage.Deleted });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+        // Download : Excel রিপোর্ট
+        [HttpGet, Authorize]
+        public ActionResult DailyWashReport(string date)
+        {
+            DateTime d;
+            if (!TryParseReportDate(date, out d)) return Content("Invalid Date.");
+
+            string reportFileName;
+            IWorkbook workbook = BuildDailyWashWorkbook(out reportFileName, d);
+            using (var ms = new MemoryStream())
+            {
+                workbook.SaveAs(ms);
+                workbook.Close();
+                return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", reportFileName + ".xlsx");
+            }
+        }
+
+        private static DateTime ParseWashDate(string date)
+        {
+            DateTime d;
+            if (!TryParseReportDate(date, out d)) throw new Exception("Target Date is required.");
+            return d.Date;
+        }
+
+        private static string WashText(Dictionary<string, object> item, string key)
+        {
+            object v;
+            return item.TryGetValue(key, out v) && v != null
+                ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture).Trim() : "";
+        }
+
+        // ফাঁকা = 0; কমা থাকলেও চলে (1,000); মাইনাস হলে এরর
+        private static decimal WashQty(Dictionary<string, object> item, string key, string style)
+        {
+            string s = WashText(item, key);
+            if (s == "") return 0m;
+            decimal q;
+            if (!decimal.TryParse(s, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out q)
+                || q < 0)
+                throw new Exception("Wash quantity is not valid for style " + style + ": " + s);
+            return Math.Round(q, 2);
+        }
+
+        // ঐ তারিখের প্রোডাকশন লিস্ট (তোমার দেওয়া কোয়েরি, কোনো বদল নেই)
+        private IEnumerable<object> GetWashStyleNolist(string date)
+        {
+            string wc = string.Empty;
+            string _sql = @"SELECT P.Id,P.ProductionOrderId,FORMAT(P.ProductionDate,'dd-MMM-yyyy') ProductionDate, P.ProductionGrade, P.Quantity, PBP.UserName ProductionBookingPeriod
+                ,P.ResponsiblePersonId,R.EmployeeName ResponsiblePersonName,P.MentorId, M.EmployeeName MentorName, P.CheckedBy,C.EmployeeName CheckedByName
+                ,FORMAT (P.InTime, 'dd-MMM-yyyy hh:mm:tt') InTime, FORMAT (P.OutTime, 'dd-MMM-yyyy hh:mm:tt') OutTime,P.ConsumeHour,P.ManPower
+                ,P.ToWorkCenterMasterId,P.FromSFGInventoryId,P.ToSFGInventoryId,P.ToProcessId,P.Remarks,P.WorkCenterMasterId,P.LotNumber
+                ,PD.BuyerOrder,PD.OwnOrder,PD.BuyerItem,PD.OwnItem,WCM.UserName FromWorkCenterMaster,TWCM.UserName ToWorkCenterMaster,ISNULL(FP.UserName,FSFG.UserName) [From], ISNULL(TP.UserName,TSFG.UserName) [To],p.SalesOrderId,P.ToEntityId,PD.Description
+                FROM TRN.ProductionSummary P
+                LEFT JOIN HKP.ProductionBookingPeriod PBP ON PBP.Id=P.ProductionBookingPeriodId
+                LEFT JOIN EmployeeInformation R ON P.ResponsiblePersonId=R.SystemId
+                LEFT JOIN EmployeeInformation M ON P.MentorId=M.SystemId
+                LEFT JOIN EmployeeInformation C ON P.CheckedBy=C.SystemId
+                LEFT JOIN SCS.WorkCenterMaster WCM ON WCM.Id=P.WorkCenterMasterId
+                LEFT JOIN SCS.WorkCenterMaster TWCM ON TWCM.Id=P.ToWorkCenterMasterId
+                LEFT JOIN HKP.Process FP ON FP.Id=P.ProcessId
+                LEFT JOIN HKP.Process TP ON TP.Id=P.ToProcessId
+                LEFT JOIN HKP.SFGInventory FSFG ON FSFG.Id=FromSFGInventoryId
+                LEFT JOIN HKP.SFGInventory TSFG ON TSFG.Id=ToSFGInventoryId
+                LEFT JOIN TRN.ProductionOrder PO ON PO.Id=P.ProductionOrderId
+                LEFT JOIN
+                (select distinct POD.ProductionOrderId
+                    ,Buyer=  REPLACE(REPLACE(
+                        STUFF((select distinct ','+XB.UserName from
+                            trn.SalesOrder XSO
+                            JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+                            left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
+                            left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
+                            left outer join [HKP].Buyer XB on XB.Id=XMO.BuyerId
+                            where pod.ProductionOrderId=Xpod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    ,Customer= REPLACE(REPLACE(
+                        STUFF((select distinct ','+XP.UserName from
+                            trn.SalesOrder XSO
+                            JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+                            left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
+                            left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
+                            left outer join [HKP].[Party] Xp on XP.Id=XMO.PartyId
+                            where pod.ProductionOrderId=Xpod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    ,BuyerOrder = REPLACE(REPLACE(
+                        STUFF((select distinct ','+XMOI.BuyerReferenceNo from
+                            trn.MasterOrder XMOI
+                            INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id
+                            INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id
+                            INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id
+                            where podx.ProductionOrderId=pod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    ,OwnOrder =REPLACE(REPLACE(
+                        STUFF((select distinct ','+XMOI.OwnReferenceNo from
+                            trn.MasterOrder XMOI
+                            INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id
+                            INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id
+                            INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id
+                            where podx.ProductionOrderId=pod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    ,BuyerItem=REPLACE(REPLACE(
+                        STUFF((select distinct ','+XMOI.BuyerReferenceNo from
+                            TRN.MasterOrderItem XMOI
+                            INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id
+                            INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id
+                            where podx.ProductionOrderId=pod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    ,OwnItem=REPLACE(REPLACE(
+                        STUFF((select distinct ','+XMOI.OwnReferenceNo from
+                            trn.MasterOrderItem XMOI
+                            INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id
+                            INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id
+                            where podx.ProductionOrderId=pod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    ,PONumber=REPLACE(REPLACE(
+                        STUFF((select distinct ','+CPO.PONumber from
+                            trn.SalesOrder XSO
+                            JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+                            LEFT JOIN [TRN].[CustomerPO] CPO ON CPO.Id = XSO.CustomerPOId
+                            WHERE pod.ProductionOrderId=Xpod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    , Description=REPLACE(REPLACE(
+                        STUFF((select distinct ','+XSO.Description from
+                            trn.SalesOrder XSO
+                            JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+                            WHERE pod.ProductionOrderId=Xpod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    FROM TRN.SalesOrder SO
+                    LEFT JOIN  TRN.ProductionOrderDetail POD ON POD.SalesOrderId=SO.Id
+                ) PD ON PD.ProductionOrderId=PO.Id
+                WHERE P.ProductionDate='" + date + @"'  " + wc + " Order BY ISNULL(WCM.UserName,TWCM.UserName)";
+            return _sqlRepository.GetDataCollection(_sql, null);
+        }
+        #endregion
+
+
+
+
+        #region Daily Wash : Data + Excel Report
+        // =====================================================================================
+        //  রিজিয়ন ২ : পুরনো "Daily Wash : Data + Excel Report" রিজিয়ন পুরো মুছে এটা বসাও (একই কন্ট্রোলারে)
+        //  using: System.Data, System.Linq, System.IO, System.Collections.Generic, System.Drawing, Syncfusion.XlsIO
+        // =====================================================================================
+
+        // যে প্রসেসের আউটপুটকে "Sewing Output" ধরা হবে (HKP.Process.UserName এর সাথে LIKE)। নাম আলাদা হলে শুধু এটা বদলাও।
+        private const string WashSewingProcess = "%sew%";
+
+        // একই কোয়েরি স্ক্রিন আর রিপোর্ট দুই জায়গায় চলে, তাই সংখ্যা সবসময় মিলবে।
+        //   savedOnly = true  : ঐ তারিখে সেভ করা রো (Load ও রিপোর্ট)
+        //   savedOnly = false : সেভ করা রো + ঐ তারিখের প্রোডাকশনের সব স্টাইল (পপআপ থেকে অ্যাড করার সময়)
+        //   StyleNo = BuyerOrder (MasterOrder.BuyerReferenceNo, পপআপে মার্ক করা কলাম), SoDescription = SalesOrder.Description
+        private string GetDailyWashSql(DateTime date, bool savedOnly)
+        {
+            return @"SET NOCOUNT ON;
+DECLARE @d DATE = '" + date.ToString("yyyy-MM-dd") + @"', @savedOnly BIT = " + (savedOnly ? "1" : "0") + @";
+
+-- ১) ঐ তারিখের প্রোডাকশন অর্ডার আর সেভ করা স্টাইলের রেফারেন্স
+SELECT DISTINCT MO.BuyerReferenceNo
+INTO #WashRef
+FROM TRN.MasterOrder MO
+WHERE ISNULL(MO.BuyerReferenceNo, '') <> ''
+  AND (EXISTS (SELECT 1 FROM dbo.DailyWashControl W
+               WHERE W.WashDate = @d AND CHARINDEX(',' + MO.BuyerReferenceNo + ',', ',' + W.StyleNo + ',') > 0)
+       OR (@savedOnly = 0 AND EXISTS (SELECT 1 FROM TRN.ProductionSummary P
+               JOIN TRN.ProductionOrderDetail POD ON POD.ProductionOrderId = P.ProductionOrderId
+               JOIN TRN.SalesOrder SO ON SO.Id = POD.SalesOrderId
+               JOIN TRN.MasterOrderItem MOI ON MOI.Id = SO.MasterOrderItemId
+               WHERE P.ProductionDate = @d AND MOI.MasterOrderId = MO.Id)));
+
+-- ২) ঐ স্টাইলগুলোর সব প্রোডাকশন অর্ডার, পপআপের মতো একই নিয়মে StyleNo / SoDescription
+SELECT PO.ProductionOrderId
+      ,StyleNo = ISNULL(STUFF((SELECT DISTINCT ',' + X.BuyerReferenceNo
+                    FROM TRN.MasterOrder X
+                    JOIN TRN.MasterOrderItem I ON I.MasterOrderId = X.Id
+                    JOIN TRN.SalesOrder S ON S.MasterOrderItemId = I.Id
+                    JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId = S.Id
+                    WHERE D.ProductionOrderId = PO.ProductionOrderId
+                    FOR XML PATH(''), TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), '')
+      ,SoDescription = ISNULL(STUFF((SELECT DISTINCT ',' + S.Description
+                    FROM TRN.SalesOrder S
+                    JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId = S.Id
+                    WHERE D.ProductionOrderId = PO.ProductionOrderId
+                    FOR XML PATH(''), TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), '')
+INTO #WashPO
+FROM (SELECT DISTINCT POD.ProductionOrderId
+      FROM #WashRef R
+      JOIN TRN.MasterOrder MO ON MO.BuyerReferenceNo = R.BuyerReferenceNo
+      JOIN TRN.MasterOrderItem MOI ON MOI.MasterOrderId = MO.Id
+      JOIN TRN.SalesOrder SO ON SO.MasterOrderItemId = MOI.Id
+      JOIN TRN.ProductionOrderDetail POD ON POD.SalesOrderId = SO.Id) PO;
+
+-- ৩) Sewing Output : ঐ দিনের আর ঐ দিন পর্যন্ত মোট
+SELECT K.StyleNo, K.SoDescription
+      ,SewingToday = SUM(CASE WHEN CAST(P.ProductionDate AS DATE) = @d THEN ISNULL(P.Quantity, 0) ELSE 0 END)
+      ,SewingTotal = SUM(ISNULL(P.Quantity, 0))
+INTO #WashSew
+FROM #WashPO K
+JOIN TRN.ProductionSummary P ON P.ProductionOrderId = K.ProductionOrderId
+JOIN HKP.Process FP ON FP.Id = P.ProcessId
+WHERE P.ProductionDate < DATEADD(DAY, 1, @d) AND FP.UserName LIKE '" + WashSewingProcess + @"'
+GROUP BY K.StyleNo, K.SoDescription;
+
+-- ৪) ফাইনাল
+SELECT Id = W.Id
+      ,T.StyleNo, T.SoDescription
+      ,PRQty            = ISNULL(S.SewingToday, 0)      -- ঐ তারিখের Production Quantity (সব লাইনের যোগ), শুধু দেখানোর জন্য, সেভ হয় না
+      ,SewingToday      = ISNULL(S.SewingToday, 0)
+      ,SewingTotal      = ISNULL(S.SewingTotal, 0)
+      ,SendToday        = W.IssueQty
+      ,SendPrevious     = ISNULL(O.SendPrevious, 0)
+      ,ReceivedToday    = W.ReceiveQty
+      ,ReceivedPrevious = ISNULL(O.ReceivedPrevious, 0)
+FROM (SELECT StyleNo, SoDescription = ISNULL(SoDescription, '') FROM dbo.DailyWashControl WHERE WashDate = @d
+      UNION
+      SELECT K.StyleNo, K.SoDescription FROM #WashPO K
+      WHERE @savedOnly = 0
+        AND EXISTS (SELECT 1 FROM TRN.ProductionSummary P WHERE P.ProductionOrderId = K.ProductionOrderId AND P.ProductionDate = @d)) T
+LEFT JOIN dbo.DailyWashControl W ON W.WashDate = @d AND W.StyleNo = T.StyleNo AND ISNULL(W.SoDescription, '') = T.SoDescription
+LEFT JOIN #WashSew S ON S.StyleNo = T.StyleNo AND S.SoDescription = T.SoDescription
+OUTER APPLY (SELECT SendPrevious = SUM(X.IssueQty), ReceivedPrevious = SUM(X.ReceiveQty)
+             FROM dbo.DailyWashControl X
+             WHERE X.WashDate < @d AND X.StyleNo = T.StyleNo AND ISNULL(X.SoDescription, '') = T.SoDescription) O
+ORDER BY T.StyleNo, T.SoDescription;
+
+DROP TABLE #WashSew; DROP TABLE #WashPO; DROP TABLE #WashRef;";
+        }
+
+        private IEnumerable<object> GetDailyWashList(DateTime date, bool savedOnly)
+        {
+            return _sqlRepository.GetDataCollection(GetDailyWashSql(date, savedOnly), null);
+        }
+
+        private IWorkbook BuildDailyWashWorkbook(out string reportFileName, DateTime date)
+        {
+            var reportUtility = new ReportUtility();
+            var excelEngine = new ExcelEngine();
+            var workbook = reportUtility.GetWorkbook(ref excelEngine, 1);
+            workbook.Version = ExcelVersion.Excel2013;
+            reportFileName = "DailyWashReport_" + date.ToString("dd-MMM-yyyy");
+
+            var sheet = workbook.Worksheets[0];
+            sheet.Name = "Daily Wash Report";
+            BuildDailyWashSheet(sheet, _sqlRepository.GetDataTable(GetDailyWashSql(date, true)), date);
+            reportUtility.PageSetup(ref sheet, 12, ExcelPageOrientation.Landscape);
+            return workbook;
+        }
+
+        private static void BuildDailyWashSheet(IWorksheet sheet, DataTable dt, DateTime date)
+        {
+            // A Style | B So Desc | C PR Qty | D,E,F Sewing | G,H,I Send | J,K,L Received   (Today, Total, WIP)
+            const int lastCol = 12;
+            Func<object, double> num = v => v == null || v == DBNull.Value ? 0 : Convert.ToDouble(v);
+            Action<int, int, int, int, string> head = (r1, c1, r2, c2, text) =>
+            {
+                sheet.Range[r1, c1].Text = text;
+                if (r1 != r2 || c1 != c2) sheet.Range[r1, c1, r2, c2].Merge();
+            };
+
+            // ---- টাইটেল, তারিখ, হেডার ----
+            head(1, 1, 1, lastCol, "Daily Wash Report");
+            head(2, 5, 2, 6, "Report filter date:");
+            head(2, 7, 2, 8, date.ToString("dd-MMM-yyyy"));
+            head(2, 9, 2, 10, "Production date:");
+            head(2, 11, 2, 12, date.ToString("dd-MMM-yyyy"));
+            head(3, 1, 4, 1, "Style No");
+            head(3, 2, 4, 2, "So Description");
+            head(3, 3, 4, 3, "PR Qty");
+            head(3, 4, 3, 6, "Sewing Output (Pcs)");
+            head(3, 7, 3, 9, "Send Wash (Pcs)");
+            head(3, 10, 3, 12, "Received Wash (Pcs)");
+            for (int c = 4; c <= lastCol; c += 3)
+            {
+                sheet.Range[4, c].Text = "Today";
+                sheet.Range[4, c + 1].Text = "Total";
+                sheet.Range[4, c + 2].Text = "WIP";
+            }
+            sheet.Range[4, 7].CellStyle.Font.RGBColor = Color.Red;
+            sheet.Range[4, 10].CellStyle.Font.RGBColor = Color.Red;
+
+            int row = 5;
+            bool hasFraction = false;      // কোনো Qty তে দশমিক থাকলে পুরো রিপোর্টে ২ ঘর দশমিক দেখাবে
+
+            if (dt == null || dt.Rows.Count == 0)
+            {
+                head(row, 1, row, lastCol, "No data found for " + date.ToString("dd-MMM-yyyy"));
+                row++;
+            }
+            else
+            {
+                foreach (var style in dt.AsEnumerable().GroupBy(r => r["StyleNo"].ToString(), StringComparer.OrdinalIgnoreCase))
+                {
+                    int first = row;
+                    foreach (DataRow r in style)
+                    {
+                        double sendToday = num(r["SendToday"]), recToday = num(r["ReceivedToday"]);
+                        foreach (string q in new[] { "PRQty", "SewingToday", "SewingTotal", "SendToday", "SendPrevious", "ReceivedToday", "ReceivedPrevious" })
+                            if (num(r[q]) % 1 != 0) hasFraction = true;
+                        sheet.Range[row, 2].Text = r["SoDescription"].ToString();
+                        sheet.Range[row, 3].Number = num(r["PRQty"]);
+                        sheet.Range[row, 4].Number = num(r["SewingToday"]);
+                        sheet.Range[row, 5].Number = num(r["SewingTotal"]);
+                        sheet.Range[row, 7].Number = sendToday;
+                        sheet.Range[row, 8].Number = num(r["SendPrevious"]) + sendToday;
+                        sheet.Range[row, 10].Number = recToday;
+                        sheet.Range[row, 11].Number = num(r["ReceivedPrevious"]) + recToday;
+                        // WIP = PR Qty - Today (লাইভ ফর্মুলা)
+                        sheet.Range[row, 6].Formula = "=C" + row + "-D" + row;
+                        sheet.Range[row, 9].Formula = "=C" + row + "-G" + row;
+                        sheet.Range[row, 12].Formula = "=C" + row + "-J" + row;
+                        foreach (int c in new[] { 7, 10 })
+                        {
+                            sheet.Range[row, c].CellStyle.Color = Color.Yellow;
+                            sheet.Range[row, c].CellStyle.Font.RGBColor = Color.Red;
+                        }
+                        row++;
+                    }
+                    head(first, 1, row - 1, 1, style.Key);
+                    sheet.Range[first, 1].CellStyle.Font.Bold = true;
+
+                    // Sub-Total
+                    head(row, 1, row, 2, "Sub-Total");
+                    for (int c = 3; c <= lastCol; c++)
+                    {
+                        string col = ((char)('A' + c - 1)).ToString();
+                        sheet.Range[row, c].Formula = "=SUM(" + col + first + ":" + col + (row - 1) + ")";
+                    }
+                    sheet.Range[row, 1, row, lastCol].CellStyle.Color = Color.Yellow;
+                    sheet.Range[row, 1, row, lastCol].CellStyle.Font.Bold = true;
+                    row++;
+                }
+
+                // Grand Total : SUM এ ডাটা রো আর Sub-Total দুটোই আছে, তাই ÷ 2
+                int lastSub = row - 1;
+                row++;                                     // স্ক্রিনশটের মতো একটা ফাঁকা রো
+                head(row, 1, row, 2, "Grand Total");
+                for (int c = 3; c <= lastCol; c++)
+                {
+                    string col = ((char)('A' + c - 1)).ToString();
+                    sheet.Range[row, c].Formula = "=SUM(" + col + "5:" + col + lastSub + ")/2";
+                }
+                sheet.Range[row, 1, row, lastCol].CellStyle.Font.Bold = true;
+                row++;
+            }
+
+            // ---- ফরম্যাট ----
+            int last = row - 1;
+            var all = sheet.Range[1, 1, last, lastCol];
+            all.CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+            all.CellStyle.VerticalAlignment = ExcelVAlign.VAlignCenter;
+            all.WrapText = true;
+            all.BorderInside(ExcelLineStyle.Thin);
+            all.BorderAround(ExcelLineStyle.Medium);
+            sheet.Range[1, 1, 4, lastCol].CellStyle.Font.Bold = true;
+            sheet.Range[1, 1].CellStyle.Font.Size = 14;
+            sheet.Range[5, 3, last, lastCol].NumberFormat = hasFraction ? "#,##0.00" : "#,##0";
+            for (int r = 1; r <= last; r++) sheet.SetRowHeight(r, 20);
+            sheet.SetColumnWidth(1, 18);
+            sheet.SetColumnWidth(2, 24);
+            for (int c = 3; c <= lastCol; c++) sheet.SetColumnWidth(c, 11);
+        }
+        #endregion
+
+
 
     }
 }

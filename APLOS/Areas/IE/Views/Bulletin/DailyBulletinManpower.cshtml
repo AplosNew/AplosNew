@@ -5,6 +5,7 @@
             <li role="presentation" ng-class="{ active: isSet(2) }"><a ng-click="setTab(2)" href="" role="tab" data-toggle="tab">Efficiency Report</a></li>
             <li role="presentation" ng-class="{ active: isSet(3) }"><a ng-click="setTab(3)" href="" role="tab" data-toggle="tab">Absenteeism Target &amp; Achieve</a></li>
             <li role="presentation" ng-class="{ active: isSet(4) }"><a ng-click="setTab(4)" href="" role="tab" data-toggle="tab">Absenteeism Report</a></li>
+            <li role="presentation" ng-class="{ active: isSet(5) }"><a ng-click="setTab(5)" href="" role="tab" data-toggle="tab">Daily Wash Report</a></li>
         </ul>
     </div>
     <div class="tab-content">
@@ -265,12 +266,129 @@
                         <input type="text" name="AbsMonth" ng-model="absenteeism.Month" datepicker class="form-control" required tabindex="21">
                     </div>
                 </div>
-                
+
             </div>
             <div class="row">
                 <div class="col-md-12">
                     <ul class="list-inline">
                         <li><button ng-click="MonthlyAbsenteeismReport();" class="btn" ng-disabled="!absenteeism.Month" tabindex="24"><i class="glyphicon glyphicon-cloud-download"></i> Absenteeism Download</button></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div role="tabpanel" class="tab-pane fade" ng-class="{ 'in':isSet(5), active: isSet(5) }">
+            <togglable name="Daily Wash"></togglable>
+
+            <div class="form-elements form-horizontal" ng-form id="dailyWash" name="dailyWashForm">
+                <div class="col-xs-12 col-sm-6 col-md-6 form-horizontal">
+                    <div class="form-group" show-errors>
+                        <label class="col-sm-4 control-label">Target Date<sup>*</sup></label>
+                        <div class="col-sm-8 show-message">
+                            <input type="text" name="TargetDate" ng-model="dailyWash.TargetDate" datepicker class="form-control" required tabindex="1">
+                        </div>
+                    </div>
+                </div>
+                <div class="clearfix"></div>
+                <div class="col-xs-12 col-sm-6 col-md-6">
+                    <ul class="list-inline text-left">
+                        <li><button type="button" class="btn single-btn" ng-disabled="!dailyWash.TargetDate" ng-click="GetWashDetailList()"><i class="glyphicon glyphicon-search"></i> Load</button></li>
+                        <li><button type="button" class="btn single-btn" ng-disabled="!dailyWash.TargetDate" ng-click="getWashStylePopupList()"><i class="glyphicon glyphicon-search"></i> Select Style No</button></li>
+                    </ul>
+                </div>
+                <div class="col-xs-12 col-sm-6 col-md-6">
+                    <div class="common-btn">
+                        <ul class="list-inline text-right">
+                            <li><button type="button" ng-click="DailyWashReport();" ng-disabled="!dailyWash.TargetDate" class="btn" tabindex="2"><i class="glyphicon glyphicon-cloud-download"></i> Download</button></li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="clearfix"></div>
+
+                <div class="table-responsive modal-table">
+                    <table class="table table-bordered wash-table">
+                        <thead>
+                            <tr>
+                                <th colspan="13">Daily Wash Report</th>
+                            </tr>
+                            <tr>
+                                <th colspan="5"></th>
+                                <th colspan="2">Report filter date:</th>
+                                <th colspan="2">{{ dailyWash.TargetDate }}</th>
+                                <th colspan="2">Production date:</th>
+                                <th colspan="2">{{ dailyWash.TargetDate }}</th>
+                            </tr>
+                            <tr>
+                                <th rowspan="2" style="min-width:110px;">Style No</th>
+                                <th rowspan="2" style="min-width:130px;">So Description</th>
+                                <th rowspan="2">PR Qty</th>
+                                <th colspan="3">Sewing Output (Pcs)</th>
+                                <th colspan="3">Send Wash (Pcs)</th>
+                                <th colspan="3">Received Wash (Pcs)</th>
+                                <th rowspan="2">Action</th>
+                            </tr>
+                            <tr>
+                                <th>Today</th>
+                                <th>Total</th>
+                                <th>WIP</th>
+                                <th class="entry-head">Today</th>
+                                <th>Total</th>
+                                <th>WIP</th>
+                                <th class="entry-head">Today</th>
+                                <th>Total</th>
+                                <th>WIP</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr ng-if="!washList.length">
+                                <td colspan="13" class="text-center text-muted">No rows yet. Use the Select button to pick a Style No from the list.</td>
+                            </tr>
+
+                            <!-- ডেটা রো -->
+                            <tr ng-repeat-start="x in washList">
+                                <td ng-if="isFirstOfStyle($index)" rowspan="{{ styleRowCount(x.StyleNo) }}" class="text-center"><b>{{ x.StyleNo }}</b></td>
+                                <td>{{ x.SoDescription }}</td>
+                                <td class="text-right">{{ washNum(x.PRQty) | number }}</td>
+
+                                <td class="text-right">{{ washNum(x.SewingToday) | number }}</td>
+                                <td class="text-right">{{ washNum(x.SewingTotal) | number }}</td>
+                                <td class="text-right">{{ washWip(x, 'Sewing') | number }}</td>
+
+                                <td class="entry-cell"><input type="text" class="form-control text-right" ng-model="x.SendToday" n-decimals="2" autocomplete="off"></td>
+                                <td class="text-right">{{ washTotal(x, 'Send') | number }}</td>
+                                <td class="text-right">{{ washWip(x, 'Send') | number }}</td>
+
+                                <td class="entry-cell"><input type="text" class="form-control text-right" ng-model="x.ReceivedToday" n-decimals="2" autocomplete="off"></td>
+                                <td class="text-right">{{ washTotal(x, 'Received') | number }}</td>
+                                <td class="text-right">{{ washWip(x, 'Received') | number }}</td>
+
+                                <td class="text-center">
+                                    <button type="button" ng-click="removeWashRow($index)" class="btn btn-action tooltip-here" data-placement="top" title="Remove">
+                                        <i class="glyphicon glyphicon-remove"></i>
+                                    </button>
+                                </td>
+                            </tr>
+
+                            <!-- প্রতিটা স্টাইলের শেষ রো-এর নিচে Sub-Total -->
+                            <tr ng-repeat-end ng-if="isLastOfStyle($index)" class="sub-total">
+                                <td colspan="2" class="text-center">Sub-Total</td>
+                                <td class="text-right" ng-repeat="c in washSumCols">{{ washSum(c, x.StyleNo) | number }}</td>
+                                <td></td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr class="grand-total">
+                                <td colspan="2" class="text-center">Grand Total</td>
+                                <td class="text-right" ng-repeat="c in washSumCols">{{ washSum(c) | number }}</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="common-btn">
+                    <ul class="list-inline text-right">
+                        <li><button type="button" ng-click="SaveWash();" class="btn" ng-disabled="!washList.length" tabindex="3"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button></li>
+                        <li><button type="button" ng-click="ClearWash();" class="btn" tabindex="4"><i class="glyphicon glyphicon-refresh"></i> Clear</button></li>
                     </ul>
                 </div>
             </div>
@@ -307,7 +425,51 @@
         </div>
     </div>
 </div>
-
+<div class="modal site-modal" id="washStylePopUp" role="dialog" data-backdrop="static">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                Style List ({{ dailyWash.TargetDate }})
+                <button type="button" class="close" ng-click="closeWashPopup();">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted">Double-click a row to add one style, or tick several and press Add Selected.</p>
+                <input type="text" class="form-control" placeholder="Search" ng-model="washPopup.Search" autocomplete="off">
+                <div class="wash-popup-body">
+                    <table class="table table-bordered table-hover">
+                        <thead>
+                            <tr>
+                                <th class="text-center"><input type="checkbox" ng-model="washPopup.All" ng-change="checkAllWash()"></th>
+                                <th>Line No</th>
+                                <th>Production Date</th>
+                                <th>Style No</th>
+                                <th>SO Description</th>
+                                <th class="text-right">Production Quantity</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr ng-if="!washPopupList.length">
+                                <td colspan="6" class="text-center text-muted">No production found for this date.</td>
+                            </tr>
+                            <tr ng-repeat="p in washPopupList | filter:washPopupFilter" ng-dblclick="setWashStyle(p)">
+                                <td class="text-center" ng-dblclick="$event.stopPropagation()"><input type="checkbox" ng-model="p.Checked"></td>
+                                <td>{{ p.FromWorkCenterMaster }}</td>
+                                <td>{{ p.ProductionDate }}</td>
+                                <td>{{ p.BuyerOrder }}</td>
+                                <td>{{ p.Description }}</td>
+                                <td class="text-right">{{ p.Quantity | number }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer common-btn">
+                <button type="button" class="btn" ng-disabled="!washCheckedCount()" ng-click="addCheckedWash();"><i class="glyphicon glyphicon-plus"></i> Add Selected ({{ washCheckedCount() }})</button>
+                <button type="button" class="btn" ng-click="closeWashPopup();"><i class="glyphicon glyphicon-folder-close"></i> Close</button>
+            </div>
+        </div>
+    </div>
+</div>
 <confirm-archive-generic modalid="confirmDeletePopUp" title="Confirmation" message={{message_delete_confirmation}} data-ng-click-right-button="removeRow()"></confirm-archive-generic>
 <style>
     .abs-group-box {
@@ -324,5 +486,52 @@
             margin-bottom: 8px;
             font-size: 14px;
             font-weight: bold;
+        }
+</style>
+
+<style>
+    .wash-table > thead > tr > th {
+        text-align: center;
+        vertical-align: middle !important;
+    }
+
+    .wash-table > tbody > tr > td, .wash-table > tfoot > tr > td {
+        vertical-align: middle !important;
+    }
+
+    .wash-table .entry-head {
+        color: #f00 !important;
+    }
+
+    .wash-table .entry-cell {
+        background-color: #ff0 !important;
+        min-width: 100px;
+    }
+
+        .wash-table .entry-cell input {
+            color: #f00;
+            font-weight: bold;
+        }
+
+    .wash-table .sub-total > td {
+        background-color: #ff0 !important;
+        font-weight: bold;
+    }
+
+    .wash-table .grand-total > td {
+        background-color: #fff !important;
+        font-weight: bold;
+        font-size: 15px;
+        border-top: 2px solid #333 !important;
+    }
+
+    .wash-popup-body {
+        max-height: 420px;
+        overflow-y: auto;
+        color: #000;
+    }
+
+        .wash-popup-body tbody tr {
+            cursor: pointer;
         }
 </style>
