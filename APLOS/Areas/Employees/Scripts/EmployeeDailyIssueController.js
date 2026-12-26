@@ -329,6 +329,8 @@ function EmployeeDailyIssueController(cboService, commonMessage, $scope, $rootSc
 
     };
 
-
+    $scope.GetAction = function () {
+        angular.element(document.querySelector('#ActionpopUp')).modal('show');
+    }
 
 }
