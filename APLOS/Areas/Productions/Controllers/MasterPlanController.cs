@@ -60,9 +60,11 @@ namespace Aplos.Areas.Productions.Controllers
                             LEFT JOIN ORG.Department AS DEP ON DEP.Id=p.DepartmentId
                             LEFT OUTER JOIN ORG.Section S ON S.Id=p.SectionId
 							LEFT OUTER JOIN ORG.SubSection SS ON SS.Id=p.SubSectionId
-                            WHERE EI.EmployeeStatus='Active' and EI.EmployeeCode is not null";
+                            WHERE EI.EmployeeStatus='Active' AND EI.PlantId='"+identity.PlantId+"' and EI.EmployeeCode is not null";
 
-            return Json(_sqlRepository.GetDataCollection(str), JsonRequestBehavior.AllowGet);
+            var jsondata = Json(_sqlRepository.GetDataCollection(str), JsonRequestBehavior.AllowGet);
+            jsondata.MaxJsonLength = int.MaxValue;
+            return jsondata;
         }
 
         [Authorize, HttpGet]

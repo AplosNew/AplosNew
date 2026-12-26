@@ -1704,15 +1704,13 @@ where ES.MedicalLogId = '" + masterId + "'";
         }
         #endregion GET SEQUENCE
 
-        public IEnumerable<object> getSearchedEmployee(string column, string value)
+        public IEnumerable<object> getSearchedEmployee(string column, string value, string plantId)
         {
             try
             {
                 string strkey = "1=1";
                 if (string.IsNullOrEmpty(column) == false && string.IsNullOrEmpty(value) == false)
                     strkey =  column + " like '%" + value + "%'";
-
-                var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
 
                 string sql = @"select EMP.EmployeeCode as Code, EMP.SystemId, EMP.EmployeeName, SC.UserName as Section, SBC.UserName SubSection,
                                 LDSG.UserName Designation, FORMAT(EMP.DOJ,'dd-MMM-yyyy')DOJ,
@@ -1730,7 +1728,7 @@ where ES.MedicalLogId = '" + masterId + "'";
                                 LEFT JOIN HKP.LegalDesignation GDSG on GDSG.Id=EMP.LegalDesignationId
                                 left join mst.DesignationMaster dm on dm.DesignationId = LDSG.Id
                                 left join hkp.EmployeeCategory x on x.Id=dm.EmployeeCategoryId
-                                where " + strkey + " and EMP.EmployeeStatus='Active' ";
+                                where " + strkey + " and EMP.EmployeeStatus='Active' AND EMP.PlantId='"+plantId+"'";
                 return _sqlRepository.GetDataCollection(sql, null);
             }
             catch (Exception ex)

@@ -74,7 +74,13 @@ namespace Aplos.Areas.Materials.Controllers
         [HttpGet, Authorize]
         public JsonResult GetFromToDate()
         {
-            string sql = @"SELECT FORMAT(MIN(A.AddedDate),'dd-MMM-yyyy') FromDate,FORMAT(MAX(A.AddedDate),'dd-MMM-yyyy') ToDate FROM TRN.InventoryReceive A WHERE A.GRNType in('GRNBYPO','GRN' ,'EMPGRN','GRNBYBOQ') AND A.Id Not IN(SELECT GRNId FROM [BPDT].[FabricRollManagementMaster])";
+            string sql = @"SELECT FORMAT(MIN(A.AddedDate),'dd-MMM-yyyy') FromDate,FORMAT(MAX(A.AddedDate),'dd-MMM-yyyy') ToDate 
+FROM TRN.InventoryReceive A WHERE A.GRNType in('GRNBYPO','GRN' ,'EMPGRN','GRNBYBOQ') AND A.Id Not IN(SELECT GRNId FROM [BPDT].[FabricRollManagementMaster])
+AND A.Id IN(Select InventoryReceiveId from TRN.InventoryReceiveDetail 
+Where InventoryMaterialId IN(Select Id from TRN.InventoryMaterial
+Where MaterialMasterId IN(SELECT MBP.MaterialMasterId FROM [MST].[MaterialMasterBusinessProcess] AS MBP
+                        LEFT JOIN [SCS].[BusinessProcess] AS BP ON MBP.BusinessProcessId = BP.Id
+                        WHERE BP.BusinessProcessName ='FabricRollManagement')))";
             return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
         }
 
@@ -452,11 +458,11 @@ namespace Aplos.Areas.Materials.Controllers
                 }
                 xlsCol += 1;
 
-                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "Opening Bank"); xlsCol++;
-                if (!string.IsNullOrEmpty(Convert.ToString(fabricRollMaster["OpeningBank"])))
-                {
-                    sheet1[xlsRow, xlsCol].Text = fabricRollMaster["OpeningBank"].ToString();
-                }
+                //ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "Opening Bank"); xlsCol++;
+                //if (!string.IsNullOrEmpty(Convert.ToString(fabricRollMaster["OpeningBank"])))
+                //{
+                //    sheet1[xlsRow, xlsCol].Text = fabricRollMaster["OpeningBank"].ToString();
+                //}
                 xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "PI No");
                 if (!string.IsNullOrEmpty(Convert.ToString(fabricRollMaster["PINo"])))
@@ -484,16 +490,16 @@ namespace Aplos.Areas.Materials.Controllers
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "SupplierRollNo"); colSupplierRollNo = xlsCol; xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "OwnRollNo"); colOwnRollNo = xlsCol; xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "QtyUoM"); colQtyUoM = xlsCol; xlsCol += 1;
-                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "SupplierQty"); colSupplier = xlsCol; xlsCol += 1;
-                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "ActualQty"); colActualQty = xlsCol; xlsCol += 1;
-                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "CutableWidth"); colCutableWidth = xlsCol; xlsCol += 1;
+                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "SupplierQty", ExcelKnownColors.Red); colSupplier = xlsCol; xlsCol += 1;
+                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "ActualQty", ExcelKnownColors.Red); colActualQty = xlsCol; xlsCol += 1;
+                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "CutableWidth", ExcelKnownColors.Red); colCutableWidth = xlsCol; xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "OwnGSM"); colOwnGSM = xlsCol; xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "StdGSM"); colStdGSM = xlsCol; xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "GSMVariation"); colGSMVariation = xlsCol; xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "GSMVariationPer",16); colGSMVariationPer = xlsCol; xlsCol += 1;
-                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "Shade"); colShade = xlsCol; xlsCol += 1;
-                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "ShrinkageLengthWise",20); colShrinkageLength = xlsCol; xlsCol += 1;
-                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "ShrinkageWidthWise",20); colShrinkagewidth = xlsCol; xlsCol += 1;
+                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "Shade", ExcelKnownColors.Red); colShade = xlsCol; xlsCol += 1;
+                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "ShrinkageLengthWise",20, ExcelKnownColors.Red); colShrinkageLength = xlsCol; xlsCol += 1;
+                ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "ShrinkageWidthWise",20, ExcelKnownColors.Red); colShrinkagewidth = xlsCol; xlsCol += 1;
                 //ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "ShrinkageGroup"); colShrinkageGroup = xlsCol; xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "Dia",10); colDia = xlsCol; xlsCol += 1;
                 ru.SetHeaderText(ref sheet1, xlsRow, xlsCol, "SupplierQualityGrade",20); colSupplierQualityGrade = xlsCol; xlsCol += 1;

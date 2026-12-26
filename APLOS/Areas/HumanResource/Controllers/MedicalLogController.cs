@@ -9,6 +9,8 @@ using Library.Data.Sql;
 using Library.HumanResource.Employee;
 using Aplos.Properties;
 using System.Data;
+using Library.Crosscutting.Security;
+using System.Threading;
 #endregion LIB
 
 namespace Aplos.Areas.HumanResource.Controllers
@@ -182,7 +184,11 @@ namespace Aplos.Areas.HumanResource.Controllers
         {
             try
             {
-                return Json(ml.getSearchedEmployee(column, value), JsonRequestBehavior.AllowGet);
+                var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+
+                var jsondata = Json(ml.getSearchedEmployee(column, value,identity.PlantId), JsonRequestBehavior.AllowGet);
+                jsondata.MaxJsonLength = int.MaxValue;
+                return jsondata;
             }
             catch (Exception ex)
             {

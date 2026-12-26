@@ -70,13 +70,15 @@ function MasterPlanController(commonMessage, $scope, $rootScope, baseService, $r
     $scope.ResponsiblePersonList = [];
     $scope.selectResponsiblePerson = function (flag) {
         $scope.Employee = flag;
-        $http({
-            method: 'POST',
-            url: $scope.path + 'GetUserName',
-            dataType: 'JSON'
-        }).then(function succ(resp) {
-            $scope.ResponsiblePersonList = resp.data;
-        });
+        if (baseService.isUndefinedOrNull($scope.ResponsiblePersonList.length == 0)) {
+            $http({
+                method: 'POST',
+                url: $scope.path + 'GetUserName',
+                dataType: 'JSON'
+            }).then(function succ(resp) {
+                $scope.ResponsiblePersonList = resp.data;
+            });
+        }
         angular.element(document.querySelector('#ResponsiblePersonPopUp')).modal('show');
     }
 
@@ -210,8 +212,7 @@ function MasterPlanController(commonMessage, $scope, $rootScope, baseService, $r
                         if ($scope.TempList[j].ProductionGrouping.toUpperCase() == $scope.PG.toUpperCase()) {
                             $scope.SaveList.push($scope.TempList[j]);
                         }
-                        else
-                        {
+                        else {
                             throw "Different Production Group are not supported... ";
                         }
                     }

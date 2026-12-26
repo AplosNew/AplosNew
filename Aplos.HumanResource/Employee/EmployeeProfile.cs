@@ -83,7 +83,7 @@ Where A.ManpowerBudgetId='" + budgetId + @"'";
 							 ,PT.UserName PartyName,ECT.UserName EmployeeCodeType,ECT.IsOutSider
 							 ,ShiftDf.UserName ShiftDefination
 							 ,FORMAT(EI.DOJ,'dd-MMM-yyyy') DateOfJoin 
-                             ,TenureDay=DATEDIFF(day, FORMAT(EI.DOJ,'dd-MMM-yyyy'),FORMAT(GetDate(),'dd-MMM-yyyy')),REI.EmployeeCode RelativeCode,REI.EmployeeName RelativeName,EC.DesignationGroup
+                             ,TenureDay=DATEDIFF(day, FORMAT(EI.DOJ,'dd-MMM-yyyy'),FORMAT(GetDate(),'dd-MMM-yyyy')),REI.EmployeeCode RelativeCode,REI.EmployeeName RelativeName,EC.DesignationGroup,EDA.EmployeeName DocApprovedByName
 							 ,PolicyName=(Select distinct LPM.PolicyName from MST.DesignationMaster DM 
                                             LEFT JOIN  HKP.DesignationGroup DG ON DG.Id=DM.DesignationGroupId            
                             left join SCS.DesignationMasterConfiguration DMC on DMC.DesignationMasterId=DM.Id and DMC.PlantId=EI.PlantId    
@@ -116,6 +116,7 @@ Where A.ManpowerBudgetId='" + budgetId + @"'";
                             LEFT JOIN dbo.EmployeeAttendanceGroup EAG on EAG.EmployeeId=EI.SystemId
                             LEFT JOIN MST.PayrollGroupMaster PGM on PGM.EmployeeId=EI.SystemId
                             LEFT JOIN dbo.EmployeeCodeType ECT on ECT.Id=EI.EmployeeCodeTypeId
+                            LEFT JOIN dbo.Employeeinformation EDA on EDA.SystemId=EI.DocApprovedBy
                             
                             LEFT JOIN MST.OperationMaster OM ON OM.Id=EI.OperationMasterID
                             LEFT JOIN MST.OperationVariation OV ON OV.Id=EI.OperationVariationId

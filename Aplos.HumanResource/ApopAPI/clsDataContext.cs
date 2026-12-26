@@ -7967,7 +7967,7 @@ LEFT JOIN HKP.LegalDesignation GDSG on GDSG.Id=EI.LegalDesignationId
 left join mst.DesignationMasterLegalDesignation dmld on dmld.LegalDesignationId = GDSG.Id
 left join mst.DesignationMaster dm on dm.Id = dmld.DesignationMasterId
 left join hkp.EmployeeCategory x on x.Id=dm.EmployeeCategoryId
-where EI.EmployeeStatus = 'Active' and x.UserName = 'Staff'  and MB.ROBudgetCode = '" + Id + "'";
+where EI.EmployeeStatus = 'Active' and x.UserName = 'Staff'  and MB.ROBudgetCode = '" + Id + "'  order by EI.DOJ asc";
                 objCon = new clsConnectionManager();
                 objCon.BeginTransaction();
                 objCon.getDataSet(strSQL, out dsRef);
@@ -15593,6 +15593,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 foreach (DataRow toolRow in dsTool.Tables[0].Rows)
                 {
                     toolRow["IsAvailable"] = 0;
+                    toolRow["IsSpareParts"] = 0;
                 }
 
                 // Save availability update separately.
@@ -15675,10 +15676,9 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                 DataSet dsMaster;
 
                 string masterQuery = @"
-            SELECT *
-            FROM dbo.ToolIssueControl
-            WHERE UpdatedBy IS NULL
-            AND ToolItemDetailId IN (" + toolIdList + ")";
+    SELECT *
+    FROM dbo.ToolIssueControl
+    WHERE ToolItemDetailId IN (" + toolIdList + ")";
 
                 con.OpenDataSetThroughAdapter(
                     masterQuery,
