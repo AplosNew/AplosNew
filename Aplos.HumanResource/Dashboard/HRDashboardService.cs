@@ -11848,5 +11848,113 @@ LEFT OUTER JOIN
             ColIndex = xlsCol;
             xlsCol += 1;
         }
+
+        #region Employee Grievance Dashboard
+        // =====================================================================================
+        //  সার্ভিস ক্লাস (_HRDashboardService): আগের Grievance মেথডগুলি মুছে এই পুরো region টা বসাও।
+        //  আগে থেকে লাগবে: _sqlRepository (GetDataTable)
+        //  using: System, System.Data, System.Collections.Generic
+        //
+        //  _HRDashboardService ইন্টারফেস টাইপের হলে ইন্টারফেসে এই ৩টা থাকতে হবে (নতুন শুধু শেষেরটা):
+        //    List<Dictionary<string, object>> GetGrievanceIssues(DateTime from, DateTime to);
+        //    List<Dictionary<string, object>> GetGrievanceMaster(DateTime from, DateTime to);
+        //    string GetGrievanceVersion(DateTime from, DateTime to);
+        // =====================================================================================
+
+        public List<Dictionary<string, object>> GetGrievanceIssues(DateTime from, DateTime to)
+        {
+            return GrievanceRows(_sqlRepository.GetDataTable(GetGrievanceIssueSql(from, to)));
+        }
+
+        public List<Dictionary<string, object>> GetGrievanceMaster(DateTime from, DateTime to)
+        {
+            return GrievanceRows(_sqlRepository.GetDataTable(GetGrievanceMasterSql(from, to)));
+        }
+
+        // Auto Refresh : ডাটা বদলেছে কি না দেখার ছোট কোয়েরি।
+        // নতুন এন্ট্রি, এডিট, Close, বা সময় পেরিয়ে Overdue হলে এই লেখাটা বদলে যায়, তখনই পুরো ডাটা আনা হয়।
+        public string GetGrievanceVersion(DateTime from, DateTime to)
+        {
+            DataTable dt = _sqlRepository.GetDataTable(@"SELECT CONCAT(COUNT(*), '|',
+                            SUM(CASE WHEN EIS.[Status] = 'Closed' THEN 1 ELSE 0 END), '|',
+                            SUM(CASE WHEN DATEADD(MINUTE, 330, GETUTCDATE()) > DATEADD(DAY, 2, D.RaiseDate) THEN 1 ELSE 0 END), '|',
+                            CHECKSUM_AGG(BINARY_CHECKSUM(EIS.EmployeeId, EIS.IssueId, EIS.ResponsiblePersonId, EIS.[Status], EIS.Remarks, EIS.AddedDate, EIS.updatedate)), '|',
+                            (SELECT CHECKSUM_AGG(BINARY_CHECKSUM(M.Id, M.ShiftId, M.Category, M.IssueType, M.Importance, M.ResolveTime)) FROM EmployeeDailyIssue M)) AS DataVersion
+                     FROM EmployeeIssues EIS
+                     CROSS APPLY (SELECT TRY_CONVERT(datetime, EIS.AddedDate) AS RaiseDate) D
+                     WHERE " + GrievanceDateFilter(from, to));
+            return dt == null || dt.Rows.Count == 0 ? "" : Convert.ToString(dt.Rows[0][0]);
+        }
+
+        // DataTable -> JS-এর জন্য সাধারণ লিস্ট (প্রতিটা রো = কলামের নাম : মান)
+        private static List<Dictionary<string, object>> GrievanceRows(DataTable dt)
+        {
+            var rows = new List<Dictionary<string, object>>();
+            if (dt == null) return rows;
+            foreach (DataRow dr in dt.Rows)
+            {
+                var row = new Dictionary<string, object>();
+                foreach (DataColumn c in dt.Columns)
+                    row[c.ColumnName] = dr[c] == DBNull.Value ? null : dr[c];
+                rows.Add(row);
+            }
+            return rows;
+        }
+
+        // কোয়েরি ১ : অভিযোগের তালিকা
+        //  - IssueFlag       : Closed, না হলে তোলার ২ দিন পরে Overdue, না হলে Active
+        //  - ResolutionHours : তোলা থেকে Closed হওয়া পর্যন্ত ঘণ্টা
+        //  - TRY_CONVERT     : তারিখের কলাম datetime বা text যেটাই হোক, তারিখ হিসেবেই তুলনা হবে
+        public string GetGrievanceIssueSql(DateTime from, DateTime to)
+        {
+            // অভিযোগের সময় ভারতের সময়ে (UTC+5:30) সেভ হয় ধরে "এখন" হিসাব করা হয়েছে
+            const string now = "DATEADD(MINUTE, 330, GETUTCDATE())";
+
+            return @"SELECT EIS.EmployeeId, EI.EmployeeCode, EI.EmployeeName, EDI.IssueType AS Issue, EDI.Category,
+                            EIS.Remarks, EIRP.EmployeeName AS ResponsiblePerson,
+                            CONVERT(varchar(19), D.RaiseDate, 120) AS IssueRaiseDate,
+                            CONVERT(varchar(19), D.ResolveDate, 120) AS IssueResolveDate,
+                            EIS.[Status], EDI.CriticalityLevel, EDI.Importance, S.UserName AS [Shift],
+                            CASE WHEN EIS.[Status] = 'Closed' THEN 'Closed'
+                                 WHEN " + now + @" > DATEADD(DAY, 2, D.RaiseDate) THEN 'Overdue'
+                                 ELSE 'Active' END AS IssueFlag,
+                            DATEDIFF(MINUTE, D.RaiseDate, D.ResolveDate) / 60.0 AS ResolutionHours
+                     FROM EmployeeIssues EIS
+                     CROSS APPLY (SELECT TRY_CONVERT(datetime, EIS.AddedDate) AS RaiseDate,
+                                         CASE WHEN EIS.[Status] = 'Closed' THEN TRY_CONVERT(datetime, EIS.updatedate) END AS ResolveDate) D
+                     LEFT JOIN EmployeeInformation EI ON EI.SystemId = EIS.EmployeeId
+                     LEFT JOIN EmployeeInformation EIRP ON EIRP.SystemId = EIS.ResponsiblePersonId
+                     LEFT JOIN EmployeeDailyIssue EDI ON EDI.Id = EIS.IssueId
+                     LEFT JOIN ShiftDefination S ON S.SystemID = EDI.ShiftId
+                     WHERE " + GrievanceDateFilter(from, to) + @"
+                     ORDER BY D.RaiseDate";
+        }
+
+        // কোয়েরি ২ : ঐ তারিখের মধ্যে আসা ইস্যুগুলির মাস্টার (নির্ধারিত সময় = ResolveTime, মিনিটে)
+        public string GetGrievanceMasterSql(DateTime from, DateTime to)
+        {
+            return @"SELECT M.Id, M.ShiftId, M.Category, M.IssueType, M.CriticalityLevel, M.ResponsiblePersonId, M.Importance,
+                            EI.EmployeeName AS ResponsiblePersonName, M.ResolveTime, M.HandleTime
+                     FROM EmployeeDailyIssue M
+                     LEFT JOIN EmployeeInformation EI ON EI.SystemId = M.ResponsiblePersonId
+                     WHERE EXISTS (SELECT 1
+                                   FROM EmployeeIssues EIS
+                                   INNER JOIN EmployeeDailyIssue X ON X.Id = EIS.IssueId
+                                   CROSS APPLY (SELECT TRY_CONVERT(datetime, EIS.AddedDate) AS RaiseDate) D
+                                   WHERE X.IssueType = M.IssueType AND " + GrievanceDateFilter(from, to) + ")";
+        }
+
+        // দুই কোয়েরিতেই একই From - To ফিল্টার (To Date-এর পুরো দিনসহ)
+        private static string GrievanceDateFilter(DateTime from, DateTime to)
+        {
+            return "D.RaiseDate >= '" + GrievanceSqlDate(from) + "' AND D.RaiseDate < '" + GrievanceSqlDate(to.AddDays(1)) + "'";
+        }
+
+        private static string GrievanceSqlDate(DateTime date)
+        {
+            return date.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+        }
+        #endregion
+
     }
 }

@@ -579,8 +579,8 @@ function employeeConfig($routeProvider, $locationProvider, $windowProvider) {
         })
 
         .when('/griev-dashboard', {
-            templateUrl: 'employees/HRDashboard/GrievanceDashBoardBI',
-            controller: 'employeeGrievanceDashboardBIController'
+            templateUrl: 'employees/HRDashboard/GrievanceDashBoard',
+            controller: 'employeeGrievanceDashboardController'
         })
         ;
 } 

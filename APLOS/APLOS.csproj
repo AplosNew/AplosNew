@@ -1996,7 +1996,7 @@
     <Content Include="Areas\Commercial\Scripts\LCPendingReportController.js" />
     <Content Include="Areas\Commercial\Scripts\ComplianceController.js" />
     <Content Include="Areas\Costings\Scripts\OrderLineCostingItemServiceMasterMappingController.js" />
-    <Content Include="Areas\Employees\Scripts\employeeGrievanceDashboardBIController.js" />
+    <Content Include="Areas\Employees\Scripts\employeeGrievanceDashboardController.js" />
     <Content Include="Areas\Employees\Scripts\dashboardBaseController.js" />
     <Content Include="Areas\Employees\Scripts\EmployeeDailyIssueController.js" />
     <Content Include="Areas\Employees\Scripts\DailyTargetUploadController.js" />
@@ -5203,7 +5203,7 @@
     <Content Include="Areas\Machines\Views\SpareAndConsumableItemManagement\Aplos.cshtml" />
     <Content Include="Areas\Machines\Views\SpareAndConsumableItemManagement\Category.cshtml" />
     <Content Include="Areas\Machines\Views\SpareAndConsumableItemManagement\Transation.cshtml" />
-    <Content Include="Areas\Employees\Views\HRDashboard\GrievanceDashBoardBI.cshtml" />
+    <Content Include="Areas\Employees\Views\HRDashboard\GrievanceDashBoard.cshtml" />
     <None Include="Areas\Products\Views\InventoryReceive\Aplos.cshtml" />
     <Content Include="Areas\Accounts\Views\SalaryDisbursement\Aplos.cshtml" />
     <Content Include="POPResources\Templates\IssueWithReqPOGRNReport20181.docx" />

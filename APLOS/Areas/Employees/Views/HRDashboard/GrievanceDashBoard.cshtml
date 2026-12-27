@@ -1,0 +1,532 @@
+﻿<style id="gdStyle">
+    .gd {
+        color: #191919;
+    }
+
+    .gd-head {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        margin: 4px 0 14px;
+    }
+
+    .gd-title {
+        flex: 1 1 auto;
+        text-align: center;
+        font-size: 32px;
+        font-weight: bold;
+    }
+
+    .gd-tools {
+        display: flex;
+        align-items: center;
+        font-size: 12px;
+        color: #555;
+    }
+
+        .gd-tools select {
+            height: 26px;
+            margin: 0 8px 0 5px;
+            padding: 2px 4px;
+            font-size: 12px;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+            background: #fff;
+            color: #191919;
+        }
+
+        .gd-tools .btn {
+            margin-left: 6px;
+        }
+
+    .gd-live {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #aaa;
+        margin-right: 6px;
+    }
+
+        .gd-live.on {
+            background: #008a17;
+        }
+
+        .gd-live.bad {
+            background: #d03030;
+        }
+
+    .gd-time {
+        min-width: 130px;
+    }
+
+    .gd-body {
+        display: flex;
+        align-items: flex-start;
+    }
+
+    .gd-side {
+        flex: 0 0 215px;
+        margin-right: 14px;
+    }
+
+    .gd-main {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .gd-box {
+        background: #fff;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        padding: 10px;
+        margin-bottom: 12px;
+    }
+
+    .gd-side label {
+        display: block;
+        font-weight: bold;
+        margin: 0 0 4px;
+    }
+
+    .gd-field {
+        margin-bottom: 12px;
+        position: relative;
+    }
+
+    .gd-drop {
+        width: 100%;
+        text-align: left;
+        background: #fff;
+        border: 1px solid #ccc;
+        border-radius: 3px;
+        padding: 6px 24px 6px 8px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: #191919;
+        position: relative;
+    }
+
+        .gd-drop .caret {
+            position: absolute;
+            right: 9px;
+            top: 14px;
+        }
+
+    .gd-menu {
+        position: absolute;
+        z-index: 30;
+        left: 0;
+        right: 0;
+        max-height: 240px;
+        overflow-y: auto;
+        background: #fff;
+        border: 1px solid #bbb;
+        border-radius: 3px;
+        box-shadow: 0 4px 10px rgba(0,0,0,.15);
+        padding: 6px 8px;
+    }
+
+        .gd-menu label {
+            font-weight: normal;
+            margin: 3px 0;
+            cursor: pointer;
+        }
+
+    .gd-tabs {
+        margin-bottom: 12px;
+    }
+
+    .gd-cards {
+        display: flex;
+        flex-wrap: wrap;
+        padding: 0;
+    }
+
+    .gd-card {
+        flex: 1 1 120px;
+        text-align: center;
+        padding: 12px 6px;
+        border-left: 1px solid #ddd;
+    }
+
+        .gd-card:first-child {
+            border-left: 0;
+        }
+
+        .gd-card b {
+            display: block;
+            font-size: 15px;
+        }
+
+        .gd-card span {
+            font-size: 32px;
+            line-height: 1.3;
+        }
+
+    .gd-row {
+        display: flex;
+        flex-wrap: wrap;
+        margin: 0 -6px;
+    }
+
+        .gd-row > .gd-box {
+            flex: 1 1 300px;
+            min-width: 0;
+            margin-left: 6px;
+            margin-right: 6px;
+        }
+
+        .gd-row > .gd-wide {
+            flex-basis: 420px;
+        }
+
+    .gd h4 {
+        text-align: center;
+        font-weight: bold;
+        font-size: 18px;
+        margin: 2px 0 10px;
+    }
+
+    .gd svg {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+
+        .gd svg text {
+            fill: #191919;
+            font-size: 13px;
+            paint-order: stroke;
+            stroke: #fff;
+            stroke-width: 3px;
+        }
+
+        .gd svg .gd-axis {
+            fill: #555;
+            font-size: 12px;
+        }
+
+    .gd-click {
+        cursor: pointer;
+    }
+
+    .gd-dim {
+        opacity: .3;
+    }
+
+    .gd-pie svg {
+        max-width: 270px;
+        margin: 0 auto;
+    }
+
+    .gd-legend {
+        list-style: none;
+        margin: 8px 0 0;
+        padding: 0;
+    }
+
+        .gd-legend li {
+            display: flex;
+            align-items: center;
+            padding: 2px 4px;
+        }
+
+        .gd-legend i {
+            flex: 0 0 12px;
+            height: 12px;
+            border-radius: 2px;
+            margin-right: 7px;
+        }
+
+        .gd-legend span {
+            flex: 1 1 auto;
+        }
+
+    .gd-scroll {
+        overflow: auto;
+    }
+
+    .gd-top {
+        max-height: 330px;
+    }
+
+    .gd-long {
+        max-height: 620px;
+    }
+
+    .gd-table {
+        margin: 0;
+        background: #fff;
+    }
+
+        .gd-table > thead > tr > th {
+            text-align: center;
+            background: #f3f3f3;
+        }
+
+        .gd-table > thead > tr > th, .gd-table > tbody > tr > td {
+            border: 1px solid #555 !important;
+            vertical-align: middle !important;
+        }
+
+        .gd-table .gd-total > td {
+            font-weight: bold;
+            background: #f7f7f7;
+        }
+
+    .gd-bar {
+        position: relative;
+        min-width: 70px;
+        text-align: right;
+    }
+
+        .gd-bar i {
+            position: absolute;
+            left: 3px;
+            top: 5px;
+            bottom: 5px;
+            background: #a9cbf3;
+            border-radius: 0 3px 3px 0;
+        }
+
+        .gd-bar span {
+            position: relative;
+        }
+
+    .gd-empty {
+        text-align: center;
+        color: #666;
+        padding: 40px 0;
+    }
+
+    .gd-tip {
+        position: fixed;
+        z-index: 2000;
+        pointer-events: none;
+        background: #222;
+        color: #fff;
+        padding: 5px 9px;
+        border-radius: 3px;
+        font-size: 13px;
+    }
+
+    .gd-msg {
+        margin-bottom: 10px;
+    }
+    /* PDF / Print */
+    @@page {
+        size: A4 landscape;
+        margin: 8mm;
+    }
+
+    .gd-print {
+        zoom: .68;
+        background: #fff;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+        .gd-print .gd-tabs, .gd-print .btn-group, .gd-print .gd-msg a {
+            display: none;
+        }
+
+        .gd-print .gd-bar, .gd-print .gd-bar span {
+            position: static;
+        }
+
+            .gd-print .gd-bar i {
+                display: none;
+            }
+
+        .gd-print .gd-scroll {
+            max-height: none;
+            overflow: visible;
+        }
+
+        .gd-print .gd-pie, .gd-print .gd-cards, .gd-print svg, .gd-print tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+    @@media (max-width: 900px) {
+        .gd-body {
+            display: block;
+        }
+
+        .gd-side {
+            margin-right: 0;
+        }
+    }
+</style>
+
+<div class="gd" ng-click="gdOpen(null)">
+    <div class="gd-head">
+        <div class="gd-title">Employee Grievance Dashboard</div>
+        <!-- কোনায় ছোট টাইমার ও ডাউনলোড -->
+        <div class="gd-tools">
+            <span class="gd-live" ng-class="{ on: gd.auto && !gd.failed, bad: gd.failed }"></span>
+            <label for="gdAuto" style="margin:0;font-weight:normal;">Auto Refresh</label>
+            <select id="gdAuto" ng-model="gd.auto" ng-options="o.value as o.text for o in gd.autoList" ng-change="gdSetAuto()"></select>
+            <span class="gd-time" title="Last updated">{{ gd.failed ? 'Refresh failed' : gd.updated ? 'Updated ' + gd.updated : '' }}</span>
+            <button type="button" class="btn btn-default btn-xs" ng-disabled="!gd.loaded" ng-click="gdExcel()"><i class="glyphicon glyphicon-cloud-download"></i> Excel</button>
+            <button type="button" class="btn btn-default btn-xs" ng-disabled="!gd.loaded" ng-click="gdPrint()"><i class="glyphicon glyphicon-print"></i> PDF</button>
+        </div>
+    </div>
+    <div class="gd-body">
+
+        <!-- ===================== ফিল্টার ===================== -->
+        <div class="gd-side gd-box">
+            <div class="gd-field">
+                <label for="gdFrom">From Date<sup>*</sup></label>
+                <input type="text" id="gdFrom" name="FromDate" ng-model="gd.FromDate" datepicker class="form-control" autocomplete="off">
+            </div>
+            <div class="gd-field">
+                <label for="gdTo">To Date<sup>*</sup></label>
+                <input type="text" id="gdTo" name="ToDate" ng-model="gd.ToDate" datepicker class="form-control" autocomplete="off">
+            </div>
+            <div class="gd-field">
+                <button type="button" class="btn single-btn" ng-click="GetGrievanceDashboard()" ng-disabled="gd.loading || !gd.FromDate || !gd.ToDate"><i class="glyphicon glyphicon-search"></i> {{ gd.loading ? 'Loading...' : 'Load' }}</button>
+            </div>
+            <div class="gd-field" ng-repeat="f in gd.filters" ng-click="$event.stopPropagation()">
+                <label>{{ f.title }}</label>
+                <button type="button" class="gd-drop" ng-click="gdOpen(f)">{{ f.text }}<span class="caret"></span></button>
+                <div class="gd-menu" ng-if="gd.open === f">
+                    <label><input type="checkbox" ng-checked="!f.count" ng-click="gdAll(f)"> All</label>
+                    <label ng-repeat="o in f.options"><input type="checkbox" ng-model="f.checked[o]" ng-change="gdRefresh()"> {{ o }}</label>
+                </div>
+            </div>
+            <button type="button" class="btn single-btn" ng-click="gdClear()">Clear Filters</button>
+        </div>
+
+        <div class="gd-main">
+            <ul class="nav nav-tabs gd-tabs" role="tablist">
+                <li ng-repeat="t in gd.tabs" ng-class="{ active: gd.tab === t.id }"><a href="" role="tab" ng-click="gdSetTab(t.id)">{{ t.name }}</a></li>
+            </ul>
+
+            <div class="gd-msg" ng-if="gd.loaded">
+                <b>{{ gd.loaded }}</b>
+                <span ng-if="gd.sel"> | Selected: {{ gd.sel.label }} <a href="" ng-click="gdUnselect()">Remove</a></span>
+            </div>
+
+            <!-- ===================== কার্ড (৩ ট্যাবেই) ===================== -->
+            <div class="gd-box gd-cards">
+                <div class="gd-card"><b>Total Issues</b><span>{{ gd.cards.Total | number }}</span></div>
+                <div class="gd-card"><b>Active Issues</b><span>{{ gd.cards.Active | number }}</span></div>
+                <div class="gd-card"><b>Closed Issues</b><span>{{ gd.cards.Closed | number }}</span></div>
+                <div class="gd-card"><b>Overdue Issues</b><span>{{ gd.cards.Overdue | number }}</span></div>
+                <div class="gd-card"><b>Closure Rate %</b><span>{{ gd.cards.Rate | number:1 }}%</span></div>
+            </div>
+
+            <!-- ===================== ট্যাব ১ : Final Summary ===================== -->
+            <div ng-if="gd.tab === 1">
+                <div class="gd-row">
+                    <div class="gd-box gd-wide">
+                        <h4>DateWise Issue Trend</h4>
+                        <div class="btn-group btn-group-xs">
+                            <button type="button" class="btn btn-default" ng-repeat="l in gd.levels" ng-class="{ active: gd.level === l }" ng-click="gdSetLevel(l)">{{ l }}</button>
+                        </div>
+                        <div class="gd-empty" ng-if="!gd.trend.points.length">No data</div>
+                        <svg viewBox="0 0 640 290" ng-if="gd.trend.points.length" role="img" aria-label="DateWise Issue Trend">
+                            <g ng-repeat="t in gd.trend.ticks">
+                                <line x1="40" x2="630" ng-attr-y1="{{ t.y }}" ng-attr-y2="{{ t.y }}" stroke="#e4e4e4"></line>
+                                <text class="gd-axis" x="33" ng-attr-y="{{ t.y + 4 }}" text-anchor="end">{{ t.v }}</text>
+                            </g>
+                            <path ng-attr-d="{{ gd.trend.path }}" fill="none" stroke="#257de0" stroke-width="2"></path>
+                            <g ng-repeat="p in gd.trend.points" class="gd-click" ng-class="{ 'gd-dim': p.dim }"
+                               ng-click="gdSelect('trend', p, $event)" ng-mousemove="gdTip($event, p.label + ': ' + p.n)" ng-mouseleave="gdTip()">
+                                <rect ng-attr-x="{{ p.x - gd.trend.step / 2 }}" y="10" ng-attr-width="{{ gd.trend.step }}" height="265" fill="transparent"></rect>
+                                <circle ng-attr-cx="{{ p.x }}" ng-attr-cy="{{ p.y }}" r="4" fill="#257de0" stroke="#fff" stroke-width="2"></circle>
+                                <text ng-if="p.showValue" ng-attr-x="{{ p.x }}" ng-attr-y="{{ p.y - 9 }}" text-anchor="middle" font-weight="bold">{{ p.n }}</text>
+                                <text ng-if="p.showLabel" class="gd-axis" ng-attr-x="{{ p.x }}" y="272" text-anchor="middle">{{ p.short }}</text>
+                            </g>
+                        </svg>
+                    </div>
+
+                    <div class="gd-box gd-wide">
+                        <h4>Top 5 Issues by Employees</h4>
+                        <div class="gd-scroll gd-top">
+                            <table class="table gd-table">
+                                <thead>
+                                    <tr><th>EmployeeName</th><th>Issue</th><th ng-repeat="f in gd.top.flags">{{ f }}</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr ng-if="!gd.top.rows.length"><td colspan="5" class="gd-empty">No data</td></tr>
+                                    <tr ng-repeat="r in gd.top.rows" class="gd-click" ng-class="{ 'gd-dim': r.dim }" ng-click="gdSelect('top', r, $event)">
+                                        <td ng-if="r.first" rowspan="{{ r.span }}">{{ r.name }}<br><small>{{ r.code }}</small></td>
+                                        <td>{{ r.issue }}</td>
+                                        <td ng-repeat="c in r.cells" class="gd-bar"><i ng-if="c.n" ng-style="{ width: c.w + '%' }"></i><span>{{ c.n || '' }}</span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="gd-row">
+                    <div class="gd-box gd-pie" ng-repeat="p in gd.pies">
+                        <h4>{{ p.title }}</h4>
+                        <div class="gd-empty" ng-if="!p.slices.length">No data</div>
+                        <svg viewBox="0 0 260 220" ng-if="p.slices.length" role="img" aria-label="{{ p.title }}">
+                            <g ng-repeat="s in p.slices" class="gd-click" ng-class="{ 'gd-dim': s.dim }"
+                               ng-click="gdSelect(p.id, s, $event)" ng-mousemove="gdTip($event, s.label + ': ' + s.n + ' (' + s.pct + '%)')" ng-mouseleave="gdTip()">
+                                <path ng-attr-d="{{ s.path }}" ng-attr-fill="{{ s.color }}" ng-attr-fill-opacity="{{ s.fade }}" fill-rule="evenodd" stroke="#fff" stroke-width="2"></path>
+                                <text ng-if="s.show" ng-attr-x="{{ s.tx }}" ng-attr-y="{{ s.ty }}" text-anchor="middle">{{ s.n }}</text>
+                            </g>
+                        </svg>
+                        <ul class="gd-legend">
+                            <li ng-repeat="s in p.slices" class="gd-click" ng-class="{ 'gd-dim': s.dim }" ng-click="gdSelect(p.id, s, $event)">
+                                <i ng-style="{ background: s.color, opacity: s.fade }"></i><span>{{ s.label }}</span><b>{{ s.n }} ({{ s.pct }}%)</b>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===================== ট্যাব ২ : Categorywise Summary ===================== -->
+            <div class="gd-box" ng-if="gd.tab === 2">
+                <h4>CategoryWise Resolution Time Summary</h4>
+                <div class="gd-scroll gd-long">
+                    <table class="table gd-table">
+                        <thead>
+                            <tr><th>Category</th><th>IssueType</th><th>Avg Standard Resolve Time</th><th>Average Actual Resolution Hours</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr ng-if="!gd.category.length"><td colspan="4" class="gd-empty">No data</td></tr>
+                            <tr ng-repeat="r in gd.category" ng-class="{ 'gd-total': r.total, 'gd-dim': r.dim, 'gd-click': !r.grand }" ng-click="r.grand || gdSelect('category', r, $event)">
+                                <td ng-if="r.first" rowspan="{{ r.span }}">{{ r.category }}</td>
+                                <td>{{ r.issue }}</td>
+                                <td class="text-right">{{ r.std | number:2 }}</td>
+                                <td class="text-right">{{ r.act | number:2 }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ===================== ট্যাব ৩ : ResponsiblePerson wise Summary ===================== -->
+            <div class="gd-box" ng-if="gd.tab === 3">
+                <h4>ResponsiblePerson wise Summary</h4>
+                <div class="gd-scroll gd-long">
+                    <table class="table gd-table">
+                        <thead>
+                            <tr><th>ResponsiblePerson</th><th>EmployeeCode</th><th>EmployeeName</th><th>Issue</th><th>Remarks</th><th>Issue Flag</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr ng-if="!gd.persons.length"><td colspan="6" class="gd-empty">No open issues</td></tr>
+                            <tr ng-repeat="r in gd.persons">
+                                <td ng-if="r.first" rowspan="{{ r.span }}">{{ r.row.ResponsiblePerson }}</td>
+                                <td>{{ r.row.EmployeeCode }}</td>
+                                <td>{{ r.row.EmployeeName }}</td>
+                                <td>{{ r.row.Issue }}</td>
+                                <td>{{ r.row.Remarks }}</td>
+                                <td class="text-center">{{ r.row.IssueFlag }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="gd-tip" ng-if="gd.tip" ng-style="{ left: gd.tip.x + 'px', top: gd.tip.y + 'px' }">{{ gd.tip.text }}</div>
+</div>
