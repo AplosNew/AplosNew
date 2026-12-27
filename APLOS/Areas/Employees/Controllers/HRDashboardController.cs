@@ -31,6 +31,10 @@ namespace Aplos.Areas.Employees.Controllers
         {
             return View();
         }
+        public ActionResult GrievanceDashBoardBI()
+        {
+            return View();
+        }
         [HttpGet, Authorize]
         public ActionResult HROverAllStatusDefault(string hrDate, string EmplyeeTypeOrCategoryId)
         {

@@ -577,5 +577,10 @@ function employeeConfig($routeProvider, $locationProvider, $windowProvider) {
             templateUrl: 'Employees/EmployeeDocumentAssignment/DocStatus',
             controller: 'DocumentStatusUpdateController'
         })
+
+        .when('/griev-dashboard', {
+            templateUrl: 'employees/HRDashboard/GrievanceDashBoardBI',
+            controller: 'employeeGrievanceDashboardBIController'
+        })
         ;
 } 
