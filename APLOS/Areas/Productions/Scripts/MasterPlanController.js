@@ -70,7 +70,7 @@ function MasterPlanController(commonMessage, $scope, $rootScope, baseService, $r
     $scope.ResponsiblePersonList = [];
     $scope.selectResponsiblePerson = function (flag) {
         $scope.Employee = flag;
-        if (baseService.isUndefinedOrNull($scope.ResponsiblePersonList.length == 0)) {
+        if ($scope.ResponsiblePersonList.length == 0) {
             $http({
                 method: 'POST',
                 url: $scope.path + 'GetUserName',

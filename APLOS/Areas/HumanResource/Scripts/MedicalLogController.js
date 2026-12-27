@@ -22,7 +22,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
         $scope.GetMedicineChildForUpdate();
         $scope.GetSicknessChildForUpdate();
         //$scope.Action = 'Update';
-        document.getElementById("savebuttonId").style.display = "none";
+       // document.getElementById("savebuttonId").style.display = "none";
         if (!$rootScope.isCollapsed) {
             $rootScope.toggle();
 

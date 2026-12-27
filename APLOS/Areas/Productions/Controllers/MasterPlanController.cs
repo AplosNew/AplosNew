@@ -27,7 +27,7 @@ namespace Aplos.Areas.Productions.Controllers
     public class MasterPlanController : BaseController
     {
         #region Constructor
-       
+
         private readonly ISqlRepository _sqlRepository;
         public MasterPlanController(ISqlRepository R)
         {
@@ -60,7 +60,7 @@ namespace Aplos.Areas.Productions.Controllers
                             LEFT JOIN ORG.Department AS DEP ON DEP.Id=p.DepartmentId
                             LEFT OUTER JOIN ORG.Section S ON S.Id=p.SectionId
 							LEFT OUTER JOIN ORG.SubSection SS ON SS.Id=p.SubSectionId
-                            WHERE EI.EmployeeStatus='Active' AND EI.PlantId='"+identity.PlantId+"' and EI.EmployeeCode is not null";
+                            WHERE EI.EmployeeStatus='Active' AND EI.PlantId='" + identity.PlantId + "' and EI.EmployeeCode is not null";
 
             var jsondata = Json(_sqlRepository.GetDataCollection(str), JsonRequestBehavior.AllowGet);
             jsondata.MaxJsonLength = int.MaxValue;
@@ -82,7 +82,7 @@ namespace Aplos.Areas.Productions.Controllers
         {
             var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
 
-            var sql = @"select LineItem,SKU1,SKU2 from hkp.Process where Id='"+ ProcessId + "'";
+            var sql = @"select LineItem,SKU1,SKU2 from hkp.Process where Id='" + ProcessId + "'";
 
             return Json(_sqlRepository.GetDataCollection(sql), JsonRequestBehavior.AllowGet);
         }
@@ -142,7 +142,7 @@ where EPT.ProcessId='" + ProcessId + "'";
                     string FilterPlan = string.Empty;
                     if (PlanId != "null" && PlanId != "undefined")
                     {
-                        FilterPlan = " and SO.Id in (select SalesOrderId from [MST].[MasterPlanSODetails] where MasterPlanId='"+ PlanId + @"')";
+                        FilterPlan = " and SO.Id in (select SalesOrderId from [MST].[MasterPlanSODetails] where MasterPlanId='" + PlanId + @"')";
                     }
                     else
                     {
@@ -179,8 +179,9 @@ where PPS.ProcessId = '" + ProcessId + @"'  " + FilterPlan + @"
 and SO.OrderStatusId in (select Id from HKP.OrderStatus OS where OS. MasterPlanApplicable=1)
 and PO.ProductionStatusId in (select Id from HKP.ProductionStatus where MasterPlanApplicable=1)
 ORDER BY MOI.ProductionGrouping,MOI.OwnReferenceNo";
-
-                    return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
+                    var jsondata = Json(_sqlRepository.GetDataCollection(sql), JsonRequestBehavior.AllowGet);
+                    jsondata.MaxJsonLength = int.MaxValue;
+                    return jsondata;
                 }
             }
             catch (Exception ex)
