@@ -246,7 +246,7 @@ function MarkerController(commonMessage, $scope, $rootScope, baseService, $route
     };
 
     $scope.refreshTemplateGRN = function (args) {
-        $("#headchk").ejCheckBox({ "change": CheckBoxSelectAllGRN });
+        $("#headchkGRN").ejCheckBox({ "change": CheckBoxSelectAllGRN });
     };
 
     function CheckBoxSelectAllGRN(e) {

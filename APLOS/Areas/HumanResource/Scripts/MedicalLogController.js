@@ -410,9 +410,9 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
                 if (a.chk) {
                     var ob = {};
                     ob.Id = a.Id;
+                    ob.MedicineMasterId = a.MedicineMasterId;
                     ob.MedicineReceiptChildId = a.MedicineReceiptChildId;
                     ob.Medicine = a.Medicine;
-
                     ob.Quantity = a.Quantity;
                     ob.NoOfDays = a.NoOfDays;
                     ob.Remarks = a.Remarks;

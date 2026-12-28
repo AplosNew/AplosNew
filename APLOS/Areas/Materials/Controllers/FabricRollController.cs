@@ -81,6 +81,7 @@ Where InventoryMaterialId IN(Select Id from TRN.InventoryMaterial
 Where MaterialMasterId IN(SELECT MBP.MaterialMasterId FROM [MST].[MaterialMasterBusinessProcess] AS MBP
                         LEFT JOIN [SCS].[BusinessProcess] AS BP ON MBP.BusinessProcessId = BP.Id
                         WHERE BP.BusinessProcessName ='FabricRollManagement')))";
+            
             return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
         }
 

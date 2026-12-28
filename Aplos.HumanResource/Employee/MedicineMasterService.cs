@@ -1279,7 +1279,7 @@ where MRC.MedicineReceiptId = '" + masterId + @"'
         {
             try
             {
-                var sql = @"SELECT '' Id, MRC.Id MedicineReceiptChildId, MM.UserName Medicine,isnull(MR.Receipt,0)-isnull(ESM.Issue,0) Stock, FORMAT(MRC.ExpiryDate, 'dd-MMM-yyyy')ExpiryDate
+                var sql = @"SELECT '' Id, MRC.Id MedicineReceiptChildId,MRC.MedicineMasterId, MM.UserName Medicine,isnull(MR.Receipt,0)-isnull(ESM.Issue,0) Stock, FORMAT(MRC.ExpiryDate, 'dd-MMM-yyyy')ExpiryDate
                             FROM TRN.MedicineReceiptChild MRC 
                             LEFT JOIN hkp.MedicineMaster MM ON MM.Id=MRC.MedicineMasterId
                             left join (select mm.Id,sum(MRC.Quantity) Receipt from hkp.MedicineMaster MM
@@ -1372,7 +1372,7 @@ where MRC.MedicineReceiptId = '" + masterId + @"'
         {
             try
             {
-                var SQL = @"select Top 5000 ML.Id, FORMAT(ML.Date, 'dd-MMM-yyyy')[Date], 
+                var SQL = @"select ML.Id, FORMAT(ML.Date, 'dd-MMM-yyyy')[Date], 
 EMP.EmployeeCode, EMP.EmployeeName, ML.Remarks,  ML.NoOfVisits, FORMAT(ML.Time, 'hh:mm tt')Time,
 STUFF((select ', ' + MC.UserName
 from TRN.EmployeeSickness ES
@@ -1850,7 +1850,7 @@ FOR XML PATH('')),1,1,'') Purpose
 
 , ML.AddedBy
 from TRN.MedicalLog ML
-INNER JOIN TRN.EmployeeSicknessMedicines x on x.MedicalLogId = ML.Id
+left JOIN TRN.EmployeeSicknessMedicines x on x.MedicalLogId = ML.Id
 left join EmployeeInformation EMP ON EMP.SystemId = ML.EmployeeSystemId
 LEFT JOIN MST.ManpowerBudget MBGT ON MBGT.Id = EMP.BudgetCode
 LEFT JOIN ORG.POSITION POS ON POS.ID = MBGT.POSITIONID
@@ -1905,7 +1905,7 @@ FOR XML PATH('')),1,1,'') Purpose
 
 ,ML.AddedBy
 from TRN.MedicalLog ML
-INNER JOIN TRN.EmployeeSicknessMedicines x on x.MedicalLogId = ML.Id
+left JOIN TRN.EmployeeSicknessMedicines x on x.MedicalLogId = ML.Id
 left join EmployeeInformation EMP ON EMP.SystemId = ML.EmployeeSystemId
 LEFT JOIN MST.ManpowerBudget MBGT ON MBGT.Id = EMP.BudgetCode
 LEFT JOIN ORG.POSITION POS ON POS.ID = MBGT.POSITIONID
