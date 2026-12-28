@@ -425,6 +425,7 @@
         </div>
     </div>
 </div>
+<!-- ===== Style পপআপ : এই মোডালটা পেজের অন্য মোডালগুলোর পাশে (ট্যাবের বাইরে) রাখো ===== -->
 <div class="modal site-modal" id="washStylePopUp" role="dialog" data-backdrop="static">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
@@ -444,12 +445,14 @@
                                 <th>Production Date</th>
                                 <th>Style No</th>
                                 <th>SO Description</th>
+                                <th class="text-right">Production Order Qty</th>
+                                <th class="text-right">Total Production</th>
                                 <th class="text-right">Production Quantity</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr ng-if="!washPopupList.length">
-                                <td colspan="6" class="text-center text-muted">No production found for this date.</td>
+                                <td colspan="8" class="text-center text-muted">No production found for this date.</td>
                             </tr>
                             <tr ng-repeat="p in washPopupList | filter:washPopupFilter" ng-dblclick="setWashStyle(p)">
                                 <td class="text-center" ng-dblclick="$event.stopPropagation()"><input type="checkbox" ng-model="p.Checked"></td>
@@ -457,6 +460,8 @@
                                 <td>{{ p.ProductionDate }}</td>
                                 <td>{{ p.BuyerOrder }}</td>
                                 <td>{{ p.Description }}</td>
+                                <td class="text-right">{{ p.PlannedQty | number }}</td>
+                                <td class="text-right">{{ p.TotalProductionQty | number }}</td>
                                 <td class="text-right">{{ p.Quantity | number }}</td>
                             </tr>
                         </tbody>
@@ -470,6 +475,7 @@
         </div>
     </div>
 </div>
+
 <confirm-archive-generic modalid="confirmDeletePopUp" title="Confirmation" message={{message_delete_confirmation}} data-ng-click-right-button="removeRow()"></confirm-archive-generic>
 <style>
     .abs-group-box {
@@ -533,5 +539,9 @@
 
         .wash-popup-body tbody tr {
             cursor: pointer;
+        }
+
+        .wash-popup-body td {
+            white-space: nowrap;
         }
 </style>

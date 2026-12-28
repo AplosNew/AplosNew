@@ -2911,7 +2911,7 @@ DROP TABLE #Dates; DROP TABLE #OnRoll; DROP TABLE #Attn; DROP TABLE #AttnSum;";
         //  আগে থেকে লাগবে: _sqlRepository, TryParseReportDate, AddNewRow, EditRow
         // =====================================================================================
 
-        // Select Style No : ঐ তারিখের পপআপ লিস্ট + স্টাইলগুলোর Sewing/Wash টোটাল
+        // Select Style No : ঐ তারিখের পপআপ লিস্ট (শুধু প্রোডাকশনের ডাটা)
         [HttpGet, Authorize]
         public JsonResult GetWashStylePopup(string date)
         {
@@ -2921,8 +2921,7 @@ DROP TABLE #Dates; DROP TABLE #OnRoll; DROP TABLE #Attn; DROP TABLE #AttnSum;";
                 var result = Json(new
                 {
                     Error = false,
-                    Data = GetWashStyleNolist(d.ToString("yyyy-MM-dd")),
-                    Totals = GetDailyWashList(d, false)
+                    Data = GetWashStyleNolist(d.ToString("yyyy-MM-dd"))
                 }, JsonRequestBehavior.AllowGet);
                 result.MaxJsonLength = int.MaxValue;
                 return result;
@@ -2933,13 +2932,32 @@ DROP TABLE #Dates; DROP TABLE #OnRoll; DROP TABLE #Attn; DROP TABLE #AttnSum;";
             }
         }
 
+        // পপআপ থেকে সিলেক্ট করার সময় : ঐ Style No + So Description গুলোর PlannedQty, Sewing আর DailyWashControl এর মোট
+        [HttpPost, Authorize]
+        public JsonResult GetWashStyleTotals(List<Dictionary<string, object>> data, string date)
+        {
+            try
+            {
+                DateTime d = ParseWashDate(date);
+                if (data == null || data.Count == 0)
+                    throw new Exception("No style selected.");
+
+                var styles = data.Select(x => new KeyValuePair<string, string>(WashText(x, "StyleNo"), WashText(x, "SoDescription"))).ToList();
+                return Json(new { Error = false, Data = GetDailyWashList(d, styles) });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
         // Load : ঐ তারিখে সেভ করা রো
         [HttpGet, Authorize]
         public JsonResult GetDailyWash(string date)
         {
             try
             {
-                return Json(new { Error = false, Data = GetDailyWashList(ParseWashDate(date), true) }, JsonRequestBehavior.AllowGet);
+                return Json(new { Error = false, Data = GetDailyWashList(ParseWashDate(date), null) }, JsonRequestBehavior.AllowGet);
             }
             catch (Exception ex)
             {
@@ -3064,7 +3082,10 @@ DROP TABLE #Dates; DROP TABLE #OnRoll; DROP TABLE #Attn; DROP TABLE #AttnSum;";
             return Math.Round(q, 2);
         }
 
-        // ঐ তারিখের প্রোডাকশন লিস্ট (তোমার দেওয়া কোয়েরি, কোনো বদল নেই)
+        // ঐ তারিখের প্রোডাকশন লিস্ট + প্রোডাকশন অর্ডারের কোয়ান্টিটি (দুইটা কোয়েরি মার্জ করা)
+        //   PlannedQty         = প্রোডাকশন অর্ডার কোয়ান্টিটি (শিডিউলের Qty; সেটা 0 বা না থাকলে ProductionOrder.PlannedQty)
+        //   TotalProductionQty = ঐ অর্ডারে ToProcessId প্রসেসের মোট প্রোডাকশন (PS.ProcessId = P.ToProcessId)
+        //   RemainingQty       = PlannedQty - TotalProductionQty
         private IEnumerable<object> GetWashStyleNolist(string date)
         {
             string wc = string.Empty;
@@ -3073,6 +3094,9 @@ DROP TABLE #Dates; DROP TABLE #OnRoll; DROP TABLE #Attn; DROP TABLE #AttnSum;";
                 ,FORMAT (P.InTime, 'dd-MMM-yyyy hh:mm:tt') InTime, FORMAT (P.OutTime, 'dd-MMM-yyyy hh:mm:tt') OutTime,P.ConsumeHour,P.ManPower
                 ,P.ToWorkCenterMasterId,P.FromSFGInventoryId,P.ToSFGInventoryId,P.ToProcessId,P.Remarks,P.WorkCenterMasterId,P.LotNumber
                 ,PD.BuyerOrder,PD.OwnOrder,PD.BuyerItem,PD.OwnItem,WCM.UserName FromWorkCenterMaster,TWCM.UserName ToWorkCenterMaster,ISNULL(FP.UserName,FSFG.UserName) [From], ISNULL(TP.UserName,TSFG.UserName) [To],p.SalesOrderId,P.ToEntityId,PD.Description
+                ,PQ.PlannedQty
+                ,TotalProductionQty = ISNULL(CEILING(PRS.TotalProductionQty), 0)
+                ,RemainingQty = ISNULL(CEILING(PQ.PlannedQty - ISNULL(CEILING(PRS.TotalProductionQty), 0)), 0)
                 FROM TRN.ProductionSummary P
                 LEFT JOIN HKP.ProductionBookingPeriod PBP ON PBP.Id=P.ProductionBookingPeriodId
                 LEFT JOIN EmployeeInformation R ON P.ResponsiblePersonId=R.SystemId
@@ -3085,6 +3109,14 @@ DROP TABLE #Dates; DROP TABLE #OnRoll; DROP TABLE #Attn; DROP TABLE #AttnSum;";
                 LEFT JOIN HKP.SFGInventory FSFG ON FSFG.Id=FromSFGInventoryId
                 LEFT JOIN HKP.SFGInventory TSFG ON TSFG.Id=ToSFGInventoryId
                 LEFT JOIN TRN.ProductionOrder PO ON PO.Id=P.ProductionOrderId
+                LEFT JOIN (SELECT ProductionOrderId, Qty = MAX(Qty)
+                           FROM productionOrderSchedulingParametersType1
+                           GROUP BY ProductionOrderId) S ON S.ProductionOrderId=P.ProductionOrderId
+                OUTER APPLY (SELECT PlannedQty = ISNULL(NULLIF(S.Qty, 0), CEILING(PO.PlannedQty))) PQ
+                LEFT JOIN (SELECT PS.ProductionOrderId, PS.ProcessId, TotalProductionQty = SUM(PS.Quantity)
+                           FROM TRN.ProductionSummary PS
+                           WHERE PS.ProductionOrderId IN (SELECT X.ProductionOrderId FROM TRN.ProductionSummary X WHERE X.ProductionDate='" + date + @"')
+                           GROUP BY PS.ProductionOrderId, PS.ProcessId) PRS ON PRS.ProductionOrderId=P.ProductionOrderId AND PRS.ProcessId=P.ToProcessId
                 LEFT JOIN
                 (select distinct POD.ProductionOrderId
                     ,Buyer=  REPLACE(REPLACE(
@@ -3159,6 +3191,7 @@ DROP TABLE #Dates; DROP TABLE #OnRoll; DROP TABLE #Attn; DROP TABLE #AttnSum;";
 
 
 
+
         #region Daily Wash : Data + Excel Report
         // =====================================================================================
         //  রিজিয়ন ২ : পুরনো "Daily Wash : Data + Excel Report" রিজিয়ন পুরো মুছে এটা বসাও (একই কন্ট্রোলারে)
@@ -3168,42 +3201,48 @@ DROP TABLE #Dates; DROP TABLE #OnRoll; DROP TABLE #Attn; DROP TABLE #AttnSum;";
         // যে প্রসেসের আউটপুটকে "Sewing Output" ধরা হবে (HKP.Process.UserName এর সাথে LIKE)। নাম আলাদা হলে শুধু এটা বদলাও।
         private const string WashSewingProcess = "%sew%";
 
-        // একই কোয়েরি স্ক্রিন আর রিপোর্ট দুই জায়গায় চলে, তাই সংখ্যা সবসময় মিলবে।
-        //   savedOnly = true  : ঐ তারিখে সেভ করা রো (Load ও রিপোর্ট)
-        //   savedOnly = false : সেভ করা রো + ঐ তারিখের প্রোডাকশনের সব স্টাইল (পপআপ থেকে অ্যাড করার সময়)
-        //   StyleNo = BuyerOrder (MasterOrder.BuyerReferenceNo, পপআপে মার্ক করা কলাম), SoDescription = SalesOrder.Description
-        private string GetDailyWashSql(DateTime date, bool savedOnly)
-        {
-            return @"SET NOCOUNT ON;
-DECLARE @d DATE = '" + date.ToString("yyyy-MM-dd") + @"', @savedOnly BIT = " + (savedOnly ? "1" : "0") + @";
+        // Sewing Total : true = এখন পর্যন্ত সব দিনের মোট, false = শুধু সিলেক্ট করা তারিখ পর্যন্ত
+        private static readonly bool WashSewingAllDates = true;
 
--- ১) ঐ তারিখের প্রোডাকশন অর্ডার আর সেভ করা স্টাইলের রেফারেন্স
+        // গ্রিড আর রিপোর্ট দুই জায়গায় একই কোয়েরি চলে, তাই সংখ্যা সবসময় মিলবে।
+        //   styles = null : ঐ তারিখে সেভ করা রো (Load ও রিপোর্ট)
+        //   styles দিলে   : শুধু ঐ Style No + So Description গুলো (পপআপ থেকে সিলেক্ট করার সময়)
+        //   SendPrevious / ReceivedPrevious = অন্য সব তারিখে সেভ করা মোট। এই তারিখেরটা SendToday / ReceivedToday তে আসে, তাই ডবল গোনা হয় না।
+        private string GetDailyWashSql(DateTime date, List<KeyValuePair<string, string>> styles)
+        {
+            Func<string, string> esc = v => (v ?? "").Trim().Replace("'", "''");
+            string keySql = styles == null
+                ? "SELECT StyleNo = CAST(StyleNo AS VARCHAR(MAX)), SoDescription = CAST(ISNULL(SoDescription, '') AS VARCHAR(MAX)) FROM dbo.DailyWashControl WHERE WashDate = @d"
+                : string.Join(" UNION ", styles.Select(k =>
+                    "SELECT StyleNo = CAST(N'" + esc(k.Key) + "' AS VARCHAR(MAX)), SoDescription = CAST(N'" + esc(k.Value) + "' AS VARCHAR(MAX))"));
+
+            return @"SET NOCOUNT ON;
+DECLARE @d DATE = '" + date.ToString("yyyy-MM-dd") + @"', @sewTo DATE = '" + (WashSewingAllDates ? "9999-12-30" : date.ToString("yyyy-MM-dd")) + @"';
+
+-- ০) যে Style No + So Description গুলোর হিসাব লাগবে
+SELECT * INTO #WashKey FROM (" + keySql + @") Q;
+
+-- ১) স্টাইলগুলোর রেফারেন্স
 SELECT DISTINCT MO.BuyerReferenceNo
 INTO #WashRef
 FROM TRN.MasterOrder MO
 WHERE ISNULL(MO.BuyerReferenceNo, '') <> ''
-  AND (EXISTS (SELECT 1 FROM dbo.DailyWashControl W
-               WHERE W.WashDate = @d AND CHARINDEX(',' + MO.BuyerReferenceNo + ',', ',' + W.StyleNo + ',') > 0)
-       OR (@savedOnly = 0 AND EXISTS (SELECT 1 FROM TRN.ProductionSummary P
-               JOIN TRN.ProductionOrderDetail POD ON POD.ProductionOrderId = P.ProductionOrderId
-               JOIN TRN.SalesOrder SO ON SO.Id = POD.SalesOrderId
-               JOIN TRN.MasterOrderItem MOI ON MOI.Id = SO.MasterOrderItemId
-               WHERE P.ProductionDate = @d AND MOI.MasterOrderId = MO.Id)));
+  AND EXISTS (SELECT 1 FROM #WashKey W WHERE CHARINDEX(',' + MO.BuyerReferenceNo + ',', ',' + W.StyleNo + ',') > 0);
 
 -- ২) ঐ স্টাইলগুলোর সব প্রোডাকশন অর্ডার, পপআপের মতো একই নিয়মে StyleNo / SoDescription
 SELECT PO.ProductionOrderId
-      ,StyleNo = ISNULL(STUFF((SELECT DISTINCT ',' + X.BuyerReferenceNo
+      ,StyleNo = ISNULL(LTRIM(RTRIM(STUFF((SELECT DISTINCT ',' + X.BuyerReferenceNo
                     FROM TRN.MasterOrder X
                     JOIN TRN.MasterOrderItem I ON I.MasterOrderId = X.Id
                     JOIN TRN.SalesOrder S ON S.MasterOrderItemId = I.Id
                     JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId = S.Id
                     WHERE D.ProductionOrderId = PO.ProductionOrderId
-                    FOR XML PATH(''), TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), '')
-      ,SoDescription = ISNULL(STUFF((SELECT DISTINCT ',' + S.Description
+                    FOR XML PATH(''), TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''))), '')
+      ,SoDescription = ISNULL(LTRIM(RTRIM(STUFF((SELECT DISTINCT ',' + S.Description
                     FROM TRN.SalesOrder S
                     JOIN TRN.ProductionOrderDetail D ON D.SalesOrderId = S.Id
                     WHERE D.ProductionOrderId = PO.ProductionOrderId
-                    FOR XML PATH(''), TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''), '')
+                    FOR XML PATH(''), TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, ''))), '')
 INTO #WashPO
 FROM (SELECT DISTINCT POD.ProductionOrderId
       FROM #WashRef R
@@ -3212,7 +3251,7 @@ FROM (SELECT DISTINCT POD.ProductionOrderId
       JOIN TRN.SalesOrder SO ON SO.MasterOrderItemId = MOI.Id
       JOIN TRN.ProductionOrderDetail POD ON POD.SalesOrderId = SO.Id) PO;
 
--- ৩) Sewing Output : ঐ দিনের আর ঐ দিন পর্যন্ত মোট
+-- ৩) Sewing Output : ঐ দিনের আর মোট
 SELECT K.StyleNo, K.SoDescription
       ,SewingToday = SUM(CASE WHEN CAST(P.ProductionDate AS DATE) = @d THEN ISNULL(P.Quantity, 0) ELSE 0 END)
       ,SewingTotal = SUM(ISNULL(P.Quantity, 0))
@@ -3220,37 +3259,44 @@ INTO #WashSew
 FROM #WashPO K
 JOIN TRN.ProductionSummary P ON P.ProductionOrderId = K.ProductionOrderId
 JOIN HKP.Process FP ON FP.Id = P.ProcessId
-WHERE P.ProductionDate < DATEADD(DAY, 1, @d) AND FP.UserName LIKE '" + WashSewingProcess + @"'
+WHERE P.ProductionDate < DATEADD(DAY, 1, @sewTo) AND FP.UserName LIKE '" + WashSewingProcess + @"'
 GROUP BY K.StyleNo, K.SoDescription;
 
--- ৪) ফাইনাল
+-- ৪) PR Qty : প্রোডাকশন অর্ডারের PlannedQty (পপআপের Production Order Qty এর মতো একই নিয়ম)
+SELECT K.StyleNo, K.SoDescription, PRQty = SUM(ISNULL(NULLIF(S.Qty, 0), CEILING(PO.PlannedQty)))
+INTO #WashPR
+FROM #WashPO K
+JOIN TRN.ProductionOrder PO ON PO.Id = K.ProductionOrderId
+LEFT JOIN (SELECT ProductionOrderId, Qty = MAX(Qty)
+           FROM productionOrderSchedulingParametersType1
+           GROUP BY ProductionOrderId) S ON S.ProductionOrderId = K.ProductionOrderId
+GROUP BY K.StyleNo, K.SoDescription;
+
+-- ৫) ফাইনাল
 SELECT Id = W.Id
       ,T.StyleNo, T.SoDescription
-      ,PRQty            = ISNULL(S.SewingToday, 0)      -- ঐ তারিখের Production Quantity (সব লাইনের যোগ), শুধু দেখানোর জন্য, সেভ হয় না
+      ,PRQty            = ISNULL(R.PRQty, 0)            -- PlannedQty, শুধু দেখানোর জন্য, সেভ হয় না
       ,SewingToday      = ISNULL(S.SewingToday, 0)
       ,SewingTotal      = ISNULL(S.SewingTotal, 0)
       ,SendToday        = W.IssueQty
       ,SendPrevious     = ISNULL(O.SendPrevious, 0)
       ,ReceivedToday    = W.ReceiveQty
       ,ReceivedPrevious = ISNULL(O.ReceivedPrevious, 0)
-FROM (SELECT StyleNo, SoDescription = ISNULL(SoDescription, '') FROM dbo.DailyWashControl WHERE WashDate = @d
-      UNION
-      SELECT K.StyleNo, K.SoDescription FROM #WashPO K
-      WHERE @savedOnly = 0
-        AND EXISTS (SELECT 1 FROM TRN.ProductionSummary P WHERE P.ProductionOrderId = K.ProductionOrderId AND P.ProductionDate = @d)) T
+FROM #WashKey T
 LEFT JOIN dbo.DailyWashControl W ON W.WashDate = @d AND W.StyleNo = T.StyleNo AND ISNULL(W.SoDescription, '') = T.SoDescription
 LEFT JOIN #WashSew S ON S.StyleNo = T.StyleNo AND S.SoDescription = T.SoDescription
+LEFT JOIN #WashPR R ON R.StyleNo = T.StyleNo AND R.SoDescription = T.SoDescription
 OUTER APPLY (SELECT SendPrevious = SUM(X.IssueQty), ReceivedPrevious = SUM(X.ReceiveQty)
              FROM dbo.DailyWashControl X
-             WHERE X.WashDate < @d AND X.StyleNo = T.StyleNo AND ISNULL(X.SoDescription, '') = T.SoDescription) O
+             WHERE X.WashDate <> @d AND X.StyleNo = T.StyleNo AND ISNULL(X.SoDescription, '') = T.SoDescription) O
 ORDER BY T.StyleNo, T.SoDescription;
 
-DROP TABLE #WashSew; DROP TABLE #WashPO; DROP TABLE #WashRef;";
+DROP TABLE #WashPR; DROP TABLE #WashSew; DROP TABLE #WashPO; DROP TABLE #WashRef; DROP TABLE #WashKey;";
         }
 
-        private IEnumerable<object> GetDailyWashList(DateTime date, bool savedOnly)
+        private IEnumerable<object> GetDailyWashList(DateTime date, List<KeyValuePair<string, string>> styles)
         {
-            return _sqlRepository.GetDataCollection(GetDailyWashSql(date, savedOnly), null);
+            return _sqlRepository.GetDataCollection(GetDailyWashSql(date, styles), null);
         }
 
         private IWorkbook BuildDailyWashWorkbook(out string reportFileName, DateTime date)
@@ -3263,7 +3309,7 @@ DROP TABLE #WashSew; DROP TABLE #WashPO; DROP TABLE #WashRef;";
 
             var sheet = workbook.Worksheets[0];
             sheet.Name = "Daily Wash Report";
-            BuildDailyWashSheet(sheet, _sqlRepository.GetDataTable(GetDailyWashSql(date, true)), date);
+            BuildDailyWashSheet(sheet, _sqlRepository.GetDataTable(GetDailyWashSql(date, null)), date);
             reportUtility.PageSetup(ref sheet, 12, ExcelPageOrientation.Landscape);
             return workbook;
         }
@@ -3326,10 +3372,10 @@ DROP TABLE #WashSew; DROP TABLE #WashPO; DROP TABLE #WashRef;";
                         sheet.Range[row, 8].Number = num(r["SendPrevious"]) + sendToday;
                         sheet.Range[row, 10].Number = recToday;
                         sheet.Range[row, 11].Number = num(r["ReceivedPrevious"]) + recToday;
-                        // WIP = PR Qty - Today (লাইভ ফর্মুলা)
-                        sheet.Range[row, 6].Formula = "=C" + row + "-D" + row;
-                        sheet.Range[row, 9].Formula = "=C" + row + "-G" + row;
-                        sheet.Range[row, 12].Formula = "=C" + row + "-J" + row;
+                        // WIP (লাইভ ফর্মুলা) : Sewing = PR Qty - Sewing Total, Send = Sewing Total - Send Total, Received = Send Total - Received Total
+                        sheet.Range[row, 6].Formula = "=C" + row + "-E" + row;
+                        sheet.Range[row, 9].Formula = "=E" + row + "-H" + row;
+                        sheet.Range[row, 12].Formula = "=H" + row + "-K" + row;
                         foreach (int c in new[] { 7, 10 })
                         {
                             sheet.Range[row, c].CellStyle.Color = Color.Yellow;
