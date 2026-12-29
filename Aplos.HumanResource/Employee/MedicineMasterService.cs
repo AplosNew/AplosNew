@@ -1279,7 +1279,7 @@ where MRC.MedicineReceiptId = '" + masterId + @"'
         {
             try
             {
-                var sql = @"SELECT '' Id, MRC.Id MedicineReceiptChildId, MM.UserName Medicine,isnull(MR.Receipt,0)-isnull(ESM.Issue,0) Stock, FORMAT(MRC.ExpiryDate, 'dd-MMM-yyyy')ExpiryDate
+                var sql = @"SELECT '' Id, MRC.Id MedicineReceiptChildId,MRC.MedicineMasterId, MM.UserName Medicine,isnull(MR.Receipt,0)-isnull(ESM.Issue,0) Stock, FORMAT(MRC.ExpiryDate, 'dd-MMM-yyyy')ExpiryDate
                             FROM TRN.MedicineReceiptChild MRC 
                             LEFT JOIN hkp.MedicineMaster MM ON MM.Id=MRC.MedicineMasterId
                             left join (select mm.Id,sum(MRC.Quantity) Receipt from hkp.MedicineMaster MM
@@ -1372,7 +1372,7 @@ where MRC.MedicineReceiptId = '" + masterId + @"'
         {
             try
             {
-                var SQL = @"select Top 5000 ML.Id, FORMAT(ML.Date, 'dd-MMM-yyyy')[Date], 
+                var SQL = @"select ML.Id, FORMAT(ML.Date, 'dd-MMM-yyyy')[Date], 
 EMP.EmployeeCode, EMP.EmployeeName, ML.Remarks,  ML.NoOfVisits, FORMAT(ML.Time, 'hh:mm tt')Time,
 STUFF((select ', ' + MC.UserName
 from TRN.EmployeeSickness ES
@@ -1850,7 +1850,7 @@ FOR XML PATH('')),1,1,'') Purpose
 
 , ML.AddedBy
 from TRN.MedicalLog ML
-INNER JOIN TRN.EmployeeSicknessMedicines x on x.MedicalLogId = ML.Id
+left JOIN TRN.EmployeeSicknessMedicines x on x.MedicalLogId = ML.Id
 left join EmployeeInformation EMP ON EMP.SystemId = ML.EmployeeSystemId
 LEFT JOIN MST.ManpowerBudget MBGT ON MBGT.Id = EMP.BudgetCode
 LEFT JOIN ORG.POSITION POS ON POS.ID = MBGT.POSITIONID
@@ -1905,7 +1905,7 @@ FOR XML PATH('')),1,1,'') Purpose
 
 ,ML.AddedBy
 from TRN.MedicalLog ML
-INNER JOIN TRN.EmployeeSicknessMedicines x on x.MedicalLogId = ML.Id
+left JOIN TRN.EmployeeSicknessMedicines x on x.MedicalLogId = ML.Id
 left join EmployeeInformation EMP ON EMP.SystemId = ML.EmployeeSystemId
 LEFT JOIN MST.ManpowerBudget MBGT ON MBGT.Id = EMP.BudgetCode
 LEFT JOIN ORG.POSITION POS ON POS.ID = MBGT.POSITIONID
@@ -1936,35 +1936,39 @@ where ML.[Date] between '" + from + "' and '" + to + "' and EMP.EmployeeStatus =
         {
             try
             {
-                string sql = @"DECLARE @MedicineMasterId VARCHAR(20)='MM17';
+                string sql = @"DECLARE @FromDate date = '"+ fromDate + @"';
+DECLARE @ToDate   date = '" + toDate + @"';
 
-SELECT X.Medicine, (SELECT MAX(ExpiryDate) FROM TRN.MedicineReceiptChild WHERE MedicineMasterId=X.MedicineMasterId  )ExpiryDate
-,SUM(ISNULL(X.[Opening Quantity],0)) OpeningQuantity,SUM(ISNULL(X.TrnsReceivedQty,0)) TrnsReceivedQty,SUM(ISNULL(X.TrnsIssueQty,0)) TrnsIssueQty
-,ClosingQty=SUM(ISNULL(X.[Opening Quantity],0)) + SUM(ISNULL(X.TrnsReceivedQty,0)) - SUM(ISNULL(X.TrnsIssueQty,0)) 
-FROM (select MRC.MedicineMasterId,MM.UserName Medicine, [Opening Quantity]  = isnull(MRC.Quantity,0),0 TrnsReceivedQty,0 TrnsIssueQty
-from TRN.MedicineReceipt MR
-LEFT JOIN TRN.MedicineReceiptChild MRC ON MRC.MedicineReceiptId = MR.Id
-LEFT JOIN HKP.MedicineMaster MM on MM.Id = MRC.MedicineMasterId
-left join (select ISnull(SUM(Quantity),0)IssueQty, MedicineMasterId 
-from TRN.EmployeeSicknessMedicines WHERE CONVERT(date,AddedDate)<='19-NOV-2022' GROUP BY MedicineMasterId) ESM on ESM.MedicineMasterId = MRC.MedicineMasterId
-WHERE CONVERT(date,MRC.AddedDate)<'" + fromDate + @"'
-GROUP BY MRC.MedicineMasterId,MM.UserName, MRC.Quantity
+;WITH Trn AS
+(
+    -- Receipts
+    SELECT MRC.MedicineMasterId,
+           CONVERT(date, MRC.AddedDate) AS TrnDate,
+           ISNULL(MRC.Quantity, 0) AS ReceivedQty,
+           0 AS IssueQty
+    FROM TRN.MedicineReceipt MR
+    INNER JOIN TRN.MedicineReceiptChild MRC ON MRC.MedicineReceiptId = MR.Id
+    UNION ALL
+    -- Issues
+    SELECT ESM.MedicineMasterId,  CONVERT(date, ESM.AddedDate), 0,ISNULL(ESM.Quantity, 0)
+    FROM TRN.EmployeeSicknessMedicines ESM
+)
+SELECT MM.UserName AS Medicine,(SELECT MAX(ExpiryDate)
+        FROM TRN.MedicineReceiptChild
+        WHERE MedicineMasterId = T.MedicineMasterId) AS ExpiryDate,
+  -- Opening: receipts before From Date (issues not deducted)
+       SUM(CASE WHEN T.TrnDate < @FromDate THEN T.ReceivedQty ELSE 0 END) AS OpeningQuantity,
 
-UNION ALL
-select MRC.MedicineMasterId,MM.UserName Medicine, 0 [Opening Quantity] ,SUM(isnull(MRC.Quantity,0)) TrnsReceivedQty,0 TrnsIssueQty
-from TRN.MedicineReceipt MR
-LEFT JOIN TRN.MedicineReceiptChild MRC ON MRC.MedicineReceiptId = MR.Id
-LEFT JOIN HKP.MedicineMaster MM on MM.Id = MRC.MedicineMasterId
-WHERE CONVERT(date,MRC.AddedDate) BETWEEN '" + fromDate + "' AND '" + toDate + @"'
-GROUP BY MRC.MedicineMasterId,MM.UserName
+       SUM(CASE WHEN T.TrnDate >= @FromDate THEN T.ReceivedQty ELSE 0 END) AS TrnsReceivedQty,
 
-UNION ALL
-select ESM.MedicineMasterId,MM.UserName Medicine, 0 [Opening Quantity] ,0 TrnsReceivedQty,SUM(isnull(ESM.Quantity,0)) TrnsIssueQty
-from TRN.EmployeeSicknessMedicines  ESM
-LEFT JOIN HKP.MedicineMaster MM on MM.Id = ESM.MedicineMasterId
-WHERE CONVERT(date,ESM.AddedDate) BETWEEN '" + fromDate + "' AND '" + toDate + @"'
-GROUP BY ESM.MedicineMasterId,MM.UserName)X
-GROUP BY X.Medicine,X.MedicineMasterId";
+       -- Issue: all issues up to To Date, including those before From Date
+       SUM(T.IssueQty) AS TrnsIssueQty,
+       SUM(T.ReceivedQty - T.IssueQty) AS ClosingQty
+FROM Trn T
+LEFT JOIN HKP.MedicineMaster MM ON MM.Id = T.MedicineMasterId
+WHERE T.TrnDate <= @ToDate
+GROUP BY T.MedicineMasterId, MM.UserName
+ORDER BY MM.UserName;";
 
                 return _sqlRepository.GetDataCollection(sql);
             }

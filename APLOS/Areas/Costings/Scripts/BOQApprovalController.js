@@ -311,7 +311,9 @@ function BOQApprovalController(cboService, commonMessage, $scope, $rootScope, ba
                         $scope.TempList.push($scope.MaterialQtyEditList[i]);
                     }
                 }
-                
+            }
+            if ($scope.TempList.length == 0) {
+                throw "Check Costing Item from Info Update.";
             }
 
             $http({

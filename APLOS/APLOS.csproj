@@ -4576,7 +4576,7 @@
     <Content Include="Areas\HumanResource\Views\LeaveApplicationNew\LeaveDelete.cshtml" />
     <Content Include="Areas\Attendances\Views\OTLimitTransactionFromApp\Aplos.cshtml" />
     <Content Include="Areas\Employees\Views\LeaveDeleteSingleDayNew\Aplos.cshtml" />
-    <Content Include="Areas\Materials\Views\FabricRoll\Aplos_.cshtml" />
+    <Content Include="Areas\Materials\Views\FabricRoll\Pending.cshtml" />
     <Content Include="Areas\IE\Views\LineLayoutForProductionBulletin\Aplos.cshtml" />
     <Content Include="Areas\HumanResource\Views\WeekOffUpdates\EWeekUpdate.cshtml" />
     <Content Include="Areas\Employees\Views\CompensatoryOffNew\Aplos.cshtml" />

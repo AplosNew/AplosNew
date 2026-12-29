@@ -1857,7 +1857,7 @@ WHERE BP.BusinessProcessName='FabricRollManagement' AND IRD.InventoryReceiveId='
                 string _sql = @"SELECT M.*,PE.EmployeeName PreparedBy,CE.EmployeeName CheckedBy,FORMAT(m.GRNDate,'dd-MMM-yyyy') GDate,RollNo=(SELECT Count(Id) FROM BPDT.FabricRollManagementChild Where FabricRollManagementMasterId=M.Id Group By FabricRollManagementMasterId) FROM [BPDT].[FabricRollManagementMaster] M
 LEFT JOIN dbo.EmployeeInformation PE on PE.SystemId=M.PreparedById
 LEFT JOIN dbo.EmployeeInformation CE on CE.SystemId=M.CheckedById
- Where M.PlantId='" + PlantId + @"' AND M.Id IN(Select FabricRollManagementMasterId From BPDT.FabricRollManagementChild Where ISNULL(CutableWidth,0)=0 AND ISNULL(Shade,'')=''
+ Where M.PlantId='" + PlantId + @"' AND M.Id IN(Select distinct FabricRollManagementMasterId From BPDT.FabricRollManagementChild Where ISNULL(CutableWidth,0)=0 AND ISNULL(Shade,'')=''
  AND ISNULL(ShrinkageLengthWise,0)= 0 AND ISNULL(ShrinkageWidthWise,0)= 0) Order By M.GRNId, M.AddedDate desc";
                 return _sqlRepository.GetDataCollection(_sql, null);
             }

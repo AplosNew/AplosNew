@@ -486,7 +486,7 @@ namespace Library.MaterialManagement.CutPlan
         {
             var sql = @"select distinct E.SystemId As Value,(E.EmployeeCode+'-'+ E.EmployeeName) Text,A.ActionStatus  
                           from dbo.AuthorizationConfig A 
-                          Inner JOin dbo.EmployeeInformation E On E.systemId=A.EmployeeId 
+                          Inner Join dbo.EmployeeInformation E On E.systemId=A.EmployeeId 
                           where E.EmployeeStatus='Active' AND A.ActionStatus= 'MarkerCheckedBy'";
             return _sqlRepository.GetDataCollection(sql);
         }
@@ -495,7 +495,7 @@ namespace Library.MaterialManagement.CutPlan
         {
             var sql = @"select distinct E.SystemId As Value,(E.EmployeeCode+'-'+ E.EmployeeName) Text,A.ActionStatus  
                           from dbo.AuthorizationConfig A 
-                          Inner JOin dbo.EmployeeInformation E On E.systemId=A.EmployeeId 
+                          Inner Join dbo.EmployeeInformation E On E.systemId=A.EmployeeId 
                           where E.EmployeeStatus='Active' AND A.ActionStatus='MarkerApproveBy'";
             return _sqlRepository.GetDataCollection(sql);
         }
@@ -599,7 +599,7 @@ LEFT JOIN [MST].[MasterPlan] MP ON MP.Id=M.MasterPlanId
            
             string sql = @"select m.*,MP.PlanName MasterPlan From MarkerMaster m
 LEFT JOIN [MST].[MasterPlan] MP ON MP.Id=M.MasterPlanId
-                                Where CheckByStatus='Checked' AND ApprovedStatus<> 'Approved ' AND m.ApproveById='" + EmployeeId + @"'
+                                Where CheckByStatus='Checked' AND ISNULL(ApprovedStatus,'')<> 'Approved' AND m.ApproveById='" + EmployeeId + @"'
                                 order by m.Sequence ";
             return _sqlRepository.GetDataCollection(sql, null);
         }
