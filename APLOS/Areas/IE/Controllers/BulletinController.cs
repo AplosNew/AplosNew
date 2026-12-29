@@ -3429,6 +3429,415 @@ DROP TABLE #WashPR; DROP TABLE #WashSew; DROP TABLE #WashPO; DROP TABLE #WashRef
         }
         #endregion
 
+        #region Daily Line Wise Input Plan
+        // =====================================================================================
+        //  DailyBulletinManpower MVC কন্ট্রোলারে, "Daily Wash" রিজিয়ন দুটোর নিচে এটা বসাও।
+        //  আগে 0_ProductionSummary_add_columns.sql রান করতে হবে (PreDayIssue, DayPlan কলাম)।
+        //  আগে থেকে লাগবে: _sqlRepository, TryParseReportDate, EditRow
+        //  Daily Wash রিজিয়ন থেকে লাগবে: ParseWashDate, WashText, WashQty
+        //  পপআপ: নিজের আলাদা ফাংশন GetInputPlanStyleList। Daily Wash এর GetWashStyleNolist এ হাত পড়ে না।
+        // =====================================================================================
+
+        // Select Style No : এই ট্যাবের নিজস্ব পপআপ, লাইন ওয়াইজ, Line WIP সহ
+        [HttpGet, Authorize]
+        public JsonResult GetInputPlanPopup(string date)
+        {
+            try
+            {
+                var result = Json(new
+                {
+                    Error = false,
+                    Data = GetInputPlanStyleList(ParseWashDate(date).ToString("yyyy-MM-dd"))
+                }, JsonRequestBehavior.AllowGet);
+                result.MaxJsonLength = int.MaxValue;
+                return result;
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        // পপআপে সিলেক্ট করা ProductionSummary রো গুলো (group by নেই, প্রতিটা Id = একটা রো)
+        [HttpPost, Authorize]
+        public JsonResult GetInputPlanRows(List<Dictionary<string, object>> data, string date)
+        {
+            try
+            {
+                DateTime d = ParseWashDate(date);
+                if (data == null || data.Count == 0) throw new Exception("No line selected.");
+                return Json(new { Error = false, Data = _sqlRepository.GetDataCollection(GetInputPlanSql(d, data.Select(InputPlanId).ToList()), null) });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+        // Load : ঐ তারিখে সেভ করা প্ল্যান
+        [HttpGet, Authorize]
+        public JsonResult GetInputPlan(string date)
+        {
+            try
+            {
+                return Json(new { Error = false, Data = _sqlRepository.GetDataCollection(GetInputPlanSql(ParseWashDate(date), null), null) }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        // Save : TRN.ProductionSummary এর ঐ Id এর রো-তে শুধু PreDayIssue আর DayPlan আপডেট হয়
+        [HttpPost, Authorize]
+        public JsonResult SaveInputPlan(List<Dictionary<string, object>> data, string date)
+        {
+            try
+            {
+                if (data == null || data.Count == 0) throw new Exception("No data found to save.");
+                UpdateInputPlan(ParseWashDate(date), data, false);
+                return Json(new { Error = false, Message = AplosMessage.Updated });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+        // Remove : ProductionSummary এর রো মোছে না, শুধু এন্ট্রি কলাম দুটো খালি (NULL) করে
+        [HttpPost, Authorize]
+        public JsonResult RemoveInputPlan(Dictionary<string, object> data, string date)
+        {
+            try
+            {
+                if (data == null) throw new Exception("No line selected.");
+                UpdateInputPlan(ParseWashDate(date), new List<Dictionary<string, object>> { data }, true);
+                return Json(new { Error = false, Message = AplosMessage.Deleted });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message });
+            }
+        }
+
+        private void UpdateInputPlan(DateTime d, List<Dictionary<string, object>> data, bool clear)
+        {
+            DataSet ds;
+            ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
+            con.OpenDataSetThroughAdapter("SELECT * FROM TRN.ProductionSummary WHERE ProductionDate='" + d.ToString("yyyy-MM-dd")
+                + "' AND Id IN ('" + string.Join("','", data.Select(InputPlanId)) + "')", out ds, false, "1");
+
+            foreach (var item in data)
+            {
+                string id = InputPlanId(item), label = WashText(item, "LineNo") + " / " + WashText(item, "StyleNo");
+                DataRow target = ds.Tables[0].Rows.Cast<DataRow>().FirstOrDefault(r => r["Id"].ToString().Trim() == id);
+                if (target == null)
+                    throw new Exception("Nothing saved. Production entry not found on " + d.ToString("dd-MMM-yyyy") + ": " + label);
+
+                var row = new Dictionary<string, object>();
+                row["PreDayIssue"] = clear ? (object)DBNull.Value : WashQty(item, "PreDayIssue", label);
+                row["DayPlan"] = clear ? (object)DBNull.Value : WashQty(item, "DayPlan", label);
+                EditRow(target, row);
+            }
+            clsStaticInfo _info = new clsStaticInfo();
+            _info.SaveDataSets(ds);
+        }
+
+        // Id শুধু অক্ষর / সংখ্যা / - হতে পারে, তাই SQL এ বসানো নিরাপদ
+        private static string InputPlanId(Dictionary<string, object> item)
+        {
+            string v = WashText(item, "Id");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(v, @"\A[A-Za-z0-9\-]{1,50}\z"))
+                throw new Exception("Production entry Id is missing for the selected line.");
+            return v;
+        }
+
+        // গ্রিড আর রিপোর্ট দুই জায়গায় একই কোয়েরি।
+        //   ids = null : ঐ তারিখে সেভ করা প্ল্যান (Load ও রিপোর্ট),  ids দিলে : পপআপে সিলেক্ট করা রো
+        //   Line WIP     = WIP Report এর Sewing WIP, পপআপের মতো একই GetLineWipSql থেকে (একই তারিখের "As on" রিপোর্ট)
+        //   Today Output = DailyBulletinManpower.TodayForecastTarget (একই তারিখ + লাইন + স্টাইল)
+        private string GetInputPlanSql(DateTime date, List<string> ids)
+        {
+            string filter = ids == null
+                ? "(P.PreDayIssue IS NOT NULL OR P.DayPlan IS NOT NULL)"
+                : "P.Id IN ('" + string.Join("','", ids) + "')";
+
+            return @"SET NOCOUNT ON;
+DECLARE @d DATE = '" + date.ToString("yyyy-MM-dd") + @"';
+
+SELECT P.Id
+      ,[LineNo] = WC.UserName
+      ,StyleNo = ISNULL(ST.StyleNo, ''), SoDescription = ISNULL(SD.SoDescription, '')
+      ,LineWip = ISNULL(LW.LineWip, 0)
+      ,TodayOutput = ISNULL(B.TodayForecastTarget, 0)
+      ,P.PreDayIssue, P.DayPlan
+      ,Saved = CASE WHEN P.PreDayIssue IS NULL AND P.DayPlan IS NULL THEN 0 ELSE 1 END
+FROM TRN.ProductionSummary P
+LEFT JOIN SCS.WorkCenterMaster WC ON WC.Id = ISNULL(P.WorkCenterMasterId, P.ToWorkCenterMasterId)
+OUTER APPLY (SELECT StyleNo = LTRIM(RTRIM(STUFF((SELECT DISTINCT ',' + MO.BuyerReferenceNo
+                FROM TRN.ProductionOrderDetail D
+                JOIN TRN.SalesOrder S ON S.Id = D.SalesOrderId
+                JOIN TRN.MasterOrderItem MI ON MI.Id = S.MasterOrderItemId
+                JOIN TRN.MasterOrder MO ON MO.Id = MI.MasterOrderId
+                WHERE D.ProductionOrderId = P.ProductionOrderId
+                FOR XML PATH(''), TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')))) ST
+OUTER APPLY (SELECT SoDescription = LTRIM(RTRIM(STUFF((SELECT DISTINCT ',' + S.Description
+                FROM TRN.ProductionOrderDetail D
+                JOIN TRN.SalesOrder S ON S.Id = D.SalesOrderId
+                WHERE D.ProductionOrderId = P.ProductionOrderId
+                FOR XML PATH(''), TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')))) SD
+LEFT JOIN (" + GetLineWipSql(date.ToString("yyyy-MM-dd")) + @") LW ON LW.ProductionOrderId = P.ProductionOrderId AND LW.WorkCenterMasterId = WC.Id
+OUTER APPLY (SELECT TodayForecastTarget = SUM(M.TodayForecastTarget) FROM dbo.DailyBulletinManpower M
+             WHERE CAST(M.TargetDate AS DATE) = @d AND LTRIM(RTRIM(M.StyleNo)) = ST.StyleNo
+               AND (CAST(M.Line AS VARCHAR(100)) = WC.UserName
+                    OR TRY_CAST(REPLACE(REPLACE(CAST(M.Line AS VARCHAR(100)), 'Line', ''), '-', '') AS INT)
+                     = TRY_CAST(REPLACE(REPLACE(WC.UserName, 'Line', ''), '-', '') AS INT))) B
+WHERE P.ProductionDate = @d AND " + filter + @"
+ORDER BY WC.UserName, StyleNo, SoDescription, P.Id;";
+        }
+
+        // পপআপের লিস্ট : ঐ তারিখের প্রতিটা প্রোডাকশন এন্ট্রি আলাদা রো (group by নেই)
+        //   LineWip = WIP Report এর হলুদ Sewing WIP কলাম (একই অর্ডার + একই লাইন), GetLineWipSql দেখো
+        private IEnumerable<object> GetInputPlanStyleList(string date)
+        {
+            string wc = string.Empty;
+            string _sql = @"SELECT P.Id,P.ProductionOrderId,FORMAT(P.ProductionDate,'dd-MMM-yyyy') ProductionDate, P.ProductionGrade, P.Quantity, PBP.UserName ProductionBookingPeriod
+                ,P.ResponsiblePersonId,R.EmployeeName ResponsiblePersonName,P.MentorId, M.EmployeeName MentorName, P.CheckedBy,C.EmployeeName CheckedByName
+                ,FORMAT (P.InTime, 'dd-MMM-yyyy hh:mm:tt') InTime, FORMAT (P.OutTime, 'dd-MMM-yyyy hh:mm:tt') OutTime,P.ConsumeHour,P.ManPower
+                ,P.ToWorkCenterMasterId,P.FromSFGInventoryId,P.ToSFGInventoryId,P.ToProcessId,P.Remarks,P.WorkCenterMasterId,P.LotNumber
+                ,PD.BuyerOrder,PD.OwnOrder,PD.BuyerItem,PD.OwnItem,WCM.UserName FromWorkCenterMaster,TWCM.UserName ToWorkCenterMaster,ISNULL(FP.UserName,FSFG.UserName) [From], ISNULL(TP.UserName,TSFG.UserName) [To],p.SalesOrderId,P.ToEntityId,PD.Description
+                ,PQ.PlannedQty
+                ,TotalProductionQty = ISNULL(CEILING(PRS.TotalProductionQty), 0)
+                ,RemainingQty = ISNULL(CEILING(PQ.PlannedQty - ISNULL(CEILING(PRS.TotalProductionQty), 0)), 0)
+                ,LineWip = ISNULL(LW.LineWip, 0)
+                FROM TRN.ProductionSummary P
+                LEFT JOIN HKP.ProductionBookingPeriod PBP ON PBP.Id=P.ProductionBookingPeriodId
+                LEFT JOIN EmployeeInformation R ON P.ResponsiblePersonId=R.SystemId
+                LEFT JOIN EmployeeInformation M ON P.MentorId=M.SystemId
+                LEFT JOIN EmployeeInformation C ON P.CheckedBy=C.SystemId
+                LEFT JOIN SCS.WorkCenterMaster WCM ON WCM.Id=P.WorkCenterMasterId
+                LEFT JOIN SCS.WorkCenterMaster TWCM ON TWCM.Id=P.ToWorkCenterMasterId
+                LEFT JOIN HKP.Process FP ON FP.Id=P.ProcessId
+                LEFT JOIN HKP.Process TP ON TP.Id=P.ToProcessId
+                LEFT JOIN HKP.SFGInventory FSFG ON FSFG.Id=FromSFGInventoryId
+                LEFT JOIN HKP.SFGInventory TSFG ON TSFG.Id=ToSFGInventoryId
+                LEFT JOIN TRN.ProductionOrder PO ON PO.Id=P.ProductionOrderId
+                LEFT JOIN (SELECT ProductionOrderId, Qty = MAX(Qty)
+                           FROM productionOrderSchedulingParametersType1
+                           GROUP BY ProductionOrderId) S ON S.ProductionOrderId=P.ProductionOrderId
+                OUTER APPLY (SELECT PlannedQty = ISNULL(NULLIF(S.Qty, 0), CEILING(PO.PlannedQty))) PQ
+                LEFT JOIN (SELECT PS.ProductionOrderId, PS.ProcessId, TotalProductionQty = SUM(PS.Quantity)
+                           FROM TRN.ProductionSummary PS
+                           WHERE PS.ProductionOrderId IN (SELECT X.ProductionOrderId FROM TRN.ProductionSummary X WHERE X.ProductionDate='" + date + @"')
+                           GROUP BY PS.ProductionOrderId, PS.ProcessId) PRS ON PRS.ProductionOrderId=P.ProductionOrderId AND PRS.ProcessId=P.ToProcessId
+                LEFT JOIN
+                (select distinct POD.ProductionOrderId
+                    ,Buyer=  REPLACE(REPLACE(
+                        STUFF((select distinct ','+XB.UserName from
+                            trn.SalesOrder XSO
+                            JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+                            left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
+                            left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
+                            left outer join [HKP].Buyer XB on XB.Id=XMO.BuyerId
+                            where pod.ProductionOrderId=Xpod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    ,Customer= REPLACE(REPLACE(
+                        STUFF((select distinct ','+XP.UserName from
+                            trn.SalesOrder XSO
+                            JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+                            left outer join trn.MasterOrderItem XMOI on Xmoi.Id=Xso.MasterOrderItemId
+                            left outer join trn.MasterOrder XMO on Xmo.Id=Xmoi.MasterOrderId
+                            left outer join [HKP].[Party] Xp on XP.Id=XMO.PartyId
+                            where pod.ProductionOrderId=Xpod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    ,BuyerOrder = REPLACE(REPLACE(
+                        STUFF((select distinct ','+XMOI.BuyerReferenceNo from
+                            trn.MasterOrder XMOI
+                            INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id
+                            INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id
+                            INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id
+                            where podx.ProductionOrderId=pod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    ,OwnOrder =REPLACE(REPLACE(
+                        STUFF((select distinct ','+XMOI.OwnReferenceNo from
+                            trn.MasterOrder XMOI
+                            INNER JOIN  trn.MasterOrderItem MOI ON MOI.MasterOrderId=XMOI.Id
+                            INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=moi.Id
+                            INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id
+                            where podx.ProductionOrderId=pod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    ,BuyerItem=REPLACE(REPLACE(
+                        STUFF((select distinct ','+XMOI.BuyerReferenceNo from
+                            TRN.MasterOrderItem XMOI
+                            INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id
+                            INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id
+                            where podx.ProductionOrderId=pod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    ,OwnItem=REPLACE(REPLACE(
+                        STUFF((select distinct ','+XMOI.OwnReferenceNo from
+                            trn.MasterOrderItem XMOI
+                            INNER JOIN trn.SalesOrder AS sox ON sox.MasterOrderItemId=XMOI.Id
+                            INNER JOIN trn.ProductionOrderDetail AS podx ON podx.SalesOrderId=sox.Id
+                            where podx.ProductionOrderId=pod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    ,PONumber=REPLACE(REPLACE(
+                        STUFF((select distinct ','+CPO.PONumber from
+                            trn.SalesOrder XSO
+                            JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+                            LEFT JOIN [TRN].[CustomerPO] CPO ON CPO.Id = XSO.CustomerPOId
+                            WHERE pod.ProductionOrderId=Xpod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    , Description=REPLACE(REPLACE(
+                        STUFF((select distinct ','+XSO.Description from
+                            trn.SalesOrder XSO
+                            JOIN trn.ProductionOrderDetail AS Xpod ON Xpod.SalesOrderId=Xso.Id
+                            WHERE pod.ProductionOrderId=Xpod.ProductionOrderId for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
+                        ,'&amp;','&'), 'amp;', '')
+                    FROM TRN.SalesOrder SO
+                    LEFT JOIN  TRN.ProductionOrderDetail POD ON POD.SalesOrderId=SO.Id
+                ) PD ON PD.ProductionOrderId=PO.Id
+                LEFT JOIN (" + GetLineWipSql(date) + @") LW ON LW.ProductionOrderId=P.ProductionOrderId AND LW.WorkCenterMasterId=ISNULL(P.WorkCenterMasterId,P.ToWorkCenterMasterId)
+                WHERE P.ProductionDate='" + date + @"'  " + wc + " Order BY ISNULL(WCM.UserName,TWCM.UserName)";
+            return _sqlRepository.GetDataCollection(_sql, null);
+        }
+
+        // WIP Report এর Sewing WIP, এক কোয়েরিতে। GetProductionListWithWCRowProcessWise এর prSum অংশের একই নিয়ম।
+        //   রিপোর্টে Cutting, Cutting Cage, FD ইত্যাদির জন্য বারবার সার্ভারে যায়; Line WIP এর জন্য শুধু Base Process (Sewing) এর UD অংশ লাগে।
+        //   LineWip = UD In - UD Kill - UD Out,  "As on" date (ঐ তারিখ সহ), তাই একই তারিখের WIP Report এর সাথে মেলে।
+        //   In / Out = শুধু Grade A,  Kill = A ছাড়া অন্য Grade + TRN.Quality এর DefectiveQty
+        private string GetLineWipSql(string date)
+        {
+            DataTable bp = _sqlRepository.GetDataTable("SELECT BaseProcessId FROM dbo.PlanningTypes WHERE PlanningType='PlanningType1'");
+            string p = bp.Rows.Count > 0 ? bp.Rows[0]["BaseProcessId"].ToString() : "";
+            if (p == "") throw new Exception("Base process (PlanningType1) is not set, so Line WIP cannot be calculated.");
+
+            string orders = "ProductionOrderId IN (SELECT D.ProductionOrderId FROM TRN.ProductionSummary D WHERE D.ProductionDate='" + date + "')";
+            string upTo = "CONVERT(DATE,ProductionDate)<='" + date + "'";
+            return @"SELECT K.ProductionOrderId, K.WorkCenterMasterId, LineWip = SUM(K.InQty) - SUM(K.KillQty) - SUM(K.OutQty)
+                    FROM (SELECT ProductionOrderId, ToWorkCenterMasterId AS WorkCenterMasterId, CASE WHEN ProductionGrade='A' THEN Quantity ELSE 0 END AS InQty, 0 AS OutQty, 0 AS KillQty
+                          FROM TRN.ProductionSummary
+                          WHERE ToProcessId='" + p + "' AND " + upTo + " AND " + orders + @"
+                          UNION ALL
+                          SELECT ProductionOrderId, WorkCenterMasterId, 0, CASE WHEN ProductionGrade='A' THEN Quantity ELSE 0 END, CASE WHEN ProductionGrade<>'A' THEN Quantity ELSE 0 END
+                          FROM TRN.ProductionSummary
+                          WHERE ProcessId='" + p + "' AND " + upTo + " AND " + orders + @"
+                          UNION ALL
+                          SELECT ProductionOrderId, WorkCenterMasterID, 0, 0, ISNULL(DefectiveQty,0)
+                          FROM TRN.Quality
+                          WHERE WorkCenterMasterID IN (SELECT W.Id FROM SCS.WorkCenterMaster W WHERE W.ProcessId='" + p + "') AND " + upTo + " AND " + orders + @") K
+                    GROUP BY K.ProductionOrderId, K.WorkCenterMasterId";
+        }
+
+        // Download : Excel রিপোর্ট
+        [HttpGet, Authorize]
+        public ActionResult DailyInputPlanReport(string date)
+        {
+            DateTime d;
+            if (!TryParseReportDate(date, out d)) return Content("Invalid Date.");
+
+            var reportUtility = new ReportUtility();
+            var excelEngine = new ExcelEngine();
+            var workbook = reportUtility.GetWorkbook(ref excelEngine, 1);
+            workbook.Version = ExcelVersion.Excel2013;
+            var sheet = workbook.Worksheets[0];
+            sheet.Name = "Input Plan";
+            BuildInputPlanSheet(sheet, _sqlRepository.GetDataTable(GetInputPlanSql(d, null)), d);
+            reportUtility.PageSetup(ref sheet, 12, ExcelPageOrientation.Landscape);
+            sheet.PageSetup.IsFitToPage = true;          // প্রিন্টে সব কলাম এক পাতার চওড়ায়
+            sheet.PageSetup.FitToPagesWide = 1;
+            sheet.PageSetup.FitToPagesTall = 0;
+            using (var ms = new MemoryStream())
+            {
+                workbook.SaveAs(ms);
+                workbook.Close();
+                return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "DailyLineWiseInputPlan_" + d.ToString("dd-MMM-yyyy") + ".xlsx");
+            }
+        }
+
+        private static void BuildInputPlanSheet(IWorksheet sheet, DataTable dt, DateTime date)
+        {
+            // A Line | B Style | C SO Desc | D Line WIP | E Pre/Day Issue | F WIP Today | G Today Output | H L/B | I Day Plan | J WIP Next Day | K Day Issue | L Remarks
+            const int lastCol = 12, headRow = 4;
+            Func<object, double> num = v => v == null || v == DBNull.Value ? 0 : Convert.ToDouble(v);
+
+            sheet.Range[1, 3].Text = "Daily line wise Input Plan";
+            sheet.Range[1, 1, 1, 2].Merge();
+            sheet.Range[1, 3, 1, lastCol].Merge();
+            sheet.Range[2, 1].Text = "Date";
+            sheet.Range[2, 1, 2, 2].Merge();
+            sheet.Range[2, 3].Text = date.ToString("dddd, MMMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture);
+            sheet.Range[2, 3, 2, lastCol].Merge();
+
+            string[] notes = { "", "", "", "", "Entry", "D+E", "Today Forecast Target from Bulletin", "F-G", "Entry", "H+I", "", "" };
+            string[] heads = { "Line", "StyleNo", "SO Description", "Line WIP", "Pre/Day Issue", "WIP for Today", "Today Output",
+                               "L/B after today Output", "Day Plan", "WIP For Next Day", "Day Issue Qty.", "Remarks" };
+            double[] widths = { 8, 14, 26, 13, 13, 13, 14, 14, 16, 12, 22, 20 };
+            for (int c = 1; c <= lastCol; c++)
+            {
+                if (notes[c - 1] != "") sheet.Range[3, c].Text = notes[c - 1];
+                sheet.Range[headRow, c].Text = heads[c - 1];
+                sheet.SetColumnWidth(c, widths[c - 1]);
+            }
+
+            int row = headRow + 1;
+            if (dt == null || dt.Rows.Count == 0)
+            {
+                sheet.Range[row, 1].Text = "No data found for " + date.ToString("dd-MMM-yyyy");
+                sheet.Range[row, 1, row, lastCol].Merge();
+                row++;
+            }
+            else
+            {
+                foreach (DataRow r in dt.Rows)
+                {
+                    sheet.Range[row, 1].Text = r["LineNo"].ToString().Replace("Line-", "").Trim();      // Line-01 -> 01
+                    sheet.Range[row, 2].Text = r["StyleNo"].ToString();
+                    sheet.Range[row, 3].Text = r["SoDescription"].ToString();
+                    sheet.Range[row, 4].Number = num(r["LineWip"]);
+                    sheet.Range[row, 5].Number = num(r["PreDayIssue"]);
+                    sheet.Range[row, 6].Formula = "=D" + row + "+E" + row;
+                    sheet.Range[row, 7].Number = num(r["TodayOutput"]);
+                    sheet.Range[row, 8].Formula = "=F" + row + "-G" + row;
+                    sheet.Range[row, 9].Number = num(r["DayPlan"]);
+                    sheet.Range[row, 10].Formula = "=H" + row + "+I" + row;
+                    row++;                                   // K, L ফাঁকা থাকে, হাতে লেখার জন্য
+                }
+            }
+            int last = row - 1;
+
+            // ---- ফরম্যাট ----
+            var all = sheet.Range[1, 1, last, lastCol];
+            all.CellStyle.Font.Size = 12;
+            all.CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+            all.CellStyle.VerticalAlignment = ExcelVAlign.VAlignCenter;
+            all.WrapText = true;
+            all.BorderInside(ExcelLineStyle.Thin);
+            all.BorderAround(ExcelLineStyle.Thin);
+            if (dt != null && dt.Rows.Count > 0)
+            {
+                bool whole = dt.Rows.Cast<DataRow>().All(r => num(r["LineWip"]) % 1 == 0 && num(r["PreDayIssue"]) % 1 == 0
+                    && num(r["TodayOutput"]) % 1 == 0 && num(r["DayPlan"]) % 1 == 0);
+                sheet.Range[headRow + 1, 4, last, 10].NumberFormat = whole ? "#,##0" : "#,##0.00";
+                sheet.Range[headRow + 1, 4, last, 10].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignRight;
+                sheet.Range[headRow + 1, 5, last, 5].CellStyle.Color = Color.Yellow;
+                sheet.AutoFilters.FilterRange = sheet.Range[headRow, 1, last, lastCol];
+            }
+            foreach (int c in new[] { 5, 9 })
+            {
+                sheet.Range[3, c, headRow, c].CellStyle.Color = Color.Yellow;
+                sheet.Range[3, c].CellStyle.Font.Bold = true;
+                sheet.Range[3, c].CellStyle.Font.Size = 16;
+            }
+            sheet.Range[3, 7].CellStyle.Font.Size = 11;
+            sheet.SetRowHeight(1, 20);
+            sheet.SetRowHeight(2, 20);
+            sheet.SetRowHeight(3, 48);
+            sheet.SetRowHeight(headRow, 80);
+            for (int r = headRow + 1; r <= last; r++) sheet.SetRowHeight(r, 45);
+            sheet.Range[headRow + 1, 3].FreezePanes();
+        }
+        #endregion
 
 
     }

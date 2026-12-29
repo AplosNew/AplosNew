@@ -2079,6 +2079,7 @@
     <Content Include="Areas\Productions\Scripts\MasterPlanDetailsController.js" />
     <Content Include="Areas\Productions\Scripts\MasterPlanSetUpController.js" />
     <Content Include="Areas\Products\Scripts\GatePassReasonMasterController.js" />
+    <Content Include="Areas\Products\Scripts\GatePassDashBoardController.js" />
     <Content Include="Areas\Products\Scripts\IndependentServiceGRNController.js" />
     <Content Include="Areas\QMS\Scripts\DefectMarkerController.js" />
     <Content Include="Areas\QMS\Scripts\DefectMasterController.js" />
@@ -5204,6 +5205,7 @@
     <Content Include="Areas\Machines\Views\SpareAndConsumableItemManagement\Category.cshtml" />
     <Content Include="Areas\Machines\Views\SpareAndConsumableItemManagement\Transation.cshtml" />
     <Content Include="Areas\Employees\Views\HRDashboard\GrievanceDashBoard.cshtml" />
+    <Content Include="Areas\Products\Views\GatePassRegister\GatePassDashBoard.cshtml" />
     <None Include="Areas\Products\Views\InventoryReceive\Aplos.cshtml" />
     <Content Include="Areas\Accounts\Views\SalaryDisbursement\Aplos.cshtml" />
     <Content Include="POPResources\Templates\IssueWithReqPOGRNReport20181.docx" />

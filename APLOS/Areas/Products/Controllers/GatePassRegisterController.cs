@@ -12,6 +12,9 @@ using Library.Data.Sql;
 using System.Collections.Generic;
 using Aplos.Properties;
 using Library.Security.Core;
+using System.Linq;
+using System.Drawing;
+using System.IO;
 
 namespace Aplos.Areas.Products.Controllers
 {
@@ -668,6 +671,418 @@ namespace Aplos.Areas.Products.Controllers
         }
 
         #endregion
+
+        #region Gate Pass Dashboard
+        // =====================================================================================
+        //  কন্ট্রোলার: এই পুরো region টা বসাও (Grievance যেখানে আছে সেই কন্ট্রোলারেই দেওয়া যাবে)।
+        //  তারপর 3_Controller_ExcelReport.cs এর region টাও একই কন্ট্রোলারে বসাও।
+        //  using: System, System.IO, System.Web.Mvc, Syncfusion.XlsIO
+        // =====================================================================================
+
+        // পেজ খোলা
+        [HttpGet, Authorize]
+        public ActionResult GatePassDashboard()
+        {
+            return View();
+        }
+
+        // From Date - To Date অনুযায়ী ড্যাশবোর্ডের সব ডাটা।
+        // Auto Refresh আগের version পাঠায়; ডাটা না বদলালে শুধু Changed = false ফেরত যায়।
+        [HttpGet, Authorize]
+        public JsonResult GetGatePassDashboard(string fromDate, string toDate, string version = null)
+        {
+            try
+            {
+                DateTime from = ParseGatePassDate(fromDate, "From Date");
+                DateTime to = ParseGatePassDate(toDate, "To Date");
+                if (from > to) throw new Exception("From Date cannot be after To Date.");
+
+                // version আগে নেওয়া হয়, যাতে মাঝখানে এন্ট্রি হলে পরের বার ধরা পড়ে
+                string current = gps.GetGatePassVersion(from, to);
+                if (!string.IsNullOrEmpty(version) && version == current)
+                    return Json(new { Error = false, Changed = false }, JsonRequestBehavior.AllowGet);
+
+                var result = Json(new
+                {
+                    Error = false,
+                    Changed = true,
+                    Version = current,
+                    GatePasses = gps.GetGatePassList(from, to)
+                }, JsonRequestBehavior.AllowGet);
+                result.MaxJsonLength = int.MaxValue;
+                return result;
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Error = true, Message = ex.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        // Excel ডাউনলোড : স্ক্রিনের তারিখ ও ফিল্টার অনুযায়ী
+        // report = overall (সব শিট) / reason / date / employee / hours / outside / list
+        [HttpGet, Authorize]
+        public ActionResult GatePassExcelReport(string fromDate, string toDate, string filters, string report = "overall")
+        {
+            try
+            {
+                DateTime from = ParseGatePassDate(fromDate, "From Date");
+                DateTime to = ParseGatePassDate(toDate, "To Date");
+                if (from > to) throw new Exception("From Date cannot be after To Date.");
+
+                string reportFileName;
+                IWorkbook workbook = BuildGatePassWorkbook(out reportFileName, from, to, filters, report,
+                    gps.GetGatePassList(from, to));
+                using (var ms = new MemoryStream())
+                {
+                    workbook.SaveAs(ms);
+                    workbook.Close();
+                    return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", reportFileName + ".xlsx");
+                }
+            }
+            catch (Exception ex)
+            {
+                return Content(ex.Message);
+            }
+        }
+
+        private static DateTime ParseGatePassDate(string value, string name)
+        {
+            string[] formats = { "dd-MMM-yyyy", "d-MMM-yyyy", "dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "yyyy-MM-dd" };
+            DateTime d;
+            if (!DateTime.TryParseExact((value ?? "").Trim(), formats, System.Globalization.CultureInfo.InvariantCulture,
+                                        System.Globalization.DateTimeStyles.None, out d))
+                throw new Exception(name + " is required.");
+            return d.Date;
+        }
+        #endregion
+
+        #region Gate Pass Dashboard : Excel Report
+        // =====================================================================================
+        //  2_Controller.cs এর region এর ঠিক নিচে, একই কন্ট্রোলারে বসাও।
+        //  Overall রিপোর্টে ৫টা শিট; আলাদা রিপোর্ট চাইলে শুধু সেই শিটটা।
+        //  হিসাব স্ক্রিনের মতোই। ReportUtility অন্য রিপোর্টের মতোই ব্যবহার হয়েছে।
+        //  using: System, System.Linq, System.Collections.Generic, System.Drawing, Syncfusion.XlsIO
+        // =====================================================================================
+        private IWorkbook BuildGatePassWorkbook(out string reportFileName, DateTime from, DateTime to, string filters, string report,
+            List<Dictionary<string, object>> rows)
+        {
+            // report কী : শিটের নাম
+            var names = new Dictionary<string, string>
+            {
+                { "summary", "Summary" }, { "reason", "Reason Summary" }, { "date", "Datewise Summary" },
+                { "employee", "Employeewise Summary" }, { "hours", "Employeewise Hours" },
+                { "outside", "Not Returned" }, { "list", "Gate Pass List" }
+            };
+            bool overall = string.IsNullOrWhiteSpace(report) || report == "overall";
+            if (!overall && !names.ContainsKey(report)) throw new Exception("Report is not valid.");
+            string[] sheets = overall ? new[] { "summary", "employee", "hours", "outside", "list" } : new[] { report };
+
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            reportFileName = "GatePass_" + (overall ? "Overall" : names[report].Replace(" ", "")) + "_"
+                           + from.ToString("dd-MMM-yyyy", inv) + "_to_" + to.ToString("dd-MMM-yyyy", inv);
+            string filterText;
+            rows = FilterGatePass(rows, filters, out filterText);
+            string period = "Date: " + from.ToString("dd-MMM-yyyy", inv) + " to " + to.ToString("dd-MMM-yyyy", inv) + "     Filter: " + filterText;
+
+            var reportUtility = new ReportUtility();
+            var excelEngine = new ExcelEngine();
+            var workbook = reportUtility.GetWorkbook(ref excelEngine, sheets.Length);
+            workbook.Version = ExcelVersion.Excel2013;
+
+            for (int i = 0; i < sheets.Length; i++)
+            {
+                var sheet = workbook.Worksheets[i];
+                sheet.Name = names[sheets[i]];
+                int lastCol;
+                switch (sheets[i])
+                {
+                    case "summary": lastCol = GpSummarySheet(sheet, rows); break;
+                    case "reason": GpWidths(sheet, 34, 16, 12); GpReasonTable(sheet, 4, rows); lastCol = 3; break;
+                    case "date": GpWidths(sheet, 34, 16); GpDateTable(sheet, 4, rows); lastCol = 2; break;
+                    case "employee": lastCol = GpEmployeeSheet(sheet, rows); break;
+                    case "hours": lastCol = GpHoursSheet(sheet, rows); break;
+                    case "outside": lastCol = GpListSheet(sheet, rows.Where(r => GpText(r, "GatepassStatus") == "Outside")); break;
+                    default: lastCol = GpListSheet(sheet, rows); break;
+                }
+                GpTitle(sheet, 1, sheets[i] == "summary" ? "GatePass Dashboard" : "GatePass - " + names[sheets[i]], 14);
+                sheet.Range[2, 1].Text = period;
+                reportUtility.PageSetup(ref sheet, lastCol, ExcelPageOrientation.Landscape);
+            }
+            workbook.Worksheets[0].Activate();
+            return workbook;
+        }
+
+        // filters = {"Reason":["..."],"GatepassDate":["2026-12-28"]}; তারিখ শুরুর অংশ দিয়ে মেলে (বছর / মাস / দিন)
+        private static List<Dictionary<string, object>> FilterGatePass(List<Dictionary<string, object>> rows, string filters, out string filterText)
+        {
+            string[] allowed = { "AddedBy", "EmployeeDesignation", "GatepassStatus", "Reason", "EmployeeId", "GatepassDate" };
+            filterText = "All";
+            if (string.IsNullOrWhiteSpace(filters)) return rows;
+
+            var texts = new List<string>();
+            foreach (var f in new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string, List<string>>>(filters))
+            {
+                if (!allowed.Contains(f.Key) || f.Value == null || f.Value.Count == 0) continue;
+                string key = f.Key;
+                List<string> values = f.Value;
+                rows = rows.Where(r => key == "GatepassDate"
+                    ? values.Any(v => GpText(r, key).StartsWith(v, StringComparison.Ordinal))
+                    : values.Contains(GpName(r, key))).ToList();
+                texts.Add(key == "EmployeeId" ? "Employee = " + (rows.Count > 0 ? GpText(rows[0], "EmployeeName") : "")
+                                              : key + " = " + string.Join(", ", values));
+            }
+            if (texts.Count > 0) filterText = string.Join("; ", texts);
+            return rows;
+        }
+
+        // ---------- Summary : কার্ড, Top Reasons, Datewise ----------
+        private static int GpSummarySheet(IWorksheet sheet, List<Dictionary<string, object>> rows)
+        {
+            GpWidths(sheet, 34, 26, 22, 28);
+            int row = GpHeader(sheet, 4, "Total Gatepass", "Avg Outside Duration(Min)", "Total Planned Hours", "Total Actual Outside Hours");
+            sheet.Range[row, 1].Number = rows.Count;
+            var outside = rows.Where(r => GpNumber(r, "OutsideMinutes").HasValue).Select(r => GpNumber(r, "OutsideMinutes").Value).ToList();
+            if (outside.Count > 0) GpHour(sheet, row, 2, outside.Average());
+            GpHour(sheet, row, 3, GpSum(rows, "PlannedMinutes") / 60);
+            GpHour(sheet, row, 4, GpSum(rows, "OutsideMinutes") / 60);
+            sheet.Range[row, 1, row, 4].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+            sheet.Range[row, 1, row, 4].CellStyle.Font.Bold = true;
+            GpBorder(sheet, 4, row, 4);
+
+            GpTitle(sheet, row += 2, "Top Reasons", 12);
+            row = GpReasonTable(sheet, row + 1, rows);
+            GpTitle(sheet, ++row, "Datewise Gatepass Summary", 12);
+            GpDateTable(sheet, row + 1, rows);
+            return 4;
+        }
+
+        private static int GpReasonTable(IWorksheet sheet, int first, List<Dictionary<string, object>> rows)
+        {
+            int row = GpHeader(sheet, first, "Reason", "Total Gatepass", "%");
+            foreach (var g in GpByCount(rows, "Reason"))
+            {
+                sheet.Range[row, 1].Text = g.Key;
+                sheet.Range[row, 2].Number = g.Count();
+                sheet.Range[row, 3].Number = g.Count() / (double)rows.Count;
+                sheet.Range[row++, 3].NumberFormat = "0.0%";
+            }
+            return GpTotal(sheet, first, row, 3, 2, rows.Count);
+        }
+
+        private static int GpDateTable(IWorksheet sheet, int first, List<Dictionary<string, object>> rows)
+        {
+            int row = GpHeader(sheet, first, "Date", "Total Gatepass");
+            foreach (var g in rows.GroupBy(r => GpDay(r)).OrderBy(g => g.Key, StringComparer.Ordinal))
+            {
+                GpDate(sheet, row, 1, g.Key, "dd-MMM-yyyy");
+                sheet.Range[row++, 2].Number = g.Count();
+            }
+            return GpTotal(sheet, first, row, 2, 2, rows.Count);
+        }
+
+        // ---------- Employeewise Summary : AddedBy > কর্মী, কলামে তারিখ (৩১ দিনের বেশি হলে মাস) ----------
+        private static int GpEmployeeSheet(IWorksheet sheet, List<Dictionary<string, object>> rows)
+        {
+            var keys = rows.Select(r => GpDay(r)).Distinct().OrderBy(k => k, StringComparer.Ordinal).ToList();
+            int len = keys.Count > 31 ? 7 : 10;
+            if (len == 7) keys = keys.Select(k => k.Substring(0, 7)).Distinct().ToList();
+            int lastCol = 4 + keys.Count;
+
+            GpWidths(sheet, new double[] { 20, 16, 30 }.Concat(keys.Select(k => 10.0)).Concat(new[] { 10.0 }).ToArray());
+            int row = GpHeader(sheet, 4, new[] { "AddedBy", "EmployeeCode", "EmployeeName" }
+                .Concat(keys.Select(k => GpKeyLabel(k))).Concat(new[] { "Total" }).ToArray());
+            foreach (var a in GpByCount(rows, "AddedBy"))
+            {
+                int first = row;
+                foreach (var e in GpByCount(a, "EmployeeId").OrderByDescending(g => g.Count()).ThenBy(g => GpText(g.First(), "EmployeeName"), StringComparer.OrdinalIgnoreCase))
+                {
+                    sheet.Range[row, 2].Text = GpText(e.First(), "EmployeeCode");
+                    sheet.Range[row, 3].Text = GpText(e.First(), "EmployeeName");
+                    for (int c = 0; c < keys.Count; c++)
+                    {
+                        int n = e.Count(r => GpDay(r).Substring(0, len) == keys[c]);
+                        if (n > 0) sheet.Range[row, 4 + c].Number = n;
+                    }
+                    sheet.Range[row++, lastCol].Number = e.Count();
+                }
+                GpMerge(sheet, first, row - 1, a.Key);
+            }
+            for (int c = 0; c < keys.Count; c++)
+                sheet.Range[row, 4 + c].Number = rows.Count(r => GpDay(r).Substring(0, len) == keys[c]);
+            GpTotal(sheet, 4, row, lastCol, lastCol, rows.Count);
+            sheet.Range[5, 4].FreezePanes();
+            return lastCol;
+        }
+
+        // ---------- Employeewise Hours : AddedBy > কর্মী > Reason ----------
+        private static int GpHoursSheet(IWorksheet sheet, List<Dictionary<string, object>> rows)
+        {
+            GpWidths(sheet, 20, 16, 30, 26, 20, 26, 18);
+            int row = GpHeader(sheet, 4, "AddedBy", "EmployeeCode", "EmployeeName", "Reason", "Total Planned Hours", "Total Actual Outside Hours", "Excess Minutes");
+            foreach (var a in rows.GroupBy(r => GpName(r, "AddedBy")).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                int first = row;
+                foreach (var e in a.GroupBy(r => GpText(r, "EmployeeId")).OrderBy(g => GpText(g.First(), "EmployeeName"), StringComparer.OrdinalIgnoreCase).ThenBy(g => g.Key, StringComparer.Ordinal))
+                    foreach (var g in e.GroupBy(r => GpName(r, "Reason")).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+                    {
+                        sheet.Range[row, 2].Text = GpText(e.First(), "EmployeeCode");
+                        sheet.Range[row, 3].Text = GpText(e.First(), "EmployeeName");
+                        sheet.Range[row, 4].Text = g.Key;
+                        GpHourCells(sheet, row++, g);
+                    }
+                GpMerge(sheet, first, row - 1, a.Key);
+            }
+            GpHourCells(sheet, row, rows);
+            GpTotal(sheet, 4, row, 7, 0, 0);
+            sheet.Range[5, 1].FreezePanes();
+            return 7;
+        }
+
+        // Excess = আসল সময় - নির্ধারিত সময়, শুধু যারা ফিরেছে তাদের; কেউ না ফিরলে খালি
+        private static void GpHourCells(IWorksheet sheet, int row, IEnumerable<Dictionary<string, object>> rows)
+        {
+            if (rows.Any(r => GpNumber(r, "PlannedMinutes").HasValue)) GpHour(sheet, row, 5, GpSum(rows, "PlannedMinutes") / 60);
+            if (rows.Any(r => GpNumber(r, "OutsideMinutes").HasValue)) GpHour(sheet, row, 6, GpSum(rows, "OutsideMinutes") / 60);
+            var done = rows.Where(r => GpNumber(r, "OutsideMinutes").HasValue && GpNumber(r, "PlannedMinutes").HasValue).ToList();
+            if (done.Count == 0) return;
+            double excess = GpSum(done, "OutsideMinutes") - GpSum(done, "PlannedMinutes");
+            sheet.Range[row, 7].Number = excess;
+            if (excess > 0) sheet.Range[row, 7].CellStyle.Font.Color = ExcelKnownColors.Red;
+        }
+
+        // ---------- Not Returned / Gate Pass List ----------
+        private static int GpListSheet(IWorksheet sheet, IEnumerable<Dictionary<string, object>> rows)
+        {
+            string[] cols = { "Id", "GatepassDate", "EmployeeCode", "EmployeeName", "EmployeeDesignation", "Reason", "FromTime", "ToTime", "ActualOutTime",
+                              "ActualInTime", "PlannedMinutes", "OutsideMinutes", "GatepassStatus", "AddedBy", "WorkAffected", "Remark", "SecurityRemark" };
+            GpWidths(sheet, 9, 19, 16, 28, 20, 24, 10, 10, 19, 19, 16, 16, 16, 16, 14, 34, 28);
+            int row = GpHeader(sheet, 4, cols);
+            foreach (var r in rows)
+            {
+                for (int c = 0; c < cols.Length; c++)
+                {
+                    string value = GpText(r, cols[c]);
+                    if (value == "") continue;
+                    if (cols[c] == "GatepassDate" || cols[c].StartsWith("Actual")) GpDate(sheet, row, c + 1, value, "dd-MMM-yyyy hh:mm");
+                    else if (cols[c] == "Id" || cols[c].EndsWith("Minutes")) sheet.Range[row, c + 1].Number = GpNumber(r, cols[c]).Value;
+                    else sheet.Range[row, c + 1].Text = value;
+                }
+                row++;
+            }
+            GpBorder(sheet, 4, row - 1, cols.Length);
+            sheet.AutoFilters.FilterRange = sheet.Range[4, 1, Math.Max(row - 1, 4), cols.Length];
+            sheet.Range[5, 1].FreezePanes();
+            return cols.Length;
+        }
+
+        // ---------- ছোট হেল্পার ----------
+        private static string GpText(Dictionary<string, object> row, string key)
+        {
+            object v;
+            return row.TryGetValue(key, out v) && v != null
+                ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture).Trim() : "";
+        }
+
+        private static string GpName(Dictionary<string, object> row, string key)
+        {
+            string v = GpText(row, key);
+            return v == "" ? "(Blank)" : v;
+        }
+
+        private static string GpDay(Dictionary<string, object> row)
+        {
+            return GpText(row, "GatepassDate").Split(' ')[0];
+        }
+
+        private static double? GpNumber(Dictionary<string, object> row, string key)
+        {
+            return GpText(row, key) == "" ? (double?)null : Convert.ToDouble(row[key]);
+        }
+
+        private static double GpSum(IEnumerable<Dictionary<string, object>> rows, string key)
+        {
+            return rows.Sum(r => GpNumber(r, key) ?? 0);
+        }
+
+        // বড় থেকে ছোট; সমান হলে নাম অনুযায়ী
+        private static List<IGrouping<string, Dictionary<string, object>>> GpByCount(IEnumerable<Dictionary<string, object>> rows, string field)
+        {
+            return rows.GroupBy(r => GpName(r, field)).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        private static string GpKeyLabel(string key)
+        {
+            DateTime d = DateTime.ParseExact(key.Length == 7 ? key + "-01" : key, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            return d.ToString(key.Length == 7 ? "MMM-yyyy" : "dd-MMM", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private static void GpHour(IWorksheet sheet, int row, int col, double value)
+        {
+            sheet.Range[row, col].Number = value;
+            sheet.Range[row, col].NumberFormat = "0.00";
+        }
+
+        private static void GpDate(IWorksheet sheet, int row, int col, string value, string format)
+        {
+            DateTime d;
+            if (DateTime.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d))
+            {
+                sheet.Range[row, col].DateTime = d;
+                sheet.Range[row, col].NumberFormat = format;
+                sheet.Range[row, col].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+            }
+            else sheet.Range[row, col].Text = value;
+        }
+
+        private static void GpMerge(IWorksheet sheet, int first, int last, string text)
+        {
+            sheet.Range[first, 1].Text = text;
+            if (last > first) sheet.Range[first, 1, last, 1].Merge();
+        }
+
+        private static void GpTitle(IWorksheet sheet, int row, string text, int size)
+        {
+            sheet.Range[row, 1].Text = text;
+            sheet.Range[row, 1].CellStyle.Font.Bold = true;
+            sheet.Range[row, 1].CellStyle.Font.Size = size;
+        }
+
+        // হেডার বসিয়ে পরের রো নম্বর ফেরত দেয়
+        private static int GpHeader(IWorksheet sheet, int row, params string[] heads)
+        {
+            for (int c = 0; c < heads.Length; c++) sheet.Range[row, c + 1].Text = heads[c];
+            var range = sheet.Range[row, 1, row, heads.Length];
+            range.CellStyle.Font.Bold = true;
+            range.CellStyle.Color = Color.LightGray;
+            range.CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+            return row + 1;
+        }
+
+        // Total রো ও বর্ডার; পরের রো নম্বর ফেরত দেয়। totalCol = 0 হলে সংখ্যা আগেই বসানো আছে
+        private static int GpTotal(IWorksheet sheet, int first, int row, int lastCol, int totalCol, int total)
+        {
+            sheet.Range[row, 1].Text = "Total";
+            if (totalCol > 0) sheet.Range[row, totalCol].Number = total;
+            sheet.Range[row, 1, row, lastCol].CellStyle.Font.Bold = true;
+            GpBorder(sheet, first, row, lastCol);
+            return row + 1;
+        }
+
+        private static void GpBorder(IWorksheet sheet, int first, int last, int lastCol)
+        {
+            var range = sheet.Range[first, 1, last, lastCol];
+            range.BorderInside(ExcelLineStyle.Thin);
+            range.BorderAround(ExcelLineStyle.Thin);
+            range.CellStyle.VerticalAlignment = ExcelVAlign.VAlignCenter;
+            range.WrapText = true;
+        }
+
+        private static void GpWidths(IWorksheet sheet, params double[] widths)
+        {
+            for (int c = 0; c < widths.Length; c++) sheet.SetColumnWidth(c + 1, widths[c]);
+        }
+        #endregion
+
     }
 
 }
