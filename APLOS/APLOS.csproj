@@ -1315,6 +1315,7 @@
     <Compile Include="Areas\Setups\Controllers\TnaSettingMasterController.cs" />
     <Compile Include="Areas\Setups\Controllers\ShiftGroupController.cs" />
     <Compile Include="Areas\TaskManagement\Controllers\EditControlController.cs" />
+    <Compile Include="Areas\TaskManagement\Controllers\OrderUserTaskManagementController.cs" />
     <Compile Include="Areas\TaskManagement\Controllers\TaskTypeController.cs" />
     <Compile Include="Areas\TaskManagement\Controllers\TaskCloserMasterController.cs" />
     <Compile Include="Areas\TaskManagement\Controllers\TaskManagementReportController.cs" />
