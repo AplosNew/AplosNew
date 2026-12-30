@@ -15964,6 +15964,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
                     dr.BeginEdit();
 
+                    dr["ResponsiblePersonId"] = item.ResponsiblePersonId ?? "";
                     dr["Remarks"] = item.Remarks ?? "";
                     dr["Active"] = item.Active ?? "";
                     dr["UpdatedBy"] = item.UpdatedBy ?? "";
