@@ -4161,6 +4161,21 @@ where Ei.Employeestatus = 'Active' and Mer.MachineandEquipmentHelpDeskId = '" + 
         }
 
 
+        [HttpPost]
+        public string PostUpdateToolIssueDetail([FromBody] IEnumerable<ToolIssueDetail> DataToSave)
+        {
+            try
+            {
+                string Id = clsData.PostUpdateToolIssueDetail(DataToSave);
+                return Id;
+            }
+            catch (Exception ex)
+            {
+                return ex.ToString();
+            }
+        }
+
+
         #endregion Machine System
 
         #region Gatepass
