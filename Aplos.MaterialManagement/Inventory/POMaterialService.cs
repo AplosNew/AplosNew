@@ -1086,14 +1086,14 @@ namespace Library.MaterialManagement.Inventory
 		                        ,TC.UserName AS ThirdCharacteristics
 		                        ,IM.ThirdCharacteristicsValueId
 		                        ,TCV.UserName AS Sku3
-		                        ,ROUND(IM.TransactionQty, 2) TransactionQty
+		                        ,CAST(IM.TransactionQty AS DECIMAL(28, 4)) TransactionQty
 		                        ,IM.TransactionUoMId
 		                        ,TUoM.UserName AS TransactionUoM
-		                        ,ROUND(IM.TransactionRate, 4) TransactionRate
+		                        ,CAST(IM.TransactionRate AS DECIMAL(28, 4)) TransactionRate
 		                        ,CU.Code AS CurrencyName
-		                        ,IR.ToCurrencyRate
-		                        ,ROUND((IM.TransactionQty * IM.TransactionRate), 2) AS TotalAmount
-                                ,BaseAmount
+		                        ,CAST(IR.ToCurrencyRate AS DECIMAL(28, 10)) AS ToCurrencyRate
+		                        ,CAST((IM.TransactionQty * IM.TransactionRate) AS DECIMAL(28, 4)) AS TotalAmount
+                                ,CAST(BaseAmount AS DECIMAL(28, 4)) AS BaseAmount
 		                        --,BaseAmount = CASE 
 			                       -- WHEN IR.IsNonCreditable = 1
 				                      --  THEN (
@@ -1106,13 +1106,13 @@ namespace Library.MaterialManagement.Inventory
 			                       -- ELSE IM.BaseAmount
 			                       -- E
 		                        ,BaseTaxAmount = (
-			                        SELECT SUM(TaxAmount)
+			                        SELECT CAST(SUM(TaxAmount) AS DECIMAL(28, 4))
 			                        FROM [TRN].[PurchaseOrderTax]
 			                        WHERE InventoryReceiveDetailId = IM.Id
 			                        )
-		                        ,IM.ChargesAmount
-		                        ,ServiceCharge = (@totalServiceAmount / @totalReceiveAmount) * IM.TransactionAmount
-		                        ,ServiceTax = (@totalSvcTaxAmount / @totalReceiveAmount) * IM.TransactionAmount
+		                        ,CAST(IM.ChargesAmount AS DECIMAL(28, 4)) AS ChargesAmount
+		                        ,ServiceCharge = CAST((@totalServiceAmount / @totalReceiveAmount) * IM.TransactionAmount AS DECIMAL(28, 4))
+		                        ,ServiceTax = CAST((@totalSvcTaxAmount / @totalReceiveAmount) * IM.TransactionAmount AS DECIMAL(28, 4))
 		                        ,IM.CountryId
 		                        ,NULL TaxList
 		                        ,IR.InvoicingPartyPlantId
@@ -1124,10 +1124,10 @@ namespace Library.MaterialManagement.Inventory
 		                        ,Replace(CONVERT(VARCHAR(11), IM.DeliveryDate, 106), ' ', '-') DeliveryDate
 		                        ,Im.RequisitionId
 		                        ,IM.RequisitionDetailId
-                                ,TaxAmount
-                                 ,ccc.ReqTransactionQty
+                                ,CAST(TaxAmount AS DECIMAL(28, 4)) AS TaxAmount
+                                 ,CAST(ccc.ReqTransactionQty AS DECIMAL(28, 4)) AS ReqTransactionQty
 	                             ,IM.RefferenceNo
-								,ccc.MaterialDetail,IM.GRNRcvQty,Balance=(ROUND(IM.TransactionQty, 2)-IM.GRNRcvQty)
+								,ccc.MaterialDetail,CAST(IM.GRNRcvQty AS DECIMAL(28, 4)) AS GRNRcvQty,Balance=CAST((IM.TransactionQty - IM.GRNRcvQty) AS DECIMAL(28, 4))
 	                        FROM [TRN].[PurchaseOrderDetail] AS IM
 	                        LEFT JOIN MST.MaterialMaster AS MM ON IM.InventoryMaterialId = MM.Id
 	                        LEFT JOIN MST.MaterialGroupMaster AS MGM ON MM.MaterialGroupMasterId = MGM.Id
@@ -1175,14 +1175,14 @@ namespace Library.MaterialManagement.Inventory
 		                        ,'' AS ThirdCharacteristics
 		                        ,IM.ThirdCharacteristicsValueId
 		                        ,'' AS Sku3
-		                        ,ROUND(IM.TransactionQty, 2) TransactionQty
+		                        ,CAST(IM.TransactionQty AS DECIMAL(28, 4)) TransactionQty
 		                        ,IM.TransactionUoMId
 		                        ,TUoM.UserName AS TransactionUoM
-		                        ,ROUND(IM.TransactionRate, 2) TransactionRate
+		                        ,CAST(IM.TransactionRate AS DECIMAL(28, 4)) TransactionRate
 		                        ,CU.Code AS CurrencyName
-		                        ,IR.ToCurrencyRate
-		                        ,ROUND((IM.TransactionQty * IM.TransactionRate), 2) AS TotalAmount
-                                ,BaseAmount
+		                        ,CAST(IR.ToCurrencyRate AS DECIMAL(28, 10)) AS ToCurrencyRate
+		                        ,CAST((IM.TransactionQty * IM.TransactionRate) AS DECIMAL(28, 4)) AS TotalAmount
+                                ,CAST(BaseAmount AS DECIMAL(28, 4)) AS BaseAmount
 		                        --,BaseAmount = CASE 
 			                       -- WHEN IR.IsNonCreditable = 1
 				                      --  THEN (
@@ -1195,13 +1195,13 @@ namespace Library.MaterialManagement.Inventory
 			                       -- ELSE IM.BaseAmount
 			                       -- E
 		                        ,BaseTaxAmount = (
-			                        SELECT SUM(TaxAmount)
+			                        SELECT CAST(SUM(TaxAmount) AS DECIMAL(28, 4))
 			                        FROM [TRN].[PurchaseOrderTax]
 			                        WHERE InventoryReceiveDetailId = IM.Id
 			                        )
-		                        ,IM.ChargesAmount
-		                        ,ServiceCharge = (@totalServiceAmount / @totalReceiveAmount) * IM.TransactionAmount
-		                        ,ServiceTax = (@totalSvcTaxAmount / @totalReceiveAmount) * IM.TransactionAmount
+		                        ,CAST(IM.ChargesAmount AS DECIMAL(28, 4)) AS ChargesAmount
+		                        ,ServiceCharge = CAST((@totalServiceAmount / @totalReceiveAmount) * IM.TransactionAmount AS DECIMAL(28, 4))
+		                        ,ServiceTax = CAST((@totalSvcTaxAmount / @totalReceiveAmount) * IM.TransactionAmount AS DECIMAL(28, 4))
 		                        ,IM.CountryId
 		                        ,NULL TaxList
 		                        ,IR.InvoicingPartyPlantId
@@ -1213,10 +1213,10 @@ namespace Library.MaterialManagement.Inventory
 		                        ,Replace(CONVERT(VARCHAR(11), IM.DeliveryDate, 106), ' ', '-') DeliveryDate
 		                        ,Im.RequisitionId
 		                        ,IM.RequisitionDetailId
-                                ,TaxAmount
-                                 ,ccc.ReqTransactionQty
+                                ,CAST(TaxAmount AS DECIMAL(28, 4)) AS TaxAmount
+                                 ,CAST(ccc.ReqTransactionQty AS DECIMAL(28, 4)) AS ReqTransactionQty
 	                            ,IM.RefferenceNo
-								,ccc.MaterialDetail,IM.GRNRcvQty,Balance=(ROUND(IM.TransactionQty, 2)-IM.GRNRcvQty)
+								,ccc.MaterialDetail,CAST(IM.GRNRcvQty AS DECIMAL(28, 4)) AS GRNRcvQty,Balance=CAST((IM.TransactionQty - IM.GRNRcvQty) AS DECIMAL(28, 4))
 	                        FROM [TRN].[PurchaseOrderDetail] AS IM
 	                        --JOIN MST.MaterialMaster AS MM ON IM.InventoryMaterialId = MM.Id
 	                        --LEFT JOIN MST.MaterialGroupMaster AS MGM ON MM.MaterialGroupMasterId = MGM.Id
