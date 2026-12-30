@@ -3258,6 +3258,7 @@
     <Content Include="Areas\Skills\Scripts\skillPlanningController.js" />
     <Content Include="Areas\Skills\Scripts\SkillDevelopmentMasterController.js" />
     <Content Include="Areas\TaskManagement\Scripts\EditControlController.js" />
+    <Content Include="Areas\TaskManagement\Scripts\OrderUserTaskManagementController.js" />
     <Content Include="Areas\TaskManagement\Scripts\TaskCloserMasterController.js" />
     <Content Include="Areas\TaskManagement\Scripts\taskTypeController.js" />
     <Content Include="Areas\TaskManagement\Scripts\UserEditControlController.js" />
