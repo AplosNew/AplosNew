@@ -447,5 +447,10 @@ function ProductConfig($routeProvider, $locationProvider) {
             templateUrl: 'Products/GatePassRegister/GatePassReasonMaster',
             controller: 'GatePassReasonMasterController'
         })
+
+        .when('/gatepass-dashboard', {
+            templateUrl: 'Products/GatePassRegister/GatePassDashBoard',
+            controller: 'GatePassDashboardController'
+        })
         ;
 }

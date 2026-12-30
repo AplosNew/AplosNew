@@ -1355,6 +1355,7 @@ upanelApp.controller("dailyBulletinManpowerController", dailyBulletinManpowerCon
 upanelApp.controller("QuickInventoryController", QuickInventoryController);
 upanelApp.controller("SpareAndConsumableTransationController", SpareAndConsumableTransationController)
 upanelApp.controller("employeeGrievanceDashboardController", employeeGrievanceDashboardController)
+upanelApp.controller("GatePassDashboardController", GatePassDashboardController)
 
 
 upanelApp.config(AccessControllerConfig);

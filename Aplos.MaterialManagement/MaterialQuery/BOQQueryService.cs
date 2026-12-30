@@ -511,7 +511,8 @@ namespace Aplos.MaterialManagement.MaterialQuery
         {
             try
             {
-                var sql = @"DECLARE @totalReceiveAmount DECIMAL(18, 4) = 0
+                var sql = @"
+DECLARE @totalReceiveAmount DECIMAL(18, 4) = 0
                             	,@totalServiceAmount DECIMAL(18, 4) = 0
                             	,@totalSvcTaxAmount DECIMAL(18, 4) = 0
                              SELECT
@@ -540,11 +541,11 @@ namespace Aplos.MaterialManagement.MaterialQuery
                             	,IRD.ThirdCharacteristicsValueId
                             	,TCV.UserName AS ThirdCharacteristicsValue
                                 ,poboq.TransactionQty AS POQty
-                            	,poboq.TransactionQty*(IRD.Tolerance/100) AS ToleranceQty
-								 ,poboq.TransactionQty+poboq.TransactionQty*(IRD.Tolerance/100) AS TotalPOQty
+                            	,CAST(poboq.TransactionQty*(IRD.Tolerance/100) AS DECIMAL(18,4)) AS ToleranceQty
+								 ,CAST(poboq.TransactionQty+poboq.TransactionQty*(IRD.Tolerance/100) AS DECIMAL(18,4)) AS TotalPOQty
                             	,ISNULL(aa.TransactionQty, 0) AS GRNRcvQty
                             	,'' AS TransactionQty
-                            	,((poboq.TransactionQty+poboq.TransactionQty*(IRD.Tolerance/100)) - ISNULL(aa.TransactionQty, 0)) AS Balance
+                            	,CAST((poboq.TransactionQty+poboq.TransactionQty*(IRD.Tolerance/100)) - ISNULL(aa.TransactionQty, 0) AS DECIMAL(18,4)) AS Balance
                             	,ISNULL(IRD.QtyStatus, 0) QtyStatus
 								,IRD.BaseUOMId
 								,IRD.BaseUoMFactor
@@ -554,7 +555,7 @@ namespace Aplos.MaterialManagement.MaterialQuery
                             	,IRD.TransactionRate POTrnRate
                             	,CU.Code AS CurrencyName
                             	,IR.ToCurrencyRate
-                            	,poboq.POBOQQty*IRD.TransactionRate TransactionAmount
+                            	,CAST(poboq.POBOQQty * IRD.TransactionRate AS DECIMAL(18,4)) AS TotalAmount
                             	,0 AS TrnAmount
                             	,0 AS BaseTaxAmount
                             	,0 AS TaxAmount

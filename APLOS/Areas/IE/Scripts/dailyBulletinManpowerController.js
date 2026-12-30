@@ -560,4 +560,143 @@ function dailyBulletinManpowerController(cboService, commonMessage, $scope, $roo
         $rootScope.report(url);
     };
 
+
+    // =====================================================================================
+    //  DailyBulletinManpowerController.js : Daily Line Wise Input Plan ট্যাব (ট্যাব ৬)
+    //  Daily Wash অংশের নিচে, কন্ট্রোলারের ভেতরে বসাও। আগের কোনো কোড বদলাতে হবে না।
+    //  $http, $window, $scope লাগবে (আগে থেকেই আছে)।
+    // =====================================================================================
+
+    $scope.inputPlan = { TargetDate: null };
+    $scope.planList = [];
+    $scope.planPopupList = [];
+    $scope.planPopup = { Search: "", All: false };
+
+    function planFail() { ShowResult(commonMessage.NetworkError, "failure"); }
+    function planError(response) {
+        if (response.data.Error === true) { ShowResult(response.data.Message, "failure"); return true; }
+        return false;
+    }
+    // একটা রো = TRN.ProductionSummary এর একটা Id (group by নেই)
+    function planKey(x) { return String(x.Id); }
+
+    // ---------- হিসাব (স্ক্রিনশটের D+E, F-G, H+I) ----------
+    $scope.planNum = function (v) { return parseFloat(String(v == null ? "" : v).replace(/,/g, "")) || 0; };
+    $scope.planWipToday = function (x) { return $scope.planNum(x.LineWip) + $scope.planNum(x.PreDayIssue); };
+    $scope.planBalance = function (x) { return $scope.planWipToday(x) - $scope.planNum(x.TodayOutput); };
+    $scope.planWipNext = function (x) { return $scope.planBalance(x) + $scope.planNum(x.DayPlan); };
+
+    // তারিখ বদলালে গ্রিড খালি হয়, যাতে এক তারিখের রো অন্য তারিখে সেভ না হয়
+    $scope.$watch("inputPlan.TargetDate", function (n, o) {
+        if (n !== o) { $scope.planList = []; $scope.planPopupList = []; }
+    });
+
+    // ---------- Load ----------
+    $scope.LoadInputPlan = function (afterSave) {
+        var date = $scope.inputPlan.TargetDate;
+        if (!date) { ShowResult("Target Date is required.", "failure"); return; }
+        $http({ method: "GET", url: $scope.path + "GetInputPlan", params: { date: date } }).then(function (response) {
+            if (date !== $scope.inputPlan.TargetDate || planError(response)) return;
+            $scope.planList = response.data.Data || [];
+            if (!$scope.planList.length && !afterSave) ShowResult("No data found for this date.", "failure");
+        }, planFail);
+    };
+
+    // ---------- Select Style No : পপআপ (Daily Wash এর একই ফাংশন : GetWashStyleNolist) ----------
+    $scope.openPlanPopup = function () {
+        var date = $scope.inputPlan.TargetDate;
+        if (!date) { ShowResult("Target Date is required.", "failure"); return; }
+        $http({ method: "GET", url: $scope.path + "GetInputPlanPopup", params: { date: date } }).then(function (response) {
+            if (date !== $scope.inputPlan.TargetDate || planError(response)) return;
+            $scope.planPopupList = response.data.Data || [];
+            $scope.planPopup = { Search: "", All: false };
+            angular.element("#planStylePopUp").modal("show");
+        }, planFail);
+    };
+    $scope.closePlanPopup = function () { angular.element("#planStylePopUp").modal("hide"); };
+    $scope.planPopupFilter = function (p) {
+        var s = ($scope.planPopup.Search || "").toLowerCase();
+        return !s || [p.FromWorkCenterMaster, p.BuyerOrder, p.Description, p.Quantity].some(function (v) {
+            return String(v == null ? "" : v).toLowerCase().indexOf(s) >= 0;
+        });
+    };
+    $scope.checkAllPlan = function () {
+        angular.forEach($scope.planPopupList, function (p) {
+            if ($scope.planPopupFilter(p)) p.Checked = $scope.planPopup.All;
+        });
+    };
+    $scope.planChecked = function () {
+        return $scope.planPopupList.filter(function (p) { return p.Checked; });
+    };
+
+    // হুবহু সিলেক্ট করা লাইনগুলোই গ্রিডে বসে
+    $scope.addPlanLines = function (list) {
+        var date = $scope.inputPlan.TargetDate, seen = {}, keys = [];
+        $scope.planList.forEach(function (x) { seen[planKey(x)] = true; });
+        list.forEach(function (p) {
+            if (seen[planKey(p)]) return;
+            seen[planKey(p)] = true;
+            keys.push({ Id: p.Id });
+        });
+        if (!keys.length) {
+            ShowResult("This line is already added.", "failure");
+            return;
+        }
+        $http({ method: "POST", url: $scope.path + "GetInputPlanRows", params: { date: date }, data: { data: keys } }).then(function (response) {
+            if (date !== $scope.inputPlan.TargetDate || planError(response)) return;
+            var have = {};
+            $scope.planList.forEach(function (x) { have[planKey(x)] = true; });
+            angular.forEach(response.data.Data, function (row) { if (!have[planKey(row)]) $scope.planList.push(row); });
+            $scope.planList.sort(function (a, b) { return String(a.LineNo).localeCompare(String(b.LineNo)); });
+            angular.forEach($scope.planPopupList, function (p) { p.Checked = false; });
+            $scope.planPopup.All = false;
+            $scope.closePlanPopup();
+        }, planFail);
+    };
+
+    // ---------- Remove : সেভ করা রো হলে ProductionSummary তে এন্ট্রি দুটো খালি হয়, রো মোছে না ----------
+    $scope.removePlanRow = function (x) {
+        function drop() { var i = $scope.planList.indexOf(x); if (i >= 0) $scope.planList.splice(i, 1); }
+        if (!x.Saved) { drop(); return; }
+        if (!confirm("This plan is already saved. Remove it?")) return;
+        $http({
+            method: "POST", url: $scope.path + "RemoveInputPlan", params: { date: $scope.inputPlan.TargetDate },
+            data: { data: { Id: x.Id, LineNo: x.LineNo, StyleNo: x.StyleNo } }
+        }).then(function (response) {
+            if (planError(response)) return;
+            ShowResult(response.data.Message, "success");
+            drop();
+        }, planFail);
+    };
+
+    // ---------- Save / Clear / Download ----------
+    $scope.SaveInputPlan = function () {
+        var date = $scope.inputPlan.TargetDate;
+        if (!date) { ShowResult("Target Date is required.", "failure"); return; }
+        if (!$scope.planList.length) return;
+        $http({
+            method: "POST", url: $scope.path + "SaveInputPlan", params: { date: date },
+            data: {
+                data: $scope.planList.map(function (x) {
+                    return {
+                        Id: x.Id, LineNo: x.LineNo, StyleNo: x.StyleNo,
+                        PreDayIssue: x.PreDayIssue, DayPlan: x.DayPlan
+                    };
+                })
+            }
+        }).then(function (response) {
+            if (planError(response)) return;
+            ShowResult(response.data.Message, "success");
+            if (date === $scope.inputPlan.TargetDate) $scope.LoadInputPlan(true);
+        }, planFail);
+    };
+    $scope.ClearInputPlan = function () {
+        $scope.inputPlan.TargetDate = null;
+        $scope.planList = [];
+    };
+    $scope.InputPlanReport = function () {
+        if (!$scope.inputPlan.TargetDate) { ShowResult("Target Date is required.", "failure"); return; }
+        $window.open($scope.path + "DailyInputPlanReport?date=" + encodeURIComponent($scope.inputPlan.TargetDate), "_blank");
+    };
+
 }
