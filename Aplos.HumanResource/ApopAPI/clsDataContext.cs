@@ -15969,6 +15969,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                     dr["Active"] = item.Active ?? "";
                     dr["UpdatedBy"] = item.UpdatedBy ?? "";
                     dr["UpdatedDate"] = updateDate;
+                    dr["IsSpareParts"] = 0;
 
                     dr.EndEdit();
 
