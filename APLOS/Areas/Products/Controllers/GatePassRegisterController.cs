@@ -770,18 +770,19 @@ namespace Aplos.Areas.Products.Controllers
             var names = new Dictionary<string, string>
             {
                 { "summary", "Summary" }, { "reason", "Reason Summary" }, { "date", "Datewise Summary" },
-                { "employee", "Employeewise Summary" }, { "hours", "Employeewise Hours" },
+                { "employee", "Employeewise Summary" }, { "minutes", "Employeewise Minutes" },
                 { "outside", "Not Returned" }, { "list", "Gate Pass List" }
             };
             bool overall = string.IsNullOrWhiteSpace(report) || report == "overall";
             if (!overall && !names.ContainsKey(report)) throw new Exception("Report is not valid.");
-            string[] sheets = overall ? new[] { "summary", "employee", "hours", "outside", "list" } : new[] { report };
+            string[] sheets = overall ? new[] { "summary", "employee", "minutes", "outside", "list" } : new[] { report };
 
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             reportFileName = "GatePass_" + (overall ? "Overall" : names[report].Replace(" ", "")) + "_"
                            + from.ToString("dd-MMM-yyyy", inv) + "_to_" + to.ToString("dd-MMM-yyyy", inv);
             string filterText;
-            rows = FilterGatePass(rows, filters, out filterText);
+            List<Dictionary<string, object>> allRows;      // Period ছাড়া, Datewise অংশের জন্য (স্ক্রিনের মতো)
+            rows = FilterGatePass(rows, filters, out filterText, out allRows);
             string period = "Date: " + from.ToString("dd-MMM-yyyy", inv) + " to " + to.ToString("dd-MMM-yyyy", inv) + "     Filter: " + filterText;
 
             var reportUtility = new ReportUtility();
@@ -796,11 +797,11 @@ namespace Aplos.Areas.Products.Controllers
                 int lastCol;
                 switch (sheets[i])
                 {
-                    case "summary": lastCol = GpSummarySheet(sheet, rows); break;
+                    case "summary": lastCol = GpSummarySheet(sheet, rows, allRows); break;
                     case "reason": GpWidths(sheet, 34, 16, 12); GpReasonTable(sheet, 4, rows); lastCol = 3; break;
-                    case "date": GpWidths(sheet, 34, 16); GpDateTable(sheet, 4, rows); lastCol = 2; break;
+                    case "date": GpWidths(sheet, 34, 16); GpDateTable(sheet, 4, allRows); lastCol = 2; break;
                     case "employee": lastCol = GpEmployeeSheet(sheet, rows); break;
-                    case "hours": lastCol = GpHoursSheet(sheet, rows); break;
+                    case "minutes": lastCol = GpMinutesSheet(sheet, rows); break;
                     case "outside": lastCol = GpListSheet(sheet, rows.Where(r => GpText(r, "GatepassStatus") == "Outside")); break;
                     default: lastCol = GpListSheet(sheet, rows); break;
                 }
@@ -813,15 +814,19 @@ namespace Aplos.Areas.Products.Controllers
         }
 
         // filters = {"Reason":["..."],"GatepassDate":["2026-12-28"]}; তারিখ শুরুর অংশ দিয়ে মেলে (বছর / মাস / দিন)
-        private static List<Dictionary<string, object>> FilterGatePass(List<Dictionary<string, object>> rows, string filters, out string filterText)
+        private static List<Dictionary<string, object>> FilterGatePass(List<Dictionary<string, object>> rows, string filters, out string filterText,
+            out List<Dictionary<string, object>> allRows)
         {
-            string[] allowed = { "AddedBy", "EmployeeDesignation", "GatepassStatus", "Reason", "EmployeeId", "GatepassDate" };
+            string[] allowed = { "AddedBy", "Approvedby", "EmployeeDesignation", "GatepassStatus", "Reason", "EmployeeId", "GatepassDate" };
             filterText = "All";
+            allRows = rows;
             if (string.IsNullOrWhiteSpace(filters)) return rows;
 
             var texts = new List<string>();
+            List<string> periodDates = null;      // Period = [শুরু, শেষ], যেমন ["2026-12-29","2026-12-29"]
             foreach (var f in new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string, List<string>>>(filters))
             {
+                if (f.Key == "Period" && f.Value != null && f.Value.Count == 2) periodDates = f.Value;
                 if (!allowed.Contains(f.Key) || f.Value == null || f.Value.Count == 0) continue;
                 string key = f.Key;
                 List<string> values = f.Value;
@@ -831,20 +836,27 @@ namespace Aplos.Areas.Products.Controllers
                 texts.Add(key == "EmployeeId" ? "Employee = " + (rows.Count > 0 ? GpText(rows[0], "EmployeeName") : "")
                                               : key + " = " + string.Join(", ", values));
             }
+            allRows = rows;
+            if (periodDates != null)
+            {
+                rows = rows.Where(r => string.CompareOrdinal(GpDay(r), periodDates[0]) >= 0 && string.CompareOrdinal(GpDay(r), periodDates[1]) <= 0).ToList();
+                texts.Insert(0, "Period = " + periodDates[0] + (periodDates[0] == periodDates[1] ? "" : " to " + periodDates[1]));
+            }
             if (texts.Count > 0) filterText = string.Join("; ", texts);
             return rows;
         }
 
         // ---------- Summary : কার্ড, Top Reasons, Datewise ----------
-        private static int GpSummarySheet(IWorksheet sheet, List<Dictionary<string, object>> rows)
+        private static int GpSummarySheet(IWorksheet sheet, List<Dictionary<string, object>> rows, List<Dictionary<string, object>> allRows)
         {
             GpWidths(sheet, 34, 26, 22, 28);
-            int row = GpHeader(sheet, 4, "Total Gatepass", "Avg Outside Duration(Min)", "Total Planned Hours", "Total Actual Outside Hours");
+            int row = GpHeader(sheet, 4, "Total Gatepass", "Avg Outside Duration(Min)", "Total Planned Min", "Total Actual Outside Min");
             sheet.Range[row, 1].Number = rows.Count;
             var outside = rows.Where(r => GpNumber(r, "OutsideMinutes").HasValue).Select(r => GpNumber(r, "OutsideMinutes").Value).ToList();
-            if (outside.Count > 0) GpHour(sheet, row, 2, outside.Average());
-            GpHour(sheet, row, 3, GpSum(rows, "PlannedMinutes") / 60);
-            GpHour(sheet, row, 4, GpSum(rows, "OutsideMinutes") / 60);
+            if (outside.Count > 0) sheet.Range[row, 2].Number = outside.Average();
+            sheet.Range[row, 2].NumberFormat = "0.00";
+            sheet.Range[row, 3].Number = GpSum(rows, "PlannedMinutes");
+            sheet.Range[row, 4].Number = GpSum(rows, "OutsideMinutes");
             sheet.Range[row, 1, row, 4].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
             sheet.Range[row, 1, row, 4].CellStyle.Font.Bold = true;
             GpBorder(sheet, 4, row, 4);
@@ -852,7 +864,7 @@ namespace Aplos.Areas.Products.Controllers
             GpTitle(sheet, row += 2, "Top Reasons", 12);
             row = GpReasonTable(sheet, row + 1, rows);
             GpTitle(sheet, ++row, "Datewise Gatepass Summary", 12);
-            GpDateTable(sheet, row + 1, rows);
+            GpDateTable(sheet, row + 1, allRows);
             return 4;
         }
 
@@ -880,7 +892,7 @@ namespace Aplos.Areas.Products.Controllers
             return GpTotal(sheet, first, row, 2, 2, rows.Count);
         }
 
-        // ---------- Employeewise Summary : AddedBy > কর্মী, কলামে তারিখ (৩১ দিনের বেশি হলে মাস) ----------
+        // ---------- Employeewise Summary : Approvedby > কর্মী, কলামে তারিখ (৩১ দিনের বেশি হলে মাস) ----------
         private static int GpEmployeeSheet(IWorksheet sheet, List<Dictionary<string, object>> rows)
         {
             var keys = rows.Select(r => GpDay(r)).Distinct().OrderBy(k => k, StringComparer.Ordinal).ToList();
@@ -888,10 +900,10 @@ namespace Aplos.Areas.Products.Controllers
             if (len == 7) keys = keys.Select(k => k.Substring(0, 7)).Distinct().ToList();
             int lastCol = 4 + keys.Count;
 
-            GpWidths(sheet, new double[] { 20, 16, 30 }.Concat(keys.Select(k => 10.0)).Concat(new[] { 10.0 }).ToArray());
-            int row = GpHeader(sheet, 4, new[] { "AddedBy", "EmployeeCode", "EmployeeName" }
+            GpWidths(sheet, new double[] { 28, 16, 30 }.Concat(keys.Select(k => 10.0)).Concat(new[] { 10.0 }).ToArray());
+            int row = GpHeader(sheet, 4, new[] { "Approvedby", "EmployeeCode", "EmployeeName" }
                 .Concat(keys.Select(k => GpKeyLabel(k))).Concat(new[] { "Total" }).ToArray());
-            foreach (var a in GpByCount(rows, "AddedBy"))
+            foreach (var a in GpByCount(rows, "Approvedby"))
             {
                 int first = row;
                 foreach (var e in GpByCount(a, "EmployeeId").OrderByDescending(g => g.Count()).ThenBy(g => GpText(g.First(), "EmployeeName"), StringComparer.OrdinalIgnoreCase))
@@ -914,48 +926,47 @@ namespace Aplos.Areas.Products.Controllers
             return lastCol;
         }
 
-        // ---------- Employeewise Hours : AddedBy > কর্মী > Reason ----------
-        private static int GpHoursSheet(IWorksheet sheet, List<Dictionary<string, object>> rows)
+        // ---------- Employeewise Minutes : Approvedby > কর্মী ----------
+        private static int GpMinutesSheet(IWorksheet sheet, List<Dictionary<string, object>> rows)
         {
-            GpWidths(sheet, 20, 16, 30, 26, 20, 26, 18);
-            int row = GpHeader(sheet, 4, "AddedBy", "EmployeeCode", "EmployeeName", "Reason", "Total Planned Hours", "Total Actual Outside Hours", "Excess Minutes");
-            foreach (var a in rows.GroupBy(r => GpName(r, "AddedBy")).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+            GpWidths(sheet, 28, 16, 30, 20, 26, 18);
+            int row = GpHeader(sheet, 4, "Approvedby", "EmployeeCode", "EmployeeName", "Total Planned Min", "Total Actual Outside Min", "Excess Minutes");
+            foreach (var a in rows.GroupBy(r => GpName(r, "Approvedby")).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
             {
                 int first = row;
                 foreach (var e in a.GroupBy(r => GpText(r, "EmployeeId")).OrderBy(g => GpText(g.First(), "EmployeeName"), StringComparer.OrdinalIgnoreCase).ThenBy(g => g.Key, StringComparer.Ordinal))
-                    foreach (var g in e.GroupBy(r => GpName(r, "Reason")).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
-                    {
-                        sheet.Range[row, 2].Text = GpText(e.First(), "EmployeeCode");
-                        sheet.Range[row, 3].Text = GpText(e.First(), "EmployeeName");
-                        sheet.Range[row, 4].Text = g.Key;
-                        GpHourCells(sheet, row++, g);
-                    }
+                {
+                    sheet.Range[row, 2].Text = GpText(e.First(), "EmployeeCode");
+                    sheet.Range[row, 3].Text = GpText(e.First(), "EmployeeName");
+                    GpMinuteCells(sheet, row++, e);
+                }
                 GpMerge(sheet, first, row - 1, a.Key);
             }
-            GpHourCells(sheet, row, rows);
-            GpTotal(sheet, 4, row, 7, 0, 0);
+            GpMinuteCells(sheet, row, rows);
+            GpTotal(sheet, 4, row, 6, 0, 0);
             sheet.Range[5, 1].FreezePanes();
-            return 7;
+            return 6;
         }
 
-        // Excess = আসল সময় - নির্ধারিত সময়, শুধু যারা ফিরেছে তাদের; কেউ না ফিরলে খালি
-        private static void GpHourCells(IWorksheet sheet, int row, IEnumerable<Dictionary<string, object>> rows)
+        // Excess = আসল সময় - নির্ধারিত সময় (Power BI-এর মতো: না ফিরলে আসল সময় ০ ধরা হয়)
+        private static void GpMinuteCells(IWorksheet sheet, int row, IEnumerable<Dictionary<string, object>> rows)
         {
-            if (rows.Any(r => GpNumber(r, "PlannedMinutes").HasValue)) GpHour(sheet, row, 5, GpSum(rows, "PlannedMinutes") / 60);
-            if (rows.Any(r => GpNumber(r, "OutsideMinutes").HasValue)) GpHour(sheet, row, 6, GpSum(rows, "OutsideMinutes") / 60);
-            var done = rows.Where(r => GpNumber(r, "OutsideMinutes").HasValue && GpNumber(r, "PlannedMinutes").HasValue).ToList();
-            if (done.Count == 0) return;
-            double excess = GpSum(done, "OutsideMinutes") - GpSum(done, "PlannedMinutes");
-            sheet.Range[row, 7].Number = excess;
-            if (excess > 0) sheet.Range[row, 7].CellStyle.Font.Color = ExcelKnownColors.Red;
+            bool planned = rows.Any(r => GpNumber(r, "PlannedMinutes").HasValue), actual = rows.Any(r => GpNumber(r, "OutsideMinutes").HasValue);
+            if (planned) sheet.Range[row, 4].Number = GpSum(rows, "PlannedMinutes");
+            if (actual) sheet.Range[row, 5].Number = GpSum(rows, "OutsideMinutes");
+            if (!planned && !actual) return;
+            double excess = GpSum(rows, "OutsideMinutes") - GpSum(rows, "PlannedMinutes");
+            sheet.Range[row, 6].Number = excess;
+            sheet.Range[row, 6].NumberFormat = "0.00";
+            if (excess > 0) sheet.Range[row, 6].CellStyle.Color = Color.Red;
         }
 
         // ---------- Not Returned / Gate Pass List ----------
         private static int GpListSheet(IWorksheet sheet, IEnumerable<Dictionary<string, object>> rows)
         {
             string[] cols = { "Id", "GatepassDate", "EmployeeCode", "EmployeeName", "EmployeeDesignation", "Reason", "FromTime", "ToTime", "ActualOutTime",
-                              "ActualInTime", "PlannedMinutes", "OutsideMinutes", "GatepassStatus", "AddedBy", "WorkAffected", "Remark", "SecurityRemark" };
-            GpWidths(sheet, 9, 19, 16, 28, 20, 24, 10, 10, 19, 19, 16, 16, 16, 16, 14, 34, 28);
+                              "ActualInTime", "PlannedMinutes", "OutsideMinutes", "GatepassStatus", "Approvedby", "WorkAffected", "Remark", "SecurityRemark" };
+            GpWidths(sheet, 9, 19, 16, 28, 20, 24, 10, 10, 19, 19, 16, 16, 16, 28, 14, 34, 28);
             int row = GpHeader(sheet, 4, cols);
             foreach (var r in rows)
             {
@@ -1014,12 +1025,6 @@ namespace Aplos.Areas.Products.Controllers
         {
             DateTime d = DateTime.ParseExact(key.Length == 7 ? key + "-01" : key, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
             return d.ToString(key.Length == 7 ? "MMM-yyyy" : "dd-MMM", System.Globalization.CultureInfo.InvariantCulture);
-        }
-
-        private static void GpHour(IWorksheet sheet, int row, int col, double value)
-        {
-            sheet.Range[row, col].Number = value;
-            sheet.Range[row, col].NumberFormat = "0.00";
         }
 
         private static void GpDate(IWorksheet sheet, int row, int col, string value, string format)
@@ -1082,6 +1087,7 @@ namespace Aplos.Areas.Products.Controllers
             for (int c = 0; c < widths.Length; c++) sheet.SetColumnWidth(c + 1, widths[c]);
         }
         #endregion
+
 
     }
 

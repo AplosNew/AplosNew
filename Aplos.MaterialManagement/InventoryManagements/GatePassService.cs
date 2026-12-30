@@ -154,6 +154,83 @@ namespace Library.MaterialManagement.InventoryManagements
 			}
 		}
 
+		//#region Gate Pass Dashboard
+		//// =====================================================================================
+		////  সার্ভিস ক্লাস (_HRDashboardService): এই পুরো region টা বসাও (Grievance region এর নিচে দিলেই হবে)।
+		////  আগে থেকে লাগবে: _sqlRepository (GetDataTable)
+		////  using: System, System.Data, System.Collections.Generic
+		////
+		////  _HRDashboardService ইন্টারফেস টাইপের হলে ইন্টারফেসে এই ২টা যোগ করো:
+		////    List<Dictionary<string, object>> GetGatePassList(DateTime from, DateTime to);
+		////    string GetGatePassVersion(DateTime from, DateTime to);
+		//// =====================================================================================
+
+		//public List<Dictionary<string, object>> GetGatePassList(DateTime from, DateTime to)
+		//{
+		//	var rows = new List<Dictionary<string, object>>();
+		//	DataTable dt = _sqlRepository.GetDataTable(GetGatePassSql(from, to));
+		//	if (dt == null) return rows;
+		//	foreach (DataRow dr in dt.Rows)
+		//	{
+		//		var row = new Dictionary<string, object>();
+		//		foreach (DataColumn c in dt.Columns)
+		//			row[c.ColumnName] = dr[c] == DBNull.Value ? null : dr[c];
+		//		rows.Add(row);
+		//	}
+		//	return rows;
+		//}
+
+		//// Auto Refresh : ডাটা বদলেছে কি না দেখার ছোট কোয়েরি।
+		//// নতুন গেট পাস, এডিট, বের হওয়া বা ফেরত আসা হলে এই লেখাটা বদলে যায়, তখনই পুরো ডাটা আনা হয়।
+		//public string GetGatePassVersion(DateTime from, DateTime to)
+		//{
+		//	DataTable dt = _sqlRepository.GetDataTable(@"SELECT CONCAT(COUNT(*), '|', COUNT(EGP.ActualOutTime), '|', COUNT(EGP.ActualInTime), '|',
+		//                          CHECKSUM_AGG(BINARY_CHECKSUM(EGP.Id, EGP.EmployeeId, EGP.GatePassReasonMasterId, EGP.[From], EGP.[To],
+		//                              EGP.ActualOutTime, EGP.ActualInTime, EGP.Remark, EGP.SecurityRemark, EGP.WorkAffected, EGP.UpdateDate))) AS DataVersion
+		//                   FROM [MST].[EmployeeGatePass] EGP
+		//                   WHERE " + GatePassDateFilter(from, to));
+		//	return dt == null || dt.Rows.Count == 0 ? "" : Convert.ToString(dt.Rows[0][0]);
+		//}
+
+		//// Power BI-এর কোয়েরি + তার হিসাবের কলামগুলি
+		////  - GatepassStatus : বের হয়নি = Not Exited, বের হয়ে ফেরেনি = Outside, ফিরেছে = Returned
+		////  - PlannedMinutes : From থেকে To
+		////  - OutsideMinutes : ActualOutTime থেকে ActualInTime (না ফিরলে খালি)
+		//public string GetGatePassSql(DateTime from, DateTime to)
+		//{
+		//	return @"SELECT EGP.Id, EGP.EmployeeId, EI.EmployeeCode, EI.EmployeeName, EC.StandardName AS EmployeeDesignation,
+		//                          GRM.StandardName AS Reason, EGP.Remark, EGP.SecurityRemark, EGP.WorkAffected, EGP.AddedBy, u.fullname as Approvedby,
+		//                          CONVERT(varchar(19), EGP.AddedDate, 120) AS GatepassDate,
+		//                          CONVERT(varchar(5), P.FromTime, 108) AS FromTime,
+		//                          CONVERT(varchar(5), P.ToTime, 108) AS ToTime,
+		//                          CONVERT(varchar(19), EGP.ActualOutTime, 120) AS ActualOutTime,
+		//                          CONVERT(varchar(19), EGP.ActualInTime, 120) AS ActualInTime,
+		//                          CASE WHEN EGP.ActualOutTime IS NULL THEN 'Not Exited'
+		//                               WHEN EGP.ActualInTime IS NULL THEN 'Outside'
+		//                               ELSE 'Returned' END AS GatepassStatus,
+		//                          DATEDIFF(MINUTE, P.FromTime, P.ToTime) AS PlannedMinutes,
+		//                          DATEDIFF(MINUTE, EGP.ActualOutTime, EGP.ActualInTime) AS OutsideMinutes
+		//                   FROM [MST].[EmployeeGatePass] EGP
+		//                   CROSS APPLY (SELECT TRY_CONVERT(time, NULLIF(LTRIM(RTRIM(CONVERT(varchar(30), EGP.[From]))), '')) AS FromTime,
+		//                                       TRY_CONVERT(time, NULLIF(LTRIM(RTRIM(CONVERT(varchar(30), EGP.[To]))), '')) AS ToTime) P
+		//                   LEFT JOIN EmployeeInformation EI ON EI.SystemId = EGP.EmployeeId
+		//                   LEFT JOIN [HKP].[GatePassReasonMaster] GRM ON GRM.Id = EGP.GatePassReasonMasterId
+		//                   LEFT JOIN [MST].[ManpowerBudget] MB ON MB.Id = EI.BudgetCode
+		//                   LEFT JOIN [ORG].[Position] PT ON PT.Id = MB.PositionId
+		//                   LEFT JOIN [MST].[DesignationMaster] DM ON DM.DesignationId = PT.DesignationId
+		//                   LEFT JOIN [HKP].[EmployeeCategory] EC ON EC.Id = DM.EmployeeCategoryId
+		//                   left join [SEC].[User] u on ec.AddedBy = u.UserId
+		//                   WHERE " + GatePassDateFilter(from, to) + @"
+		//                   ORDER BY EGP.AddedDate, EGP.Id";
+		//}
+
+		//// From - To ফিল্টার, গেট পাস তৈরির তারিখ (AddedDate) ধরে, To Date-এর পুরো দিনসহ
+		//private static string GatePassDateFilter(DateTime from, DateTime to)
+		//{
+		//	var c = System.Globalization.CultureInfo.InvariantCulture;
+		//	return "EGP.AddedDate >= '" + from.ToString("yyyyMMdd", c) + "' AND EGP.AddedDate < '" + to.AddDays(1).ToString("yyyyMMdd", c) + "'";
+		//}
+		//#endregion
 		#region Gate Pass Dashboard
 		// =====================================================================================
 		//  সার্ভিস ক্লাস (_HRDashboardService): এই পুরো region টা বসাও (Grievance region এর নিচে দিলেই হবে)।
@@ -194,12 +271,14 @@ namespace Library.MaterialManagement.InventoryManagements
 
 		// Power BI-এর কোয়েরি + তার হিসাবের কলামগুলি
 		//  - GatepassStatus : বের হয়নি = Not Exited, বের হয়ে ফেরেনি = Outside, ফিরেছে = Returned
+		//  - Approvedby     : যিনি গেট পাস দিয়েছেন তার পুরো নাম (ইউজার না পেলে AddedBy)
 		//  - PlannedMinutes : From থেকে To
 		//  - OutsideMinutes : ActualOutTime থেকে ActualInTime (না ফিরলে খালি)
 		public string GetGatePassSql(DateTime from, DateTime to)
 		{
 			return @"SELECT EGP.Id, EGP.EmployeeId, EI.EmployeeCode, EI.EmployeeName, EC.StandardName AS EmployeeDesignation,
-                            GRM.StandardName AS Reason, EGP.Remark, EGP.SecurityRemark, EGP.WorkAffected, EGP.AddedBy, u.fullname as Approvedby,
+                            GRM.StandardName AS Reason, EGP.Remark, EGP.SecurityRemark, EGP.WorkAffected, EGP.AddedBy,
+                            ISNULL(U.FullName, EGP.AddedBy) AS Approvedby,
                             CONVERT(varchar(19), EGP.AddedDate, 120) AS GatepassDate,
                             CONVERT(varchar(5), P.FromTime, 108) AS FromTime,
                             CONVERT(varchar(5), P.ToTime, 108) AS ToTime,
@@ -219,7 +298,7 @@ namespace Library.MaterialManagement.InventoryManagements
                      LEFT JOIN [ORG].[Position] PT ON PT.Id = MB.PositionId
                      LEFT JOIN [MST].[DesignationMaster] DM ON DM.DesignationId = PT.DesignationId
                      LEFT JOIN [HKP].[EmployeeCategory] EC ON EC.Id = DM.EmployeeCategoryId
-                     left join [SEC].[User] u on ec.AddedBy = u.UserId
+                     LEFT JOIN [SEC].[User] U ON U.UserId = EGP.AddedBy
                      WHERE " + GatePassDateFilter(from, to) + @"
                      ORDER BY EGP.AddedDate, EGP.Id";
 		}
@@ -231,6 +310,7 @@ namespace Library.MaterialManagement.InventoryManagements
 			return "EGP.AddedDate >= '" + from.ToString("yyyyMMdd", c) + "' AND EGP.AddedDate < '" + to.AddDays(1).ToString("yyyyMMdd", c) + "'";
 		}
 		#endregion
+
 
 	}
 }
