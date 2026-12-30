@@ -4176,6 +4176,27 @@ where Ei.Employeestatus = 'Active' and Mer.MachineandEquipmentHelpDeskId = '" + 
         }
 
 
+        public IHttpActionResult GetToolIssueDetailRemarks()
+        {
+            /* clsDataContext clsData = new clsDataContext();
+             clsData.GetTNAReport(out List<TNAGetSet> activelists);
+             return activelists;*/
+
+            try
+            {
+                return Json(_sqlRepository.GetDataTable(@"Select  Distinct  Remarks Name ,Remarks Value  from ToolItemDetail  order by Remarks"));
+            }
+            catch (Exception ex)
+            {
+                var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    ReasonPhrase = ex.Message
+                };
+                throw new HttpResponseException(resp);
+            }
+
+        }
+
         #endregion Machine System
 
         #region Gatepass
@@ -4204,11 +4225,13 @@ where Ei.Employeestatus = 'Active' and Mer.MachineandEquipmentHelpDeskId = '" + 
 
             try
             {
-                return Json(_sqlRepository.GetDataTable(@"Select Convert(varchar(50) , Egp.Id) Id , EI.Employeecode , Ei.EmployeeName , GPM.UserName Reason , 
+                return Json(_sqlRepository.GetDataTable(@"Select Convert(varchar(50) , Egp.Id) Id ,Concat( EI.Employeecode,' ','(Approve By :- ',EIUS.EmployeeName,')' )Employeecode, Ei.EmployeeName , GPM.UserName Reason , 
 Concat(Egp.Remark, '-', '(',EI.EmrCntPer1Name , '(',Rs.UserName,')' , '-',EI.EmrCntPer1CellNo , ')') Remark , Egp.[From] , Egp.[To]  from mst.EmployeeGatePass EGP
 left join hkp.GatePassReasonMaster GPM on GPM.Id = Egp.GatePassReasonMasterId
 left join Employeeinformation Ei on Ei.Systemid = Egp.Employeeid
 left join [SCS].[Relationship] Rs on Rs.Id = Ei.RelationId
+left join SEC.[User] Us on US.Userid = EGP.AddedBy
+left join EmployeeInformation EIUS on EIUS.SystemId = Us.EmployeeId
 where Convert(Date,Egp.AddedDate) = Convert(Date,GetDate())"));
 
             }

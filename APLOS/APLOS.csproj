@@ -1315,6 +1315,7 @@
     <Compile Include="Areas\Setups\Controllers\TnaSettingMasterController.cs" />
     <Compile Include="Areas\Setups\Controllers\ShiftGroupController.cs" />
     <Compile Include="Areas\TaskManagement\Controllers\EditControlController.cs" />
+    <Compile Include="Areas\TaskManagement\Controllers\OrderUserTaskManagementController.cs" />
     <Compile Include="Areas\TaskManagement\Controllers\TaskTypeController.cs" />
     <Compile Include="Areas\TaskManagement\Controllers\TaskCloserMasterController.cs" />
     <Compile Include="Areas\TaskManagement\Controllers\TaskManagementReportController.cs" />
@@ -3257,6 +3258,7 @@
     <Content Include="Areas\Skills\Scripts\skillPlanningController.js" />
     <Content Include="Areas\Skills\Scripts\SkillDevelopmentMasterController.js" />
     <Content Include="Areas\TaskManagement\Scripts\EditControlController.js" />
+    <Content Include="Areas\TaskManagement\Scripts\OrderUserTaskManagementController.js" />
     <Content Include="Areas\TaskManagement\Scripts\TaskCloserMasterController.js" />
     <Content Include="Areas\TaskManagement\Scripts\taskTypeController.js" />
     <Content Include="Areas\TaskManagement\Scripts\UserEditControlController.js" />

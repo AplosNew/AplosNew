@@ -15852,6 +15852,8 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
 
 
+
+
         public string PostUpdateToolIssueDetail(
             IEnumerable<ToolIssueDetail> DataToSave)
         {
@@ -15892,7 +15894,7 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
                         string.Join(", ", duplicateIds));
                 }
 
-                // Create lookup for matching UpdatedBy
+                // Create lookup
                 var itemLookup = validItems.ToDictionary(
                     x => x.Id.Trim(),
                     x => x,
@@ -15909,48 +15911,62 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
                 DateTime updateDate = DateTime.Now;
 
-                // Record counters
-                int issueRecordsUpdated = 0;
                 int toolRecordsUpdated = 0;
 
                 // ------------------------------------------
-                // 2. Get pending ToolIssueControl records
+                // 2. Get ToolItemDetail records
                 // ------------------------------------------
 
-                DataSet dsMaster;
+                DataSet dsTool;
 
-                string masterQuery = @"
+                string toolQuery = @"
             SELECT *
             FROM dbo.ToolItemDetail
             WHERE Id IN (" + toolIdList + ")";
 
                 con.OpenDataSetThroughAdapter(
-                    masterQuery,
-                    out dsMaster,
+                    toolQuery,
+                    out dsTool,
                     false,
                     "1");
 
-                if (dsMaster.Tables.Count == 0 ||
-                    dsMaster.Tables[0].Rows.Count == 0)
+                if (dsTool.Tables.Count == 0 ||
+                    dsTool.Tables[0].Rows.Count == 0)
                 {
                     throw new Exception(
-                        "No pending Tool Issue records found.");
+                        "No ToolItemDetail records found.");
                 }
 
-                DataTable masterTable = dsMaster.Tables[0];
-
-                // Track updated tool IDs
-                HashSet<string> updatedToolIds =
-                    new HashSet<string>(
-                        StringComparer.OrdinalIgnoreCase);
-
-                string masterId = "";
+                DataTable toolTable = dsTool.Tables[0];
 
                 // ------------------------------------------
-                // 3. Update ToolIssueControl records
+                // 3. Validate requested tool IDs
                 // ------------------------------------------
 
-                foreach (DataRow dr in masterTable.Rows)
+                var foundToolIds = toolTable.AsEnumerable()
+                    .Select(row =>
+                        row["Id"]?.ToString()?.Trim() ?? "")
+                    .ToList();
+
+                var missingTools = toolIds
+                    .Where(id =>
+                        !foundToolIds.Contains(
+                            id,
+                            StringComparer.OrdinalIgnoreCase))
+                    .ToList();
+
+                if (missingTools.Count > 0)
+                {
+                    throw new Exception(
+                        "Tool records not found for IDs: " +
+                        string.Join(", ", missingTools));
+                }
+
+                // ------------------------------------------
+                // 4. Update ToolItemDetail records
+                // ------------------------------------------
+
+                foreach (DataRow dr in toolTable.Rows)
                 {
                     string toolId =
                         dr["Id"]?.ToString()?.Trim() ?? "";
@@ -15964,46 +15980,54 @@ LEFT OUTER JOIN org.Department AS DTO ON dto.Id=pr.DepartmentId
 
                     dr.BeginEdit();
 
-                    dr["Remarks"] = item.Remarks ?? "";
-                    dr["Active"] = item.Active ?? "";
-                    dr["UpdatedBy"] = item.UpdatedBy ?? "";
+                    dr["ResponsiblePersonId"] =
+                        item.ResponsiblePersonId ?? "";
+
+                    dr["Remarks"] =
+                        item.Remarks ?? "";
+
+                    dr["Active"] =
+                        item.Active ?? "";
+
+                    dr["UpdatedBy"] =
+                        item.UpdatedBy ?? "";
+
                     dr["UpdatedDate"] = updateDate;
+
+                    dr["IsSpareParts"] = 0;
 
                     dr.EndEdit();
 
-                    updatedToolIds.Add(toolId);
-
-                    // Count updated issue records
-                    issueRecordsUpdated++;
-
-                    if (string.IsNullOrWhiteSpace(masterId))
-                    {
-                        masterId = dr["Id"]?.ToString() ?? "";
-                    }
+                    toolRecordsUpdated++;
                 }
 
-                // Ensure every requested tool has a pending issue
-                var missingIssueIds = toolIds
-                    .Where(id => !updatedToolIds.Contains(id))
-                    .ToList();
+                // ------------------------------------------
+                // 5. Save dataset into SQL Server
+                // ------------------------------------------
 
-                if (missingIssueIds.Count > 0)
+                clsStaticInfo info = new clsStaticInfo();
+
+                info.SaveDataSets(new DataSet[]
                 {
-                    throw new Exception(
-                        "Pending issue record not found for Tool IDs: " +
-                        string.Join(", ", missingIssueIds));
-                }
+            dsTool
+                });
 
-                
+                // ------------------------------------------
+                // 6. Return update summary
+                // ------------------------------------------
+
                 return
-
-                    "Update Successfull!  = " + issueRecordsUpdated;
+                    "Update Successful!" +
+                    ", Tool Records Updated: " + toolRecordsUpdated +
+                    ", Total Records Updated: " + toolRecordsUpdated;
             }
             catch (Exception ex)
             {
                 return ex.ToString();
             }
         }
+
+
 
 
         /*public string PostUpdateToolIssueControl(
