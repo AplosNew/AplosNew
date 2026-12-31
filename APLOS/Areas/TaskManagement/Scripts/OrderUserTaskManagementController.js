@@ -3,6 +3,7 @@ OrderUserTaskManagementController.$inject = ['cboService', 'commonMessage', '$sc
 function OrderUserTaskManagementController(cboService, commonMessage, $scope, $rootScope, baseService, $routeParams, $location, $http, $filter) {
     $rootScope.title = 'Order User Task Management';
     $scope.ModelList = [];
+    $scope.Action = 'Save';
     $scope.path = 'TaskManagement/OrderUserTaskManagement/';
     $scope.getListUrl = $scope.path + 'getlist';
     $scope.saveUrl = $scope.path + 'create';
@@ -23,7 +24,7 @@ function OrderUserTaskManagementController(cboService, commonMessage, $scope, $r
         $scope.tab2 = newTab;
     };
     $scope.isSet2 = function (tabNum) {
-        return $scope.tab === tabNum;
+        return $scope.tab2 === tabNum;
     };
 
     $scope.getData = function () {
@@ -286,7 +287,9 @@ function OrderUserTaskManagementController(cboService, commonMessage, $scope, $r
         }
 
     };
+    
 
+    $scope.MEHDResponsiblePersonList = [];
     // #endregion RP
 
 
