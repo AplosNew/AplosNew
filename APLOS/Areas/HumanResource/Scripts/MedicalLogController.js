@@ -22,7 +22,7 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
         $scope.GetMedicineChildForUpdate();
         $scope.GetSicknessChildForUpdate();
         //$scope.Action = 'Update';
-       // document.getElementById("savebuttonId").style.display = "none";
+        // document.getElementById("savebuttonId").style.display = "none";
         if (!$rootScope.isCollapsed) {
             $rootScope.toggle();
 
@@ -364,16 +364,15 @@ function MedicalLogController(cboService, commonMessage, $scope, $rootScope, bas
         }
     ]
     $scope.getSearchedEmployee = function () {
-        if ($scope.EmployeeList.length == 0) {
-            $http({
-                method: 'POST',
-                url: 'HumanResource/MedicalLog/getSearchedEmployee',
-                data: { column: $scope.searchByEmployee, value: $scope.searchEmployee },
-                dataType: 'JSON'
-            }).then(function successCallback(response) {
-                $scope.EmployeeList = response.data;
-            });
-        }
+        $http({
+            method: 'POST',
+            url: 'HumanResource/MedicalLog/getSearchedEmployee',
+            data: { column: $scope.searchByEmployee, value: $scope.searchEmployee },
+            dataType: 'JSON'
+        }).then(function successCallback(response) {
+            $scope.EmployeeList = response.data;
+        });
+
     }
     // #endregion
     // Get medicines pop up screen by medicine receipt 

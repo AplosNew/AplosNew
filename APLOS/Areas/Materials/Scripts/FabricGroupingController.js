@@ -453,18 +453,23 @@ function FabricGroupingController(cboService, commonMessage, $scope, $rootScope,
     $scope.InventoryReceiveDetailId = null;
     $scope.SalesOrderList = [];
     $scope.getSalesOrderByProdOrderList = function (obj) {
+        try {
+            if (obj.data.SOFlag == false) {
+                $scope.InventoryReceiveDetailId = obj.data.GRNRowId;
 
-        $scope.InventoryReceiveDetailId = obj.data.GRNRowId;
-
-        $http({
-            method: 'POST',
-            //data: {'column': $scope.SearchColumn, 'value': $scope.SearchValue
-            //},
-            url: 'Materials/FabricRoll/GetSOList?InventoryReceiveDetailId=' + $scope.InventoryReceiveDetailId
-        }).then(function successCallback(response) {
-            $scope.SalesOrderList = response.data;
-            angular.element(document.querySelector('#SOPopUp')).modal('show');
-        });
+                $http({
+                    method: 'POST',
+                    url: 'Materials/FabricRoll/GetSOList?InventoryReceiveDetailId=' + $scope.InventoryReceiveDetailId
+                }).then(function successCallback(response) {
+                    $scope.SalesOrderList = response.data;
+                    angular.element(document.querySelector('#SOPopUp')).modal('show');
+                });
+            } else {
+                throw "This GRN Row already tagged with SalesOrder '" + obj.data.TaggedSalesOrder + "'.";
+            }
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
     }
 
 

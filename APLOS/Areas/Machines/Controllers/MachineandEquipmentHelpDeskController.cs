@@ -535,8 +535,6 @@ LEFT JOIN hkp.MachineCategory SD ON SD.Id=TT.MachineCategoryId) AS TEMP WHERE " 
             return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
         }
 
-
-
         [HttpPost]
         public JsonResult CreateToolMaster(Dictionary<string, object> data)
         {

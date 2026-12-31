@@ -1661,7 +1661,7 @@ SELECT * FROM (SELECT IR.Id,IR.Id GRNNo, REPLACE(CONVERT(CHAR(11), IR.GRNDate, 1
                         WHERE BP.BusinessProcessName='FabricRollManagement'
 						) D ON D.InventoryReceiveId=IR.Id 
                         WHERE IR.PlantId=@plantId AND V.Archive=0 AND IR.[Status]='Posting' AND IR.IsPaymentHold=0 AND IR.FixedAssetOrInventory='Inventory' AND IR.OpeningBalanceId IS NULL
-                        and IR.GRNType in('GRNBYPO','GRN' ,'EMPGRN','GRNBYBOQ') AND IR.AddedDate >= CONVERT(DATETIME, '"+fromDate+ @"', 106) AND IR.AddedDate < DATEADD(DAY, 1, CONVERT(DATETIME, '" + toDate + @"', 106)) And IR.Id Not IN(SELECT GRNId FROM [BPDT].[FabricRollManagementMaster] Where PlantId=@plantId AND ISNULL(IsConfirm,0)=1)) AS TEMP WHERE " + strkey;
+                        and IR.GRNType in('GRNBYPO','GRN' ,'EMPGRN','GRNBYBOQ') AND IR.AddedDate >= CONVERT(DATETIME, '" + fromDate + @"', 106) AND IR.AddedDate < DATEADD(DAY, 1, CONVERT(DATETIME, '" + toDate + @"', 106)) And IR.Id Not IN(SELECT GRNId FROM [BPDT].[FabricRollManagementMaster] Where PlantId=@plantId AND ISNULL(IsConfirm,0)=1)) AS TEMP WHERE " + strkey;
                 return _sqlRepository.GetDataCollection(_sql, null);
 
             }
@@ -1692,7 +1692,15 @@ P.UserName AS Customer,MOI.BuyerReferenceNo , isnull(PO.PONumber,'') AS Customer
                        LEFT JOIN [HKP].[OrderCategory] AS OC ON SO.OrderCategoryId = OC.Id
 					   LEFT JOIN trn.FirstCharacteristics AS fc ON fc.SalesOrderId=so.Id
                        LEFT JOIN hkp.CharacteristicsValue AS cv1 ON cv1.Id=fc.CharacteristicsValueId
-                      OUTER APPLY(SELECT * FROM dbo.GRNSOMap WHERE SalesOrderId=SO.Id and cv1.Id=FirstCharacteristicsValueId And InventoryReceiveDetailId='"+ InventoryReceiveDetailId + @"') G
+                     --OUTER APPLY(SELECT * FROM dbo.GRNSOMap WHERE SalesOrderId=SO.Id and cv1.Id=FirstCharacteristicsValueId And InventoryReceiveDetailId='" + InventoryReceiveDetailId + @"') G
+                      OUTER APPLY (
+    SELECT TOP (1) M.Id
+    FROM dbo.GRNSOMap AS M
+    WHERE M.SalesOrderId = SO.Id
+      AND M.FirstCharacteristicsValueId = fc.CharacteristicsValueId
+      AND M.InventoryReceiveDetailId = '" + InventoryReceiveDetailId + @"'
+    ORDER BY M.Id DESC
+) G
                       WHERE SO.OrderStatusId IN('Active','Running') ORDER BY MOI.ArticleID";
                 return _sqlRepository.GetDataCollection(_sql, null);
             }
@@ -1826,7 +1834,22 @@ WHERE BP.BusinessProcessName='FabricRollManagement' AND IRD.InventoryReceiveId='
         {
             try
             {
-                string _sql = @"Select * from [BPDT].[FabricRollManagementChild] Where FabricRollManagementMasterId='" + FabricRollManagementMasterId + @"' Order By Sequence";
+                string _sql = @"SELECT C.*,
+       SOFlag = CAST(CASE WHEN T.TaggedSalesOrder IS NULL THEN 0 ELSE 1 END AS BIT),
+       TaggedSalesOrder = ISNULL(T.TaggedSalesOrder, '')
+FROM [BPDT].[FabricRollManagementChild] AS C
+OUTER APPLY (
+    SELECT STRING_AGG(CAST(D.SalesOrderId AS VARCHAR(MAX)), ', ')
+               WITHIN GROUP (ORDER BY D.SalesOrderId) AS TaggedSalesOrder
+    FROM (
+        SELECT DISTINCT M.SalesOrderId
+        FROM dbo.GRNSOMap AS M
+        WHERE M.InventoryReceiveDetailId = C.GRNRowId
+          AND ISNULL(M.SalesOrderId, '') <> ''
+    ) AS D
+) AS T
+WHERE C.FabricRollManagementMasterId = '" + FabricRollManagementMasterId + @"'
+ORDER BY C.Sequence;";
                 return _sqlRepository.GetDataCollection(_sql, null);
             }
             catch (Exception ex)
@@ -1839,8 +1862,7 @@ WHERE BP.BusinessProcessName='FabricRollManagement' AND IRD.InventoryReceiveId='
         {
             try
             {
-                string _sql = @"Select * from [BPDT].[FabricRollManagementChild] Where FabricRollManagementMasterId='" + FabricRollManagementMasterId + @"' AND ISNULL(CutableWidth,0)<>0 AND ISNULL(Shade,'')<>''
- AND ISNULL(ShrinkageLengthWise,0)<>0 AND ISNULL(ShrinkageWidthWise,0)<>0 Order By Sequence";
+                string _sql = @"Select * from [BPDT].[FabricRollManagementChild] Where FabricRollManagementMasterId='" + FabricRollManagementMasterId + @"' Order By Sequence";
                 return _sqlRepository.GetDataCollection(_sql, null);
             }
             catch (Exception ex)
@@ -2222,12 +2244,12 @@ AND FabricRollManagementMasterId IN(Select Id from [BPDT].[FabricRollManagementM
                 {
                     DataSet dsMaster;
                     ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
-                    con.OpenDataSetThroughAdapter("SELECT * FROM dbo.GRNSOMap Where InventoryReceiveDetailId='"+ InventoryReceiveDetailId + "'", out dsMaster, false, "1");
+                    con.OpenDataSetThroughAdapter("SELECT * FROM dbo.GRNSOMap Where InventoryReceiveDetailId='" + InventoryReceiveDetailId + "'", out dsMaster, false, "1");
 
                     foreach (var item in data)
                     {
                         DataView dv = new DataView(dsMaster.Tables[0]);
-                        dv.RowFilter = "Id=" + item["Id"] + " AND SalesOrderId='"+item["SalesOrderId"] + "' AND FirstCharacteristicsValueId='" + item["FirstCharacteristicsValueId"] + "'";
+                        dv.RowFilter = "Id=" + item["Id"] + " AND SalesOrderId='" + item["SalesOrderId"] + "' AND FirstCharacteristicsValueId='" + item["FirstCharacteristicsValueId"] + "'";
 
                         if (dv.Count == 0)
                         {
