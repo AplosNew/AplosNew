@@ -85,5 +85,9 @@ function TaskManagementConfig($routeProvider, $locationProvider) {
             templateUrl: 'TaskManagement/Tasktype/Aplos',
             controller: 'taskTypeController'
         })
+        .when('/orderusertask', {
+            templateUrl: 'TaskManagement/OrderUserTaskManagement/Aplos',
+            controller: 'OrderUserTaskManagementController'
+        })
         ;
 }
