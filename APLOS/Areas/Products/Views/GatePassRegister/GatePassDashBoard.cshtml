@@ -1,43 +1,38 @@
 ﻿<style id="gpStyle">
     .gp {
-        color: #191919;
-    }
-
-    .gp-head {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        margin: 4px 0 14px;
-    }
-
-    .gp-title {
-        flex: 1 1 auto;
-        text-align: center;
-        font-size: 32px;
-        font-weight: bold;
-        color: #0b63b6;
+        background: #f7f7f7;
+        color: #252423;
+        padding: 6px 8px 0;
+        font-family: "Segoe UI", Arial, sans-serif;
     }
 
     .gp-tools {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
+        justify-content: flex-end;
         font-size: 12px;
         color: #555;
+        margin-bottom: 5px;
     }
 
+        .gp-tools > div:first-child {
+            flex: 1 1 auto;
+        }
+
         .gp-tools select {
-            height: 26px;
+            height: 24px;
             margin: 0 8px 0 5px;
-            padding: 2px 4px;
+            padding: 1px 4px;
             font-size: 12px;
             border: 1px solid #ccc;
             border-radius: 3px;
             background: #fff;
-            color: #191919;
+            color: #252423;
         }
 
         .gp-tools .btn {
-            margin-left: 6px;
+            margin-left: 5px;
         }
 
     .gp-live {
@@ -57,62 +52,160 @@
         }
 
     .gp-time {
-        min-width: 130px;
+        min-width: 105px;
     }
 
-    .gp-body {
+    .gp-title {
+        text-align: center;
+        font-size: 40px;
+        line-height: 1.25;
+        font-weight: bold;
+        color: #0e1a77;
+        border: 1px solid #5b9bd5;
+        padding: 9px 5px;
+        margin-bottom: 5px;
+    }
+
+    /* লেআউট : gp-t1 = Quick Summary, gp-t2 = ResponsiblePerson Wise Summary */
+    .gp-grid {
+        display: grid;
+        grid-gap: 5px;
+    }
+
+    .gp-t1 {
+        grid-template-columns: minmax(200px, 17fr) minmax(0, 33fr) minmax(0, 50fr);
+        grid-template-rows: auto auto 1fr;
+        grid-template-areas: "filter cards cards" "filter reason employee" "date date employee";
+    }
+
+    .gp-t2 {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "cards" "filter" "minutes";
+    }
+
+    .gp-cards {
+        grid-area: cards;
         display: flex;
-        align-items: flex-start;
+        flex-wrap: wrap;
+        margin: 0 -3px;
     }
 
-    .gp-side {
-        flex: 0 0 215px;
-        margin-right: 14px;
+    .gp-filters {
+        grid-area: filter;
     }
 
-    .gp-main {
-        flex: 1 1 auto;
-        min-width: 0;
+    #gpReason {
+        grid-area: reason;
+    }
+
+    #gpDate {
+        grid-area: date;
+    }
+
+    #gpEmployee {
+        grid-area: employee;
+    }
+
+    #gpMinutes {
+        grid-area: minutes;
+        min-height: 470px;
+    }
+
+    .gp-t2 > #gpMinutes {
+        border: 1px solid #a6a6a6;
     }
 
     .gp-box {
+        position: relative;
         background: #fff;
-        border: 1px solid #ddd;
+        border: 1px solid #eee;
         border-radius: 4px;
-        padding: 10px;
-        margin-bottom: 12px;
+        padding: 8px 10px;
+        min-width: 0;
     }
 
-    .gp-side label {
+    .gp-card {
+        flex: 1 1 170px;
+        background: #fff;
+        border: 1px solid #eee;
+        border-radius: 4px;
+        text-align: center;
+        margin: 0 3px;
+        padding: 18px 4px;
+    }
+
+    .gp-t2 .gp-card {
+        padding: 5px 4px;
+    }
+
+    .gp-card b {
         display: block;
-        font-weight: bold;
-        margin: 0 0 4px;
+        font-size: 19px;
+        font-weight: normal;
+        color: #605e5c;
+    }
+
+    .gp-card span {
+        font-size: 22px;
+        font-weight: 600;
+    }
+
+    /* ফিল্টার */
+    .gp-filters {
+        padding: 12px 8px 0 12px;
+    }
+
+    .gp-t2 .gp-filters {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        padding: 6px 0;
     }
 
     .gp-field {
-        margin-bottom: 12px;
         position: relative;
+        margin-bottom: 10px;
     }
 
-    .gp-drop {
+    .gp-t2 .gp-field {
+        width: 210px;
+        margin: 0 20px 4px;
+    }
+
+    .gp-field label {
+        display: block;
+        font-size: 16px;
+        font-weight: bold;
+        margin: 0 0 3px;
+    }
+
+    .gp-field select, .gp-drop {
+        display: block;
         width: 100%;
+        height: 27px;
         text-align: left;
-        background: #fff;
-        border: 1px solid #ccc;
-        border-radius: 3px;
-        padding: 6px 24px 6px 8px;
+        background: #f7f7f7;
+        border: 1px solid #b3b0ad;
+        border-bottom-color: #605e5c;
+        border-radius: 2px;
+        padding: 2px 22px 2px 4px;
+        font-size: 14px;
+        color: #605e5c;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        color: #191919;
         position: relative;
     }
 
-        .gp-drop .caret {
-            position: absolute;
-            right: 9px;
-            top: 14px;
-        }
+    .gp-field select {
+        padding-right: 2px;
+    }
+
+    .gp-drop .caret {
+        position: absolute;
+        right: 8px;
+        top: 11px;
+    }
 
     .gp-menu {
         position: absolute;
@@ -123,66 +216,124 @@
         overflow-y: auto;
         background: #fff;
         border: 1px solid #bbb;
-        border-radius: 3px;
+        border-radius: 2px;
         box-shadow: 0 4px 10px rgba(0,0,0,.15);
         padding: 6px 8px;
     }
 
         .gp-menu label {
+            font-size: 14px;
             font-weight: normal;
             margin: 3px 0;
             cursor: pointer;
         }
 
-    .gp-tabs {
-        margin-bottom: 12px;
-    }
-
-    .gp-cards {
+    .gp-dates {
         display: flex;
-        flex-wrap: wrap;
-        padding: 0;
     }
 
-    .gp-card {
-        flex: 1 1 120px;
-        text-align: center;
-        padding: 12px 6px;
-        border-left: 1px solid #ddd;
-    }
-
-        .gp-card:first-child {
-            border-left: 0;
-        }
-
-        .gp-card b {
-            display: block;
-            font-size: 15px;
-        }
-
-        .gp-card span {
-            font-size: 32px;
-            line-height: 1.3;
-        }
-
-    .gp-row {
-        display: flex;
-        flex-wrap: wrap;
-        margin: 0 -6px;
-    }
-
-        .gp-row > .gp-box {
-            flex: 1 1 300px;
+        .gp-dates input {
+            flex: 1 1 0;
             min-width: 0;
-            margin-left: 6px;
-            margin-right: 6px;
+            width: 50%;
+            height: 24px;
+            font-size: 11px;
+            padding: 1px 2px;
+            margin-right: 3px;
+            border: 1px solid #ddd;
+            background: #fff;
+            color: #252423;
         }
 
+        .gp-dates .btn {
+            padding: 1px 5px;
+        }
+
+    .gp-slide {
+        position: relative;
+        height: 24px;
+    }
+
+        .gp-slide:before {
+            content: "";
+            position: absolute;
+            left: 8px;
+            right: 8px;
+            top: 12px;
+            height: 2px;
+            background: #252423;
+        }
+
+        .gp-slide input {
+            position: absolute;
+            left: 0;
+            top: 4px;
+            width: 100%;
+            height: 18px;
+            margin: 0;
+            padding: 0;
+            background: none;
+            -webkit-appearance: none;
+            appearance: none;
+            pointer-events: none;
+        }
+
+            .gp-slide input::-webkit-slider-runnable-track {
+                background: none;
+                border: 0;
+            }
+
+            .gp-slide input::-moz-range-track {
+                background: none;
+                border: 0;
+            }
+
+            .gp-slide input::-webkit-slider-thumb {
+                -webkit-appearance: none;
+                pointer-events: auto;
+                width: 17px;
+                height: 17px;
+                border: 2px solid #252423;
+                border-radius: 50%;
+                background: #fff;
+                cursor: pointer;
+            }
+
+            .gp-slide input::-moz-range-thumb {
+                pointer-events: auto;
+                width: 13px;
+                height: 13px;
+                border: 2px solid #252423;
+                border-radius: 50%;
+                background: #fff;
+                cursor: pointer;
+            }
+
+    /* চার্ট ও টেবিল */
     .gp h4 {
         text-align: center;
+        font-family: DIN, Bahnschrift, "Segoe UI", Arial, sans-serif;
         font-weight: bold;
-        font-size: 18px;
-        margin: 2px 0 10px;
+        font-size: 24px;
+        margin: 2px 0 6px;
+        padding: 0 70px;
+    }
+
+    .gp-act {
+        position: absolute;
+        right: 6px;
+        top: 6px;
+    }
+
+        .gp-act .btn {
+            padding: 0 4px;
+            font-size: 11px;
+            color: #777;
+        }
+
+    .gp-sub {
+        font-size: 11px;
+        color: #605e5c;
     }
 
     .gp svg {
@@ -192,16 +343,14 @@
     }
 
         .gp svg text {
-            fill: #191919;
-            font-size: 13px;
-            paint-order: stroke;
-            stroke: #fff;
-            stroke-width: 3px;
+            font-size: 12px;
+            font-weight: bold;
+            fill: #605e5c;
         }
 
         .gp svg .gp-axis {
-            fill: #555;
-            font-size: 12px;
+            font-size: 11px;
+            fill: #000;
         }
 
     .gp-click {
@@ -212,75 +361,110 @@
         opacity: .3;
     }
 
-    .gp-pie svg {
-        max-width: 270px;
-        margin: 0 auto;
+    .gp-pie {
+        display: flex;
+        align-items: center;
     }
 
+        .gp-pie svg {
+            flex: 1 1 65%;
+            min-width: 0;
+        }
+
     .gp-legend {
+        flex: 0 1 auto;
         list-style: none;
-        margin: 8px 0 0;
+        margin: 0;
         padding: 0;
+        font-size: 13px;
+        font-weight: bold;
+        color: #605e5c;
     }
 
         .gp-legend li {
             display: flex;
             align-items: center;
-            padding: 2px 4px;
+            padding: 2px 0;
         }
 
         .gp-legend i {
             flex: 0 0 auto;
-            border: 6px solid;
-            border-radius: 2px;
-            margin-right: 7px;
-        }
-
-        .gp-legend span {
-            flex: 1 1 auto;
+            border: 3px solid;
+            border-radius: 50%;
+            margin-right: 4px;
         }
 
     .gp-scroll {
         overflow: auto;
     }
 
-    .gp-long {
-        max-height: 620px;
+    #gpEmployee .gp-scroll {
+        max-height: 610px;
+    }
+
+    #gpMinutes .gp-scroll {
+        max-height: 640px;
     }
 
     .gp-table {
-        margin: 0;
+        width: 100%;
+        font-size: 14px;
+        border-collapse: collapse;
         background: #fff;
     }
 
-        .gp-table > thead > tr > th {
-            text-align: center;
-            background: #f3f3f3;
-        }
-
-        .gp-table > thead > tr > th, .gp-table > tbody > tr > td {
-            border: 1px solid #555 !important;
-            vertical-align: middle !important;
-        }
-
-        .gp-table .gp-total > td {
+        .gp-table th {
+            padding: 5px 4px;
             font-weight: bold;
-            background: #f7f7f7;
+            border-bottom: 1px solid #252423;
+            vertical-align: top;
         }
+
+        .gp-table td {
+            padding: 2px 4px;
+            border-top: 1px solid #a6a6a6;
+            vertical-align: top;
+        }
+
+        .gp-table th + th, .gp-table td {
+            border-left: 1px solid #605e5c;
+        }
+
+        .gp-table .gp-first > td {
+            border-top-color: #252423;
+        }
+
+        .gp-table td.gp-by {
+            border-left: 0;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .gp-table .gp-num {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .gp-table .gp-tot {
+            font-weight: bold;
+        }
+
+    #gpMinutes th {
+        text-align: center;
+        padding: 5px 4px 10px;
+    }
 
     .gp-bar {
         position: relative;
-        min-width: 70px;
-        text-align: right;
     }
 
         .gp-bar i {
             position: absolute;
             left: 3px;
-            top: 5px;
-            bottom: 5px;
-            background: #a9cbf3;
-            border-radius: 0 3px 3px 0;
+            top: 2px;
+            bottom: 2px;
+            max-width: calc(100% - 6px);
+            background: #f90606;
         }
 
         .gp-bar span {
@@ -304,40 +488,31 @@
         font-size: 13px;
     }
 
-    .gp-msg {
-        margin-bottom: 10px;
+    /* নিচের ট্যাব */
+    .gp-tabs {
+        position: sticky;
+        bottom: 0;
+        z-index: 20;
+        display: flex;
+        background: #f0f0f0;
+        margin: 6px -8px 0;
+        padding-left: 12px;
+        border-top: 1px solid #ddd;
     }
 
-    .gp-bar i.gp-red {
-        background: #f90606;
-        opacity: .55;
-    }
+        .gp-tabs a {
+            padding: 10px 25px;
+            color: #252423;
+            text-decoration: none;
+            border-bottom: 4px solid transparent;
+        }
 
-    .gp-act {
-        float: right;
-        margin-left: 6px;
-    }
+            .gp-tabs a.active {
+                background: #fff;
+                font-weight: 600;
+                border-bottom-color: #117865;
+            }
 
-    .gp-box > .btn-group {
-        margin-bottom: 8px;
-    }
-
-    .gp-side select.form-control {
-        padding: 4px 6px;
-    }
-
-    .gp-num {
-        text-align: right;
-        white-space: nowrap;
-    }
-
-    .gp-list {
-        font-size: 12px;
-    }
-
-    .gp-more {
-        margin-top: 8px;
-    }
     /* PDF / Print */
     @@page {
         size: A4 landscape;
@@ -345,30 +520,48 @@
     }
 
     .gp-print {
-        zoom: .68;
-        background: #fff;
+        zoom: .72;
+        background: #fff !important;
+        padding: 0;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
     }
 
-        .gp-print .gp-tabs, .gp-print .gp-more, .gp-print .gp-act, .gp-print .btn-group, .gp-print .gp-msg a {
+        .gp-print .gp-act, .gp-print .gp-filters {
             display: none;
         }
 
-        .gp-print .gp-bar, .gp-print .gp-bar span {
-            position: static;
+        .gp-print .gp-grid + .gp-grid {
+            page-break-before: always;
+            break-before: page;
         }
 
-            .gp-print .gp-bar i {
-                display: none;
-            }
+        .gp-print .gp-t1 {
+            grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+            grid-template-rows: auto;
+            grid-template-areas: "cards cards" "reason date" "employee employee";
+        }
 
-        .gp-print .gp-scroll {
+        .gp-print .gp-t2 {
+            display: block;
+        }
+
+        .gp-print #gpEmployee .gp-scroll, .gp-print #gpMinutes .gp-scroll {
             max-height: none;
             overflow: visible;
         }
 
-        .gp-print .gp-pie, .gp-print .gp-cards, .gp-print svg {
+        .gp-print #gpMinutes {
+            min-height: 0;
+            margin-top: 6px;
+        }
+
+        .gp-print .gp-bar i {
+            background: none;
+            border-top: 17px solid #f90606;
+        }
+
+        .gp-print .gp-cards, .gp-print #gpReason, .gp-print #gpDate, .gp-print svg {
             break-inside: avoid;
             page-break-inside: avoid;
         }
@@ -383,48 +576,50 @@
         }
 
     @@media (max-width: 900px) {
-        .gp-body {
-            display: block;
-        }
-
-        .gp-side {
-            margin-right: 0;
+        .gp-t1 {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: auto;
+            grid-template-areas: "cards" "filter" "reason" "date" "employee";
         }
     }
 </style>
 
 <div class="gp" ng-click="gpOpen(null)">
-    <div class="gp-head">
-        <div class="gp-title">GatePass Dashboard</div>
-        <!-- কোনায় টাইমার ও Overall রিপোর্ট -->
-        <div class="gp-tools">
-            <span class="gp-live" ng-class="{ on: gp.auto && !gp.failed, bad: gp.failed }"></span>
-            <label for="gpAuto" style="margin:0;font-weight:normal;">Auto Refresh</label>
-            <select id="gpAuto" ng-model="gp.auto" ng-options="o.value as o.text for o in gp.autoList" ng-change="gpSetAuto()"></select>
-            <span class="gp-time" title="Last updated">{{ gp.failed ? 'Refresh failed' : gp.updated ? 'Updated ' + gp.updated : '' }}</span>
-            <b>Overall Report</b>
-            <button type="button" class="btn btn-default btn-xs" ng-disabled="!gp.loaded" ng-click="gpExcel('overall')"><i class="glyphicon glyphicon-cloud-download"></i> Excel</button>
-            <button type="button" class="btn btn-default btn-xs" ng-disabled="!gp.loaded" ng-click="gpPrint('overall')"><i class="glyphicon glyphicon-print"></i> PDF</button>
-        </div>
+    <!-- কোনায় টাইমার ও রিপোর্ট -->
+    <div class="gp-tools">
+        <div>{{ gp.loading ? 'Loading...' : gp.loaded }}<span ng-if="gp.sel"> | Selected: {{ gp.sel.label }} <a href="" ng-click="gpUnselect()">Remove</a></span></div>
+        <span class="gp-live" ng-class="{ on: gp.auto && !gp.failed, bad: gp.failed }"></span>
+        <label for="gpAuto" style="margin:0;font-weight:normal;">Auto Refresh</label>
+        <select id="gpAuto" ng-model="gp.auto" ng-options="o.value as o.text for o in gp.autoList" ng-change="gpSetAuto()"></select>
+        <span class="gp-time" title="Last updated">{{ gp.failed ? 'Refresh failed' : gp.updated ? 'Updated ' + gp.updated : '' }}</span>
+        <b>Overall Report</b>
+        <button type="button" class="btn btn-default btn-xs" ng-disabled="!gp.loaded" ng-click="gpExcel('overall')"><i class="glyphicon glyphicon-cloud-download"></i> Excel</button>
+        <button type="button" class="btn btn-default btn-xs" ng-disabled="!gp.loaded" ng-click="gpPrint('overall')"><i class="glyphicon glyphicon-print"></i> PDF</button>
+        <button type="button" class="btn btn-default btn-xs" ng-disabled="!gp.loaded" ng-click="gpExcel('outside')" title="Excel"><i class="glyphicon glyphicon-cloud-download"></i> Not Returned</button>
+        <button type="button" class="btn btn-default btn-xs" ng-disabled="!gp.loaded" ng-click="gpExcel('list')" title="Excel"><i class="glyphicon glyphicon-cloud-download"></i> Gate Pass List</button>
     </div>
-    <div class="gp-body">
+
+    <div class="gp-title">GatePass Dashboard</div>
+
+    <div class="gp-grid" ng-class="gp.tab === 1 ? 'gp-t1' : 'gp-t2'">
 
         <!-- ===================== ফিল্টার ===================== -->
-        <div class="gp-side gp-box">
+        <div class="gp-filters">
             <div class="gp-field">
                 <label for="gpPeriod">Period</label>
-                <select id="gpPeriod" class="form-control" ng-model="gp.period" ng-options="o.value as o.text for o in gp.periods" ng-change="gpSetPeriod()"></select>
+                <select id="gpPeriod" ng-model="gp.period" ng-options="o.value as o.text for o in gp.periods" ng-change="gpRefresh()"></select>
             </div>
             <div class="gp-field">
-                <label for="gpFrom">From Date<sup>*</sup></label>
-                <input type="text" id="gpFrom" name="FromDate" ng-model="gp.FromDate" datepicker class="form-control" autocomplete="off">
-            </div>
-            <div class="gp-field">
-                <label for="gpTo">To Date<sup>*</sup></label>
-                <input type="text" id="gpTo" name="ToDate" ng-model="gp.ToDate" datepicker class="form-control" autocomplete="off">
-            </div>
-            <div class="gp-field">
-                <button type="button" class="btn single-btn" ng-click="GetGatePassDashboard()" ng-disabled="gp.loading || !gp.FromDate || !gp.ToDate"><i class="glyphicon glyphicon-search"></i> {{ gp.loading ? 'Loading...' : 'Load' }}</button>
+                <label for="gpFrom">Date</label>
+                <div class="gp-dates">
+                    <input type="text" id="gpFrom" name="FromDate" ng-model="gp.FromDate" datepicker autocomplete="off" title="From Date">
+                    <input type="text" id="gpTo" name="ToDate" ng-model="gp.ToDate" datepicker autocomplete="off" title="To Date">
+                    <button type="button" class="btn btn-default btn-xs" title="Load" ng-disabled="gp.loading" ng-click="GetGatePassDashboard()"><i class="glyphicon glyphicon-search"></i></button>
+                </div>
+                <div class="gp-slide">
+                    <input type="range" id="gpSlideFrom" aria-label="From Date">
+                    <input type="range" id="gpSlideTo" aria-label="To Date">
+                </div>
             </div>
             <div class="gp-field" ng-repeat="f in gp.filters" ng-click="$event.stopPropagation()">
                 <label>{{ f.title }}</label>
@@ -434,169 +629,119 @@
                     <label ng-repeat="o in f.options"><input type="checkbox" ng-model="f.checked[o]" ng-change="gpRefresh()"> {{ o }}</label>
                 </div>
             </div>
-            <button type="button" class="btn single-btn" ng-click="gpClear()">Clear Filters</button>
         </div>
 
-        <div class="gp-main">
-            <ul class="nav nav-tabs gp-tabs" role="tablist">
-                <li ng-repeat="t in gp.tabs" ng-class="{ active: gp.tab === t.id }"><a href="" role="tab" ng-click="gpSetTab(t.id)">{{ t.name }}</a></li>
-            </ul>
+        <!-- ===================== কার্ড (দুই ট্যাবেই) ===================== -->
+        <div class="gp-cards">
+            <div class="gp-card"><b>Total Gatepass</b><span>{{ gp.cards.Total }}</span></div>
+            <div class="gp-card"><b>Avg Outside Duration(Min)</b><span>{{ gp.cards.Avg }}</span></div>
+            <div class="gp-card"><b>Total Planned Min</b><span>{{ gp.cards.Planned }}</span></div>
+            <div class="gp-card"><b>Total Actual Outside Min</b><span>{{ gp.cards.Actual }}</span></div>
+        </div>
 
-            <div class="gp-msg" ng-if="gp.loaded">
-                <b>{{ gp.loaded }}</b>
-                <span ng-if="gp.sel"> | Selected: {{ gp.sel.label }} <a href="" ng-click="gpUnselect()">Remove</a></span>
+        <!-- ===================== ট্যাব ১ : Quick Summary ===================== -->
+        <div class="gp-box" id="gpReason" data-tab="1" ng-show="gp.tab === 1">
+            <div class="gp-act">
+                <button type="button" class="btn btn-default btn-xs" ng-disabled="!gp.loaded" ng-click="gpExcel('reason')">Excel</button>
+                <button type="button" class="btn btn-default btn-xs" ng-disabled="!gp.loaded" ng-click="gpPrint('gpReason')">PDF</button>
             </div>
-
-            <!-- ===================== কার্ড (সব ট্যাবেই) ===================== -->
-            <div class="gp-box gp-cards">
-                <div class="gp-card"><b>Total Gatepass</b><span>{{ gp.cards.Total | number }}</span></div>
-                <div class="gp-card"><b>Avg Outside Duration(Min)</b><span>{{ gp.cards.Avg === null ? '-' : (gp.cards.Avg | number:2) }}</span></div>
-                <div class="gp-card"><b>Total Planned Hours</b><span>{{ gp.cards.Planned | number:2 }}</span></div>
-                <div class="gp-card"><b>Total Actual Outside Hours</b><span>{{ gp.cards.Actual | number:2 }}</span></div>
-            </div>
-
-            <!-- ===================== ট্যাব ১ : Quick Summary ===================== -->
-            <div ng-show="gp.tab === 1">
-                <div class="gp-row">
-                    <div class="gp-box gp-pie" id="gpReason">
-                        <button type="button" class="btn btn-default btn-xs gp-act" ng-disabled="!gp.loaded" ng-click="gpPrint('gpReason')"><i class="glyphicon glyphicon-print"></i> PDF</button>
-                        <button type="button" class="btn btn-default btn-xs gp-act" ng-disabled="!gp.loaded" ng-click="gpExcel('reason')"><i class="glyphicon glyphicon-cloud-download"></i> Excel</button>
-                        <h4>Top Reasons</h4>
-                        <div class="gp-empty" ng-if="!gp.pie.length">No data</div>
-                        <svg viewBox="0 0 260 220" ng-if="gp.pie.length" role="img" aria-label="Top Reasons">
-                            <g ng-repeat="s in gp.pie" class="gp-click" ng-class="{ 'gp-dim': s.dim }"
-                               ng-click="gpSelect('reason', s, $event)" ng-mousemove="gpTip($event, s.label + ': ' + s.n + ' (' + s.pct + '%)')" ng-mouseleave="gpTip()">
-                                <path ng-attr-d="{{ s.path }}" ng-attr-fill="{{ s.color }}" fill-rule="evenodd" stroke="#fff" stroke-width="2"></path>
-                                <text ng-if="s.show" ng-attr-x="{{ s.tx }}" ng-attr-y="{{ s.ty }}" text-anchor="middle">{{ s.n }}</text>
-                            </g>
-                        </svg>
-                        <ul class="gp-legend">
-                            <li ng-repeat="s in gp.pie" class="gp-click" ng-class="{ 'gp-dim': s.dim }" ng-click="gpSelect('reason', s, $event)">
-                                <i ng-style="{ 'border-color': s.color }"></i><span>{{ s.label }}</span><b>{{ s.n }} ({{ s.pct }}%)</b>
-                            </li>
-                        </ul>
-                    </div>
-
-                    <div class="gp-box" id="gpDate" style="flex-grow:1.6;">
-                        <button type="button" class="btn btn-default btn-xs gp-act" ng-disabled="!gp.loaded" ng-click="gpPrint('gpDate')"><i class="glyphicon glyphicon-print"></i> PDF</button>
-                        <button type="button" class="btn btn-default btn-xs gp-act" ng-disabled="!gp.loaded" ng-click="gpExcel('date')"><i class="glyphicon glyphicon-cloud-download"></i> Excel</button>
-                        <h4>Datewise Gatepass Summary</h4>
-                        <div class="btn-group btn-group-xs">
-                            <button type="button" class="btn btn-default" ng-repeat="l in gp.levels" ng-class="{ active: gp.level === l }" ng-click="gpSetLevel(l)">{{ l }}</button>
-                        </div>
-                        <div class="gp-empty" ng-if="!gp.trend.points.length">No data</div>
-                        <svg viewBox="0 0 640 290" ng-if="gp.trend.points.length" role="img" aria-label="Datewise Gatepass Summary">
-                            <g ng-repeat="t in gp.trend.ticks">
-                                <line x1="40" x2="630" ng-attr-y1="{{ t.y }}" ng-attr-y2="{{ t.y }}" stroke="#e4e4e4"></line>
-                                <text class="gp-axis" x="33" ng-attr-y="{{ t.y + 4 }}" text-anchor="end">{{ t.v }}</text>
-                            </g>
-                            <path ng-attr-d="{{ gp.trend.path }}" fill="none" stroke="#257de0" stroke-width="2"></path>
-                            <g ng-repeat="p in gp.trend.points" class="gp-click" ng-class="{ 'gp-dim': p.dim }"
-                               ng-click="gpSelect('date', p, $event)" ng-mousemove="gpTip($event, p.label + ': ' + p.n)" ng-mouseleave="gpTip()">
-                                <rect ng-attr-x="{{ p.x - gp.trend.step / 2 }}" y="10" ng-attr-width="{{ gp.trend.step }}" height="265" fill="transparent"></rect>
-                                <circle ng-attr-cx="{{ p.x }}" ng-attr-cy="{{ p.y }}" r="4" fill="#257de0" stroke="#fff" stroke-width="2"></circle>
-                                <text ng-if="p.showValue" ng-attr-x="{{ p.x }}" ng-attr-y="{{ p.y - 9 }}" text-anchor="middle" font-weight="bold">{{ p.n }}</text>
-                                <text ng-if="p.showLabel" class="gp-axis" ng-attr-x="{{ p.x }}" y="272" text-anchor="middle">{{ p.short }}</text>
-                            </g>
-                        </svg>
-                    </div>
-                </div>
-
-                <div class="gp-box" id="gpEmployee">
-                    <button type="button" class="btn btn-default btn-xs gp-act" ng-disabled="!gp.loaded" ng-click="gpPrint('gpEmployee')"><i class="glyphicon glyphicon-print"></i> PDF</button>
-                    <button type="button" class="btn btn-default btn-xs gp-act" ng-disabled="!gp.loaded" ng-click="gpExcel('employee')"><i class="glyphicon glyphicon-cloud-download"></i> Excel</button>
-                    <h4>Employeewise Summary</h4>
-                    <div class="gp-scroll gp-long">
-                        <table class="table gp-table">
-                            <thead>
-                                <tr><th>AddedBy</th><th>EmployeeName</th><th ng-repeat="k in gp.employee.keys">{{ ::k.label }}</th><th>Total</th></tr>
-                            </thead>
-                            <tbody>
-                                <tr ng-if="!gp.employee.rows.length"><td colspan="3" class="gp-empty">No data</td></tr>
-                                <tr ng-repeat="r in gp.employee.rows" class="gp-click" ng-class="::{ 'gp-dim': r.dim }" ng-click="gpSelect('employee', r, $event)">
-                                    <td ng-if="::r.first" rowspan="{{ ::r.span }}">{{ ::r.by }}</td>
-                                    <td>{{ ::r.name }} <small>({{ ::r.code }})</small></td>
-                                    <td ng-repeat="c in ::r.cells" class="text-center">{{ ::c.n }}</td>
-                                    <td class="text-center"><b>{{ ::r.n }}</b></td>
-                                </tr>
-                                <tr class="gp-total" ng-if="gp.employee.rows.length">
-                                    <td colspan="2">Total</td>
-                                    <td ng-repeat="k in gp.employee.keys" class="text-center">{{ ::k.n }}</td>
-                                    <td class="text-center">{{ gp.employee.total }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ===================== ট্যাব ২ : ResponsiblePerson Wise Summary ===================== -->
-            <div ng-show="gp.tab === 2">
-                <div class="gp-box" id="gpHours">
-                    <button type="button" class="btn btn-default btn-xs gp-act" ng-disabled="!gp.loaded" ng-click="gpPrint('gpHours')"><i class="glyphicon glyphicon-print"></i> PDF</button>
-                    <button type="button" class="btn btn-default btn-xs gp-act" ng-disabled="!gp.loaded" ng-click="gpExcel('hours')"><i class="glyphicon glyphicon-cloud-download"></i> Excel</button>
-                    <h4>Employeewise Hours Summary</h4>
-                    <div class="gp-scroll gp-long">
-                        <table class="table gp-table">
-                            <thead>
-                                <tr><th>AddedBy</th><th>EmployeeName</th><th>Reason</th><th>Total Planned Hours</th><th>Total Actual Outside Hours</th><th title="Returned gate passes only">Excess Minutes</th></tr>
-                            </thead>
-                            <tbody>
-                                <tr ng-if="!gp.hours.length"><td colspan="6" class="gp-empty">No data</td></tr>
-                                <tr ng-repeat="r in gp.hours" ng-class="::{ 'gp-total': r.total, 'gp-dim': r.dim, 'gp-click': !r.total }" ng-click="r.total || gpSelect('hours', r, $event)">
-                                    <td ng-if="::r.first" rowspan="{{ ::r.span }}">{{ ::r.by }}</td>
-                                    <td ng-if="::r.firstName" rowspan="{{ ::r.spanName }}">{{ ::r.name }} <small ng-if="::r.code">({{ ::r.code }})</small></td>
-                                    <td>{{ ::r.reason }}</td>
-                                    <td class="gp-num">{{ ::r.planned }}</td>
-                                    <td class="gp-num">{{ ::r.actual }}</td>
-                                    <td class="gp-bar"><i class="gp-red" ng-if="::r.w > 0" ng-style="::{ width: r.w + '%' }"></i><span>{{ ::r.excess }}</span></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ===================== ট্যাব ৩ : Gate Pass List ===================== -->
-            <div ng-show="gp.tab === 3" class="gp-listpane">
-                <div class="gp-box" id="gpList">
-                    <button type="button" class="btn btn-default btn-xs gp-act" ng-disabled="!gp.loaded" ng-click="gpPrint('gpList')"><i class="glyphicon glyphicon-print"></i> PDF</button>
-                    <button type="button" class="btn btn-default btn-xs gp-act" ng-disabled="!gp.loaded" ng-click="gpExcel(gp.listMode)"><i class="glyphicon glyphicon-cloud-download"></i> Excel</button>
-                    <h4>{{ gp.listMode === 'outside' ? 'Not Returned Gate Pass' : 'Gate Pass List' }} ({{ gp.listTotal }})</h4>
-                    <div class="btn-group btn-group-xs">
-                        <button type="button" class="btn btn-default" ng-class="{ active: gp.listMode === 'list' }" ng-click="gpSetList('list')">All</button>
-                        <button type="button" class="btn btn-default" ng-class="{ active: gp.listMode === 'outside' }" ng-click="gpSetList('outside')">Not Returned</button>
-                    </div>
-                    <div class="gp-scroll gp-long">
-                        <table class="table gp-table gp-list">
-                            <thead>
-                                <tr><th>Id</th><th>Date</th><th>Employee</th><th>Designation</th><th>Reason</th><th>From</th><th>To</th><th>Out Time</th><th>In Time</th><th>Planned Min</th><th>Outside Min</th><th>Status</th><th>AddedBy</th><th>Remark</th></tr>
-                            </thead>
-                            <tbody>
-                                <tr ng-if="!gp.list.length"><td colspan="14" class="gp-empty">No data</td></tr>
-                                <tr ng-repeat="r in gp.list">
-                                    <td>{{ ::r.Id }}</td>
-                                    <td style="white-space:nowrap;">{{ ::r.date }}</td>
-                                    <td>{{ ::r.EmployeeName }} <small>({{ ::r.EmployeeCode }})</small></td>
-                                    <td>{{ ::r.EmployeeDesignation }}</td>
-                                    <td>{{ ::r.Reason }}</td>
-                                    <td class="text-center">{{ ::r.FromTime }}</td>
-                                    <td class="text-center">{{ ::r.ToTime }}</td>
-                                    <td class="text-center">{{ ::r.out }}</td>
-                                    <td class="text-center">{{ ::r.back }}</td>
-                                    <td class="gp-num">{{ ::r.PlannedMinutes }}</td>
-                                    <td class="gp-num">{{ ::r.OutsideMinutes }}</td>
-                                    <td class="text-center">{{ ::r.GatepassStatus }}</td>
-                                    <td>{{ ::r.AddedBy }}</td>
-                                    <td>{{ ::r.Remark }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="gp-more" ng-if="gp.list.length < gp.listTotal">Showing {{ gp.list.length }} of {{ gp.listTotal }} <a href="" ng-click="gpListAll()">Show all</a></div>
-                </div>
+            <h4>Top Reasons</h4>
+            <div class="gp-sub">Total Gatepass by Reason</div>
+            <div class="gp-empty" ng-if="!gp.pie.length">No data</div>
+            <div class="gp-pie" ng-if="gp.pie.length">
+                <svg viewBox="-16 0 342 210" role="img" aria-label="Top Reasons">
+                    <g ng-repeat="s in gp.pie" class="gp-click" ng-class="{ 'gp-dim': s.dim }"
+                       ng-click="gpSelect('reason', s, $event)" ng-mousemove="gpTip($event, s.label + ': ' + s.n + ' (' + s.pct + '%)')" ng-mouseleave="gpTip()">
+                        <path ng-attr-d="{{ s.path }}" ng-attr-fill="{{ s.color }}" stroke="#fff" stroke-width="1"></path>
+                        <path ng-attr-d="{{ s.line }}" fill="none" stroke="#a6a6a6"></path>
+                        <text ng-attr-x="{{ s.tx }}" ng-attr-y="{{ s.ty }}" ng-attr-text-anchor="{{ s.anchor }}">{{ s.n }} ({{ s.pct }}%)</text>
+                    </g>
+                </svg>
+                <ul class="gp-legend">
+                    <li ng-repeat="s in gp.pie" class="gp-click" ng-class="{ 'gp-dim': s.dim }" ng-click="gpSelect('reason', s, $event)">
+                        <i ng-style="{ 'border-color': s.color }"></i><span>{{ s.label }}</span>
+                    </li>
+                </ul>
             </div>
         </div>
+
+        <div class="gp-box" id="gpEmployee" data-tab="1" ng-show="gp.tab === 1">
+            <div class="gp-act">
+                <button type="button" class="btn btn-default btn-xs" ng-disabled="!gp.loaded" ng-click="gpExcel('employee')">Excel</button>
+                <button type="button" class="btn btn-default btn-xs" ng-disabled="!gp.loaded" ng-click="gpPrint('gpEmployee')">PDF</button>
+            </div>
+            <h4>Employeewise Summary</h4>
+            <div class="gp-empty" ng-if="!gp.employee.rows.length">No data</div>
+            <div class="gp-scroll" ng-if="gp.employee.rows.length">
+                <table class="gp-table">
+                    <thead>
+                        <tr><th>Approvedby</th><th>EmployeeName</th><th ng-repeat="k in gp.employee.keys">{{ ::k }}</th><th>Total</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr ng-repeat="r in gp.employee.rows" class="gp-click" ng-class="::{ 'gp-dim': r.dim, 'gp-first': r.first }" ng-click="gpSelect('employee', r, $event)">
+                            <td class="gp-by" ng-if="::r.first" rowspan="{{ ::r.span }}">{{ ::r.by }}</td>
+                            <td title="{{ ::r.code }}">{{ ::r.name }}</td>
+                            <td ng-repeat="n in ::r.cells track by $index" class="gp-num">{{ ::n }}</td>
+                            <td class="gp-num gp-tot">{{ ::r.n }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="gp-box" id="gpDate" data-tab="1" ng-show="gp.tab === 1">
+            <div class="gp-act">
+                <button type="button" class="btn btn-default btn-xs" ng-disabled="!gp.loaded" ng-click="gpExcel('date')">Excel</button>
+                <button type="button" class="btn btn-default btn-xs" ng-disabled="!gp.loaded" ng-click="gpPrint('gpDate')">PDF</button>
+            </div>
+            <h4>Datewise Gatepass Summary</h4>
+            <div class="gp-sub">Total Gatepass by Date</div>
+            <div class="gp-empty" ng-if="!gp.trend.points.length">No data</div>
+            <svg viewBox="0 0 640 205" ng-if="gp.trend.points.length" role="img" aria-label="Datewise Gatepass Summary">
+                <g ng-repeat="t in gp.trend.ticks">
+                    <line x1="34" x2="636" ng-attr-y1="{{ t.y }}" ng-attr-y2="{{ t.y }}" stroke="#ececec"></line>
+                    <text class="gp-axis" x="22" ng-attr-y="{{ t.y + 4 }}" text-anchor="end">{{ t.v }}</text>
+                </g>
+                <path ng-attr-d="{{ gp.trend.path }}" fill="none" stroke="#118dff" stroke-width="2"></path>
+                <g ng-repeat="p in gp.trend.points" class="gp-click" ng-class="{ 'gp-dim': p.dim }"
+                   ng-click="gpSelect('date', p, $event)" ng-mousemove="gpTip($event, p.label + ': ' + p.n)" ng-mouseleave="gpTip()">
+                    <rect ng-attr-x="{{ p.x - p.w / 2 }}" y="0" ng-attr-width="{{ p.w }}" height="205" fill="transparent"></rect>
+                    <circle ng-attr-cx="{{ p.x }}" ng-attr-cy="{{ p.y }}" r="2.5" fill="#118dff"></circle>
+                    <text ng-if="p.showValue" ng-attr-x="{{ p.x }}" ng-attr-y="{{ p.y - 8 }}" text-anchor="middle">{{ p.n }}</text>
+                    <text ng-if="p.showLabel" class="gp-axis" ng-attr-x="{{ p.x }}" y="198" text-anchor="middle">{{ p.short }}</text>
+                </g>
+            </svg>
+        </div>
+
+        <!-- ===================== ট্যাব ২ : ResponsiblePerson Wise Summary ===================== -->
+        <div class="gp-box" id="gpMinutes" data-tab="2" ng-show="gp.tab === 2">
+            <div class="gp-act">
+                <button type="button" class="btn btn-default btn-xs" ng-disabled="!gp.loaded" ng-click="gpExcel('minutes')">Excel</button>
+                <button type="button" class="btn btn-default btn-xs" ng-disabled="!gp.loaded" ng-click="gpPrint('gpMinutes')">PDF</button>
+            </div>
+            <h4>Employeewise Summary</h4>
+            <div class="gp-empty" ng-if="!gp.minutes.length">No data</div>
+            <div class="gp-scroll" ng-if="gp.minutes.length">
+                <table class="gp-table">
+                    <thead>
+                        <tr><th>Approvedby</th><th>EmployeeName</th><th>Total Planned Min</th><th>Total Actual Outside Min</th><th>Excess Minutes</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr ng-repeat="r in gp.minutes" class="gp-click" ng-class="::{ 'gp-dim': r.dim, 'gp-first': r.first }" ng-click="gpSelect('minutes', r, $event)">
+                            <td class="gp-by" ng-if="::r.first" rowspan="{{ ::r.span }}">{{ ::r.by }}</td>
+                            <td title="{{ ::r.code }}">{{ ::r.name }}</td>
+                            <td class="gp-num">{{ ::r.planned }}</td>
+                            <td class="gp-num">{{ ::r.actual }}</td>
+                            <td class="gp-num gp-bar"><i ng-if="::r.w > 0" ng-style="::{ width: r.w + '%' }"></i><span>{{ ::r.text }}</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="gp-tabs" role="tablist">
+        <a href="" role="tab" ng-repeat="t in gp.tabs" ng-class="{ active: gp.tab === t.id }" ng-click="gpSetTab(t.id)">{{ t.name }}</a>
     </div>
     <div class="gp-tip" ng-if="gp.tip" ng-style="{ left: gp.tip.x + 'px', top: gp.tip.y + 'px' }">{{ gp.tip.text }}</div>
 </div>

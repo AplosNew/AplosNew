@@ -11,9 +11,10 @@ function GatePassDashboardController($scope, $rootScope, $http, commonMessage, $
     $scope.path = 'Products/GatePassRegister/';      // <-- তোমার আসল পাথ বসাও (Grievance-এর কন্ট্রোলারে দিলে সেটার পাথ)
 
     var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    var COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
-    var LIST_LIMIT = 300;      // লিস্টে প্রথমে এতগুলি রো, "Show all" দিলে সব
-    var passesAll = [], colorOf = {}, request = 0, version = null, loaded = null, lastCheck = 0, listAll = false;
+    // Power BI-এর রং; নতুন কোনো Reason এলে COLORS থেকে পরপর নেয়
+    var REASON_COLORS = { "FAMILY EMERGENCY": "#0e1a77", "BANK WORK": "#414fb1", "OFFICE WORK": "#717bc5", "FEVER": "#a0a7d8", "OTHER": "#118dff" };
+    var COLORS = ["#e66c37", "#6b007b", "#e044a7", "#744ec2", "#d9b300", "#d64550", "#197278", "#1aab40"];
+    var passesAll = [], colorOf = {}, request = 0, version = null, loaded = null, wanted = null, lastCheck = 0, lastDay = "";
 
     function filter(title, field) {
         return { title: title, field: field, options: [], checked: {}, count: 0, text: "All" };
@@ -21,18 +22,16 @@ function GatePassDashboardController($scope, $rootScope, $http, commonMessage, $
 
     $scope.gp = {
         FromDate: null, ToDate: null, loading: false, loaded: "",
-        period: "month",
-        periods: [{ value: "", text: "Custom Date" }, { value: "today", text: "Today" }, { value: "yesterday", text: "Yesterday" },
+        period: "yesterday",      // পেজ খুললে Power BI-এর মতো Yesterday
+        periods: [{ value: "", text: "All" }, { value: "today", text: "Today" }, { value: "yesterday", text: "Yesterday" },
         { value: "week", text: "This Week" }, { value: "month", text: "This Month" }, { value: "year", text: "This Year" }],
         auto: 0, updated: "", failed: false,      // Auto Refresh (মিনিট), 0 = বন্ধ
         autoList: [{ value: 0, text: "Off" }, { value: 1, text: "1 min" }, { value: 2, text: "2 min" }, { value: 5, text: "5 min" }],
         tab: 1,
-        tabs: [{ id: 1, name: "Quick Summary" }, { id: 2, name: "ResponsiblePerson Wise Summary" }, { id: 3, name: "Gate Pass List" }],
-        level: "Day", levels: ["Year", "Month", "Day"],
-        filters: [filter("AddedBy", "AddedBy"), filter("Employee Designation", "EmployeeDesignation"), filter("Gatepass Status", "GatepassStatus")],
+        tabs: [{ id: 1, name: "Quick Summary" }, { id: 2, name: "ResponsiblePerson Wise Summary" }],
+        filters: [filter("AddedBy", "AddedBy"), filter("EmployeeDesignation", "EmployeeDesignation")],
         open: null, sel: null, tip: null,
-        cards: { Total: 0, Avg: null, Planned: 0, Actual: 0 }, pie: [], trend: { points: [] }, employee: { keys: [], rows: [], total: 0 }, hours: [],
-        listMode: "list", list: [], listTotal: 0
+        cards: { Total: 0, Avg: "--", Planned: 0, Actual: 0 }, pie: [], trend: { points: [] }, employee: { keys: [], rows: [] }, minutes: []
     };
     var gp = $scope.gp;
 
@@ -56,8 +55,6 @@ function GatePassDashboardController($scope, $rootScope, $http, commonMessage, $
     function sum(rows, field) {
         return rows.reduce(function (t, r) { return t + (has(r[field]) ? Number(r[field]) : 0); }, 0);
     }
-    function fixed(v) { return v.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
-
     // সার্ভার লিস্ট, JSON টেক্সট বা { Data: [...] } যেভাবেই পাঠাক, এখানে লিস্ট বানানো হয়; না পারলে null
     function toList(v) {
         if (v === null || v === undefined || v === "") return [];
@@ -67,36 +64,93 @@ function GatePassDashboardController($scope, $rootScope, $http, commonMessage, $
         return key ? v[key] : null;
     }
 
-    // ---------- Period : তারিখ বসিয়ে দেয় (সপ্তাহ সোমবার থেকে, Power BI-এর মতো) ----------
-    function format(d) { return ("0" + d.getDate()).slice(-2) + "-" + MONTHS[d.getMonth()] + "-" + d.getFullYear(); }
-    function range(period) {
-        var now = new Date(), y = now.getFullYear(), m = now.getMonth(), d = now.getDate(), from = new Date(y, m, d), to = from;
-        if (period === "yesterday") from = to = new Date(y, m, d - 1);
-        else if (period === "week") from = new Date(y, m, d - (now.getDay() + 6) % 7);
-        else if (period === "month") from = new Date(y, m, 1);
-        else if (period === "year") from = new Date(y, 0, 1);
-        return { from: format(from), to: format(to) };
+    // ---------- তারিখ ----------
+    function pad(n) { return ("0" + n).slice(-2); }
+    function format(d) { return pad(d.getDate()) + "-" + MONTHS[d.getMonth()] + "-" + d.getFullYear(); }
+    function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+    function today() { var n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+    function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+    function daysBetween(a, b) { return Math.round((b - a) / 86400000); }
+    // অর্থবছরের শুরু (১ এপ্রিল) = স্লাইডারের প্রথম তারিখ
+    function yearStart() { var t = today(); return new Date(t.getFullYear() - (t.getMonth() < 3 ? 1 : 0), 3, 1); }
+    // 01-Apr-2026, 01/04/2026, 01-04-2026 বা 2026-04-01; লেখা অসম্পূর্ণ হলে null
+    function parse(v) {
+        var m = /^(\d{1,2})[-\/]([A-Za-z]{3}|\d{1,2})[-\/](\d{4})$/.exec(text(v)), y, mon, d;
+        if (m) {
+            y = +m[3]; d = +m[1];
+            mon = isNaN(m[2]) ? MONTHS.map(function (x) { return x.toLowerCase(); }).indexOf(m[2].toLowerCase()) : m[2] - 1;
+        } else {
+            m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text(v));
+            if (!m) return null;
+            y = +m[1]; mon = m[2] - 1; d = +m[3];
+        }
+        var date = new Date(y, mon, d);
+        return mon >= 0 && date.getMonth() === mon && date.getDate() === d ? date : null;
     }
-    $scope.gpSetPeriod = function () {
-        if (!gp.period) return;
-        var r = range(gp.period);
-        gp.FromDate = r.from;
-        gp.ToDate = r.to;
-        load(r.from, r.to, false);
-    };
+
+    // Period : লোড করা ডাটার উপর ফিল্টার (সপ্তাহ সোমবার থেকে)। Power BI-এর মতো Datewise চার্টে এটা লাগে না।
+    function periodRange() {
+        var t = today(), from = t, to = t;
+        if (!gp.period) return null;
+        if (gp.period === "yesterday") from = to = addDays(t, -1);
+        else if (gp.period === "week") from = addDays(t, -((t.getDay() + 6) % 7));
+        else if (gp.period === "month") from = new Date(t.getFullYear(), t.getMonth(), 1);
+        else if (gp.period === "year") from = new Date(t.getFullYear(), 0, 1);
+        return { from: iso(from), to: iso(to) };
+    }
 
     // ---------- Load ----------
+    // তারিখের ঘর বা স্লাইডার বদলালে নিজে থেকেই লোড হয়; পাশের বাটনেও হয়
     $scope.GetGatePassDashboard = function () {
-        if (!gp.FromDate || !gp.ToDate) { ShowResult("From Date and To Date are required.", "failure"); return; }
-        var r = range(gp.period);
-        if (r.from !== gp.FromDate || r.to !== gp.ToDate) gp.period = "";      // হাতে তারিখ বদলালে Custom Date
-        load(gp.FromDate, gp.ToDate, false);
+        var from = parse(gp.FromDate), to = parse(gp.ToDate), p = periodRange();
+        if (!from || !to) { ShowResult("From Date and To Date are required.", "failure"); return; }
+        if (from > to) { ShowResult("From Date cannot be after To Date.", "failure"); return; }
+        // বাছাই করা Period নতুন তারিখের বাইরে পড়লে All হয়ে যায়, না হলে সব খালি দেখাত
+        if (p && (p.to < iso(from) || p.from > iso(to))) gp.period = "";
+        load(format(from), format(to), false);
     };
+    $scope.$watchGroup(["gp.FromDate", "gp.ToDate"], function () {
+        var from = parse(gp.FromDate), to = parse(gp.ToDate);
+        if (!from || !to || from > to || (wanted && wanted.from === format(from) && wanted.to === format(to))) return;
+        $scope.GetGatePassDashboard();
+    });
+
+    // স্লাইডার : অর্থবছরের শুরু থেকে আজ পর্যন্ত
+    function slider(id) { return document.getElementById(id); }
+    function sliderStart() {
+        var start = yearStart(), from = parse(gp.FromDate);
+        return from && from < start ? from : start;
+    }
+    function syncSlider() {
+        var a = slider("gpSlideFrom"), b = slider("gpSlideTo"), from = parse(gp.FromDate), to = parse(gp.ToDate), start = sliderStart();
+        if (!a || !b || !from || !to) return;
+        a.min = b.min = 0;
+        a.max = b.max = Math.max(1, daysBetween(start, today()), daysBetween(start, to));
+        a.value = daysBetween(start, from);
+        b.value = daysBetween(start, to);
+        a.style.zIndex = Number(a.value) > a.max / 2 ? 2 : 1;      // দুই হাতল এক জায়গায় এলে যেটা সরানো যাবে সেটা উপরে
+        b.style.zIndex = Number(a.value) > a.max / 2 ? 1 : 2;
+    }
+    $timeout(function () {
+        [["gpSlideFrom", "FromDate"], ["gpSlideTo", "ToDate"]].forEach(function (s) {
+            var el = slider(s[0]);
+            if (!el) return;
+            el.addEventListener("input", function () {
+                var a = Number(slider("gpSlideFrom").value), b = Number(slider("gpSlideTo").value);
+                if (a > b) el.value = s[1] === "FromDate" ? b : a;
+            });
+            el.addEventListener("change", function () {
+                var date = format(addDays(sliderStart(), Number(el.value)));
+                $scope.$apply(function () { gp[s[1]] = date; });
+            });
+        });
+        syncSlider();
+    });
 
     // auto = true : টাইমার থেকে। শেষ Load করা তারিখই যায়, ডাটা না বদলালে সার্ভার পুরো ডাটা পাঠায় না।
     function load(from, to, auto) {
-        var no = ++request, period = auto ? loaded.period : gp.period;
-        var same = !!loaded && loaded.from === from && loaded.to === to;
+        var no = ++request, same = !!loaded && loaded.from === from && loaded.to === to;
+        wanted = { from: from, to: to };
         lastCheck = Date.now();
         if (!auto) gp.loading = true;
         $http({
@@ -111,13 +165,15 @@ function GatePassDashboardController($scope, $rootScope, $http, commonMessage, $
                 if (!list) { fail(auto, "Dashboard data format is not valid."); return; }
                 passesAll = list;
                 version = d.Version;
-                if (!auto) { gp.sel = null; colorOf = {}; listAll = false; }
+                if (!auto) { gp.sel = null; colorOf = {}; }
                 prepare(auto);
                 $scope.gpRefresh();
             }
-            // রাত ১২টার পরে "Today" নিজে থেকেই নতুন দিনে যায়, তখন তারিখের ঘরও বদলায়
-            if (auto && !same && gp.FromDate === loaded.from && gp.ToDate === loaded.to) { gp.FromDate = from; gp.ToDate = to; }
-            loaded = { from: from, to: to, period: period };
+            // To Date আজকের হলে রাত ১২টার পরে নিজে থেকেই নতুন দিনে যায়, তখন তারিখের ঘরও বদলায়
+            if (auto && !same && gp.ToDate === loaded.to) gp.ToDate = to;
+            loaded = { from: from, to: to, follow: to === format(today()) };
+            if (lastDay !== iso(today())) $scope.gpRefresh();      // দিন বদলালে Yesterday / Today-ও বদলায়
+            syncSlider();
             gp.loaded = from + " to " + to;
             gp.loading = false;
             gp.failed = false;
@@ -143,17 +199,16 @@ function GatePassDashboardController($scope, $rootScope, $http, commonMessage, $
             });
             f.options.sort(compare);
         });
-        var used = Object.keys(colorOf).length;
+        var used = Object.keys(colorOf).filter(function (k) { return !REASON_COLORS[k.toUpperCase()]; }).length;
         groupBy(passesAll, byField("Reason")).sort(byCount).forEach(function (g) {
-            if (!colorOf[g.key]) colorOf[g.key] = COLORS[used++] || "#8a8a8a";
+            if (!colorOf[g.key]) colorOf[g.key] = REASON_COLORS[g.key.toUpperCase()] || COLORS[used++] || "#8a8a8a";
         });
     }
 
     // ---------- Auto Refresh ----------
     // ব্রাউজারের অন্য ট্যাবে থাকলে থেমে থাকে, ফিরে এলে সময় পেরিয়ে থাকলে সাথে সাথে আনে
     function reload() {
-        var r = loaded.period ? range(loaded.period) : loaded;
-        load(r.from, r.to, true);
+        load(loaded.from, loaded.follow ? format(today()) : loaded.to, true);
     }
     function tick() {
         if (!gp.auto || !loaded || gp.loading || document.hidden || Date.now() - lastCheck < gp.auto * 60000) return;
@@ -181,32 +236,37 @@ function GatePassDashboardController($scope, $rootScope, $http, commonMessage, $
             var on = f.options.filter(function (o) { return f.checked[o]; });
             if (on.length && on.length < f.options.length) filters[f.field] = on;
         });
+        // Datewise অংশে Period লাগে না, সেটা সার্ভারে আলাদা করা আছে
+        var period = periodRange();
+        if (period) filters.Period = [period.from, period.to];
         // যে চার্টে ক্লিক করা হয়েছে সেটা স্ক্রিনে পুরোটাই থাকে, তাই তার নিজের রিপোর্টেও পুরোটা যায়
         if (gp.sel && gp.sel.source !== report) gp.sel.match.forEach(function (m) {
-            filters[m.field.indexOf("Date:") === 0 ? "GatepassDate" : m.field] = [m.value];
+            filters[m.field] = [m.value];
         });
         $window.open($scope.path + "GatePassExcelReport?report=" + report + "&fromDate=" + encodeURIComponent(loaded.from)
             + "&toDate=" + encodeURIComponent(loaded.to) + "&filters=" + encodeURIComponent(JSON.stringify(filters)), "_blank");
     };
 
-    // ---------- PDF : overall = কার্ড + প্রথম দুই ট্যাব, না হলে শুধু ঐ বক্স। আলাদা ফ্রেমে প্রিন্ট, তাই সাইটের মেনু আসে না ----------
+    // ---------- PDF : overall = দুই ট্যাব, না হলে শুধু ঐ বক্স। আলাদা ফ্রেমে প্রিন্ট, তাই সাইটের মেনু আসে না ----------
+    function printPage(tab) {
+        var grid = document.querySelector(".gp .gp-grid").cloneNode(true);
+        grid.className = "gp-grid gp-t" + tab;
+        [].forEach.call(grid.querySelectorAll("[data-tab]"), function (n) {
+            if (n.getAttribute("data-tab") === String(tab)) n.classList.remove("ng-hide");
+            else n.parentNode.removeChild(n);
+        });
+        return grid.outerHTML;
+    }
     $scope.gpPrint = function (id) {
-        if (id === "gpList") $scope.gpListAll();
-        $timeout(function () { print(id); });      // লিস্টের সব রো আঁকা শেষ হওয়ার পরে
-    };
-    function print(id) {
         var old = document.getElementById("gpPrintFrame");
         if (old) old.parentNode.removeChild(old);
         var css = [].map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
             return '<link rel="stylesheet" href="' + l.href + '">';
         }).join("");
-        var body = document.querySelector(id === "overall" ? ".gp .gp-main" : "#" + id).cloneNode(true);
-        [].forEach.call(body.querySelectorAll(".ng-hide"), function (n) { n.classList.remove("ng-hide"); });
-        var pane = body.querySelector(".gp-listpane");
-        if (pane) pane.parentNode.removeChild(pane);
+        var period = gp.periods.filter(function (p) { return p.value === gp.period; })[0].text;
         var note = document.createElement("p");
-        note.textContent = [id === "overall" ? "" : gp.loaded].concat(gp.filters.filter(function (f) { return f.count; })
-            .map(function (f) { return f.title + ": " + f.text; }), id !== "overall" && gp.sel ? "Selected: " + gp.sel.label : "")
+        note.textContent = [gp.loaded, id === "gpDate" ? "" : "Period: " + period].concat(gp.filters.filter(function (f) { return f.count; })
+            .map(function (f) { return f.title + ": " + f.text; }), gp.sel ? "Selected: " + gp.sel.label : "")
             .filter(function (t) { return t; }).join(" | ");
         var frame = document.createElement("iframe");
         frame.id = "gpPrintFrame";
@@ -222,9 +282,10 @@ function GatePassDashboardController($scope, $rootScope, $http, commonMessage, $
         };
         doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>GatePass Dashboard</title>' + css
             + "<style>" + document.getElementById("gpStyle").textContent + '</style></head><body class="gp gp-print">'
-            + '<div class="gp-title">GatePass Dashboard</div>' + note.outerHTML + body.outerHTML + "</body></html>");
+            + '<div class="gp-title">GatePass Dashboard</div>' + note.outerHTML
+            + (id === "overall" ? printPage(1) + printPage(2) : document.getElementById(id).outerHTML) + "</body></html>");
         doc.close();
-    }
+    };
 
     // ---------- ফিল্টার ----------
     function passes(r) {
@@ -234,7 +295,7 @@ function GatePassDashboardController($scope, $rootScope, $http, commonMessage, $
         return gp.sel.match.every(function (m) { return keyOf(r, m.field) === m.value; });
     }
     function keyOf(r, field) {
-        return field.indexOf("Date:") === 0 ? dateKey(r, field.substr(5)) : name(r[field]);
+        return field === "GatepassDate" ? dayOf(r) : name(r[field]);
     }
     function isDim(source, match) {
         return !!gp.sel && gp.sel.source === source && !angular.equals(gp.sel.match, match);
@@ -242,20 +303,7 @@ function GatePassDashboardController($scope, $rootScope, $http, commonMessage, $
 
     $scope.gpOpen = function (f) { gp.open = gp.open === f ? null : f; };
     $scope.gpAll = function (f) { f.checked = {}; $scope.gpRefresh(); };
-    $scope.gpClear = function () {
-        gp.filters.forEach(function (f) { f.checked = {}; });
-        gp.sel = null;
-        $scope.gpRefresh();
-    };
-    // চার্টে করা বাছাই অন্য ট্যাবেও থাকে, যেমন একটা Reason বেছে তার লিস্ট দেখা যায়
-    $scope.gpSetTab = function (id) { gp.tab = id; gp.tip = null; listAll = false; $scope.gpRefresh(); };
-    $scope.gpSetLevel = function (l) {
-        gp.level = l;
-        if (gp.sel && gp.sel.source === "date") gp.sel = null;
-        $scope.gpRefresh();
-    };
-    $scope.gpSetList = function (mode) { gp.listMode = mode; listAll = false; $scope.gpRefresh(); };
-    $scope.gpListAll = function () { listAll = true; $scope.gpRefresh(); };
+    $scope.gpSetTab = function (id) { gp.tab = id; gp.sel = null; gp.tip = null; $scope.gpRefresh(); };
     // চার্ট বা টেবিলে ক্লিক : বাকি সব ভিজ্যুয়াল ফিল্টার হয়, আবার ক্লিক করলে উঠে যায়
     $scope.gpSelect = function (source, item, $event) {
         if ($event) $event.stopPropagation();
@@ -276,160 +324,171 @@ function GatePassDashboardController($scope, $rootScope, $http, commonMessage, $
             f.count = on.length;
             f.text = on.length ? on.join(", ") : "All";
         });
-        var base = passesAll.filter(passes);
-        function rowsFor(source) { return gp.sel && gp.sel.source !== source ? base.filter(selected) : base; }
+        lastDay = iso(today());
+        var all = passesAll.filter(passes), p = periodRange();
+        var base = p ? all.filter(function (r) { return dayOf(r) >= p.from && dayOf(r) <= p.to; }) : all;
+        function rowsFor(source, rows) { return gp.sel && gp.sel.source !== source ? rows.filter(selected) : rows; }
 
-        buildCards(rowsFor(null));
-        buildPie(rowsFor("reason"));
-        buildTrend(rowsFor("date"));
-        buildEmployee(rowsFor("employee"));
-        buildHours(rowsFor("hours"));
-        buildList(rowsFor(null));
+        buildCards(rowsFor(null, base));
+        buildPie(rowsFor("reason", base));
+        buildTrend(rowsFor("date", all));
+        buildEmployee(rowsFor("employee", base));
+        buildMinutes(rowsFor("minutes", base));
     };
 
     function buildCards(rows) {
         var done = rows.filter(function (r) { return has(r.OutsideMinutes); });
         gp.cards = {
-            Total: rows.length, Avg: done.length ? sum(done, "OutsideMinutes") / done.length : null,
-            Planned: sum(rows, "PlannedMinutes") / 60, Actual: sum(rows, "OutsideMinutes") / 60
+            Total: rows.length, Avg: done.length ? (sum(done, "OutsideMinutes") / done.length).toFixed(2) : "--",
+            Planned: sum(rows, "PlannedMinutes"), Actual: sum(rows, "OutsideMinutes")
         };
     }
 
     function buildPie(rows) {
-        var at = 0;
-        gp.pie = groupBy(rows, byField("Reason")).sort(byCount).map(function (g) {
+        var at = 0, total = rows.length, R = 68, CX = 155, CY = 105;
+        function point(angle, radius) { return [CX + radius * Math.sin(angle), CY - radius * Math.cos(angle)]; }
+        function xy(p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); }
+        var list = groupBy(rows, byField("Reason")).sort(byCount).map(function (g) {
             var n = g.rows.length, match = [{ field: "Reason", value: g.key }];
-            var a = at / rows.length * 2 * Math.PI, b = (at += n) / rows.length * 2 * Math.PI, mid = (a + b) / 2;
+            var a = at / total * 2 * Math.PI, b = (at += n) / total * 2 * Math.PI, c = "A" + R + " " + R + " 0 ";
             return {
-                n: n, label: g.key, color: colorOf[g.key], match: match, dim: isDim("reason", match),
-                pct: Math.round(n * 1000 / rows.length) / 10, path: arc(a, b, 88),
-                tx: 130 + 101 * Math.sin(mid), ty: 114 - 101 * Math.cos(mid), show: n / rows.length >= 0.02
+                n: n, label: g.key, color: colorOf[g.key], match: match, dim: isDim("reason", match), mid: (a + b) / 2,
+                pct: Math.round(n * 10000 / total) / 100,
+                path: n === total ? "M" + xy(point(0, R)) + c + "1 1 " + xy(point(Math.PI, R)) + c + "1 1 " + xy(point(0, R)) + "Z"
+                    : "M" + xy(point(a, R)) + c + (b - a > Math.PI ? 1 : 0) + " 1 " + xy(point(b, R)) + "L" + CX + " " + CY + "Z"
             };
         });
-    }
-    function arc(a, b, r) {
-        function at(angle) { return (130 + r * Math.sin(angle)).toFixed(2) + " " + (110 - r * Math.cos(angle)).toFixed(2); }
-        var c = " A" + r + " " + r + " 0 ";
-        if (b - a > 2 * Math.PI - 0.0001) return "M" + at(0) + c + "1 1 " + at(Math.PI) + c + "1 1 " + at(0) + "Z";
-        return "M" + at(a) + c + (b - a > Math.PI ? 1 : 0) + " 1 " + at(b) + " L130 110Z";
+        // লেখাগুলি ডানে-বামে ভাগ করে উপর-নিচে সাজানো, যাতে একটার উপর আরেকটা না পড়ে
+        [1, -1].forEach(function (side) {
+            var part = list.filter(function (s) { return (Math.sin(s.mid) >= 0 ? 1 : -1) === side; });
+            part.forEach(function (s) { s.y = point(s.mid, R + 16)[1]; });
+            part.sort(function (p, q) { return p.y - q.y; });
+            part.forEach(function (s, i) { s.y = Math.max(s.y, 10, i ? part[i - 1].y + 15 : 0); });
+            for (var i = part.length - 1; i >= 0; i--) part[i].y = Math.min(part[i].y, i === part.length - 1 ? 202 : part[i + 1].y - 15);
+            part.forEach(function (s) {
+                var x = Math.max(24, Math.abs(point(s.mid, R + 12)[0] - CX)) * side + CX;
+                s.tx = x + 9 * side;
+                s.ty = s.y + 4;
+                s.anchor = side > 0 ? "start" : "end";
+                s.line = "M" + xy(point(s.mid, R + 1)) + "L" + xy([x, s.y]) + "H" + (x + 6 * side).toFixed(1);
+            });
+        });
+        gp.pie = list;
     }
 
     // GatepassDate = "2026-12-15 10:20:30"
-    function dateKey(r, level) {
-        return text(r.GatepassDate).substr(0, level === "Year" ? 4 : level === "Month" ? 7 : 10);
+    function dayOf(r) { return text(r.GatepassDate).substr(0, 10); }
+    function byDay(rows, length) {
+        return groupBy(rows, function (r) { return dayOf(r).substr(0, length); }).sort(function (a, b) { return compare(a.key, b.key); });
     }
-    function dateLabel(key) {
-        var p = key.split("-"), month = p[1] && MONTHS[p[1] - 1];
-        return p.length === 1 ? p[0] : (p[2] ? p[2] + "-" : "") + month + "-" + p[0];
-    }
-    function dateGroups(rows, level) {
-        return groupBy(rows, function (r) { return dateKey(r, level); }).sort(function (a, b) { return compare(a.key, b.key); });
-    }
+    function toDate(key) { var p = key.split("-"); return new Date(p[0], p[1] - 1, p[2]); }
+
     function buildTrend(rows) {
-        var level = gp.level, list = dateGroups(rows, level);
+        var list = byDay(rows, 10), X0 = 48, X1 = 614, Y0 = 175, Y1 = 22;
+        if (!list.length) { gp.trend = { points: [], ticks: [], path: "" }; return; }
         var max = list.reduce(function (m, g) { return Math.max(m, g.rows.length); }, 0);
-        var unit = Math.pow(10, Math.floor(Math.log(Math.max(max, 1)) / Math.LN10)), gap = unit;
-        [0.25, 0.5, 1, 2].some(function (k) {
-            gap = Math.max(1, Math.ceil(unit * k));
-            return max / gap <= 5;
-        });
-        var top = Math.max(gap, Math.ceil(max / gap) * gap), step = list.length ? 590 / list.length : 590;
-        function y(v) { return 250 - v / top * 215; }
+        var unit = Math.pow(10, Math.floor(Math.log(max) / Math.LN10)), gap = unit;
+        [0.25, 0.5, 1, 2].some(function (k) { gap = Math.max(1, Math.ceil(unit * k)); return max / gap <= 5; });
+        var top = Math.ceil(max / gap) * gap, first = toDate(list[0].key), span = daysBetween(first, toDate(list[list.length - 1].key));
+        function y(v) { return Y0 - v / top * (Y0 - Y1); }
         var ticks = [];
         for (var v = 0; v <= top; v += gap) ticks.push({ v: v, y: y(v) });
+
         // জায়গা কম হলে কিছু লেখা বাদ যায়; মাউস নিলে সব মান দেখা যায়
-        var everyLabel = Math.ceil((level === "Day" ? 48 : 64) / step), everyValue = Math.ceil(20 / step);
-        var points = list.map(function (g, i) {
-            var n = g.rows.length, match = [{ field: "Date:" + level, value: g.key }], label = dateLabel(g.key);
-            return {
-                n: n, x: 40 + step * (i + 0.5), y: y(n), label: label, short: level === "Day" ? label.substr(0, 6) : label,
-                showLabel: i % everyLabel === 0, showValue: i % everyValue === 0 || n === max,
-                match: match, dim: isDim("date", match)
+        var lastLabel = -1000, lastValue = -1000;
+        var points = list.map(function (g) {
+            var n = g.rows.length, d = toDate(g.key), match = [{ field: "GatepassDate", value: g.key }];
+            var x = span ? X0 + daysBetween(first, d) / span * (X1 - X0) : (X0 + X1) / 2;
+            var p = {
+                n: n, x: x, y: y(n), label: format(d), short: MONTHS[d.getMonth()] + " " + d.getDate(),
+                w: Math.max(3, span ? (X1 - X0) / span : 200), match: match, dim: isDim("date", match),
+                showLabel: x - lastLabel >= 48, showValue: x - lastValue >= 20 || n === max
             };
+            if (p.showLabel) lastLabel = x;
+            if (p.showValue) lastValue = x;
+            return p;
         });
-        gp.trend = {
-            points: points, ticks: ticks, step: step,
-            path: points.map(function (p, i) { return (i ? "L" : "M") + p.x.toFixed(1) + " " + p.y.toFixed(1); }).join(" ")
-        };
+        gp.trend = { points: points, ticks: ticks, path: curve(points) };
+    }
+    // মসৃণ লাইন; বিন্দুর উপরে বা নিচে বাড়তি বাঁক নেয় না (monotone cubic)
+    function curve(p) {
+        var n = p.length, slope = [], m = [], path = "M" + p[0].x.toFixed(1) + " " + p[0].y.toFixed(1), i;
+        for (i = 0; i < n - 1; i++) slope.push((p[i + 1].y - p[i].y) / (p[i + 1].x - p[i].x));
+        for (i = 0; i < n; i++) {
+            var a = slope[i - 1], b = slope[i];
+            m.push(a === undefined ? b || 0 : b === undefined ? a : a * b <= 0 ? 0 : 2 * a * b / (a + b));
+        }
+        for (i = 0; i < n - 1; i++) {
+            var h = (p[i + 1].x - p[i].x) / 3;
+            path += " C" + [p[i].x + h, p[i].y + m[i] * h, p[i + 1].x - h, p[i + 1].y - m[i + 1] * h, p[i + 1].x, p[i + 1].y]
+                .map(function (v) { return v.toFixed(1); }).join(" ");
+        }
+        return path;
     }
 
-    // AddedBy > কর্মী, কলামে তারিখ। তারিখ ৩১টার বেশি হলে কলাম মাস অনুযায়ী।
-    // একই নামের আলাদা কর্মী যেন এক না হয়, তাই EmployeeId দিয়ে গোনা হয়
+    // একই নামের আলাদা কর্মী আলাদা রো (EmployeeId দিয়ে); তখন নামের পাশে কোডও দেখায়
+    function people(rows) {
+        var list = groupBy(rows, byField("EmployeeId")), used = {};
+        list.forEach(function (e) {
+            e.name = text(e.rows[0].EmployeeName);
+            e.code = text(e.rows[0].EmployeeCode);
+            used["$" + e.name] = (used["$" + e.name] || 0) + 1;
+        });
+        list.forEach(function (e) { e.label = e.name + (used["$" + e.name] > 1 ? " (" + e.code + ")" : ""); });
+        return list;
+    }
+
+    // Approvedby > কর্মী, কলামে দিন (Power BI-এর মতো শুধু 29)। একাধিক মাস থাকলে 29-Dec, ৩১ দিনের বেশি হলে মাস।
     function buildEmployee(rows) {
-        var level = "Day", days = dateGroups(rows, level), out = [];
-        if (days.length > 31) { level = "Month"; days = dateGroups(rows, level); }
-        groupBy(rows, byField("AddedBy")).sort(byCount).forEach(function (a) {
-            var list = groupBy(a.rows, byField("EmployeeId")).sort(function (x, y) {
-                return y.rows.length - x.rows.length || compare(text(x.rows[0].EmployeeName), text(y.rows[0].EmployeeName));
-            });
+        var length = 10, days = byDay(rows, 10), out = [];
+        var oneMonth = byDay(rows, 7).length === 1;
+        if (days.length > 31) { length = 7; days = byDay(rows, 7); }
+        groupBy(rows, byField("Approvedby")).sort(byCount).forEach(function (a) {
+            var list = people(a.rows).sort(function (x, y) { return y.rows.length - x.rows.length || compare(x.label, y.label); });
             list.forEach(function (e, i) {
-                var r = e.rows[0], match = [{ field: "AddedBy", value: a.key }, { field: "EmployeeId", value: e.key }];
+                var match = [{ field: "Approvedby", value: a.key }, { field: "EmployeeId", value: e.key }];
                 out.push({
-                    first: i === 0, span: list.length, by: a.key, name: text(r.EmployeeName), code: text(r.EmployeeCode), n: e.rows.length,
-                    label: a.key + ", " + text(r.EmployeeName), match: match, dim: isDim("employee", match),
+                    first: i === 0, span: list.length, by: a.key, name: e.label, code: e.code, n: e.rows.length,
+                    label: a.key + ", " + e.label, match: match, dim: isDim("employee", match),
                     cells: days.map(function (d) {
-                        return { n: e.rows.filter(function (x) { return dateKey(x, level) === d.key; }).length || "" };
+                        return e.rows.filter(function (x) { return dayOf(x).substr(0, length) === d.key; }).length || "";
                     })
                 });
             });
         });
         gp.employee = {
-            rows: out, total: rows.length,
+            rows: out,
             keys: days.map(function (d) {
-                var label = dateLabel(d.key);
-                return { label: level === "Day" ? label.substr(0, 6) : label, n: d.rows.length };
+                var p = d.key.split("-"), month = MONTHS[p[1] - 1];
+                return length === 7 ? month + "-" + p[0] : oneMonth ? String(Number(p[2])) : p[2] + "-" + month;
             })
         };
     }
 
-    // Excess = আসল সময় - নির্ধারিত সময়, শুধু যারা ফিরেছে তাদের; কেউ না ফিরলে খালি
-    function hoursOf(o, rows) {
-        function any(field) { return rows.some(function (r) { return has(r[field]); }); }
-        var done = rows.filter(function (r) { return has(r.OutsideMinutes) && has(r.PlannedMinutes); });
-        o.planned = any("PlannedMinutes") ? fixed(sum(rows, "PlannedMinutes") / 60) : "";
-        o.actual = any("OutsideMinutes") ? fixed(sum(rows, "OutsideMinutes") / 60) : "";
-        o.excess = done.length ? sum(done, "OutsideMinutes") - sum(done, "PlannedMinutes") : "";
-        o.w = 0;
-        return o;
-    }
-    function buildHours(rows) {
+    // Excess = আসল সময় - নির্ধারিত সময় (Power BI-এর মতো: না ফিরলে আসল সময় ০ ধরা হয়)
+    function buildMinutes(rows) {
         var out = [];
-        groupBy(rows, byField("AddedBy")).sort(function (a, b) { return compare(a.key, b.key); }).forEach(function (a) {
-            var start = out.length;
-            groupBy(a.rows, byField("EmployeeId")).sort(function (x, y) {
-                return compare(text(x.rows[0].EmployeeName), text(y.rows[0].EmployeeName)) || compare(x.key, y.key);
-            }).forEach(function (e) {
-                var r = e.rows[0], list = groupBy(e.rows, byField("Reason")).sort(function (x, y) { return compare(x.key, y.key); });
-                list.forEach(function (g, i) {
-                    var match = [{ field: "AddedBy", value: a.key }, { field: "EmployeeId", value: e.key }, { field: "Reason", value: g.key }];
-                    out.push(hoursOf({
-                        first: false, firstName: i === 0, spanName: list.length, by: a.key, name: text(r.EmployeeName), code: text(r.EmployeeCode),
-                        reason: g.key, label: text(r.EmployeeName) + ", " + g.key, match: match, dim: isDim("hours", match), total: false
-                    }, g.rows));
+        groupBy(rows, byField("Approvedby")).sort(function (a, b) { return compare(a.key, b.key); }).forEach(function (a) {
+            var list = people(a.rows).sort(function (x, y) { return compare(x.label, y.label); });
+            list.forEach(function (e, i) {
+                var match = [{ field: "Approvedby", value: a.key }, { field: "EmployeeId", value: e.key }];
+                var planned = e.rows.some(function (r) { return has(r.PlannedMinutes); }), actual = e.rows.some(function (r) { return has(r.OutsideMinutes); });
+                var excess = sum(e.rows, "OutsideMinutes") - sum(e.rows, "PlannedMinutes");
+                out.push({
+                    first: i === 0, span: list.length, by: a.key, name: e.label, code: e.code,
+                    planned: planned ? sum(e.rows, "PlannedMinutes") : "", actual: actual ? sum(e.rows, "OutsideMinutes") : "",
+                    excess: excess, text: planned || actual ? excess.toFixed(2) : "",
+                    label: a.key + ", " + e.label, match: match, dim: isDim("minutes", match)
                 });
             });
-            out[start].first = true;
-            out[start].span = out.length - start;
         });
-        var max = out.reduce(function (m, r) { return Math.max(m, r.excess || 0); }, 0);
-        out.forEach(function (r) { r.w = r.excess > 0 ? r.excess / max * 70 : 0; });
-        if (out.length) out.push(hoursOf({ total: true, dim: false, first: true, span: 1, firstName: true, spanName: 1, by: "Total", name: "", code: "", reason: "" }, rows));
-        gp.hours = out;
+        var max = out.reduce(function (m, r) { return Math.max(m, r.excess); }, 0);
+        out.forEach(function (r) { r.w = r.excess > 0 ? r.excess / max * 100 : 0; });
+        gp.minutes = out;
     }
 
-    // লিস্ট শুধু ৩ নম্বর ট্যাব খোলা থাকলে আঁকা হয়, যাতে বাকি ট্যাব হালকা থাকে
-    function buildList(rows) {
-        function time(v) { v = text(v); return v ? v.substr(8, 2) + "-" + MONTHS[v.substr(5, 2) - 1] + " " + v.substr(11, 5) : ""; }
-        if (gp.listMode === "outside") rows = rows.filter(function (r) { return r.GatepassStatus === "Outside"; });
-        gp.listTotal = rows.length;
-        gp.list = gp.tab !== 3 ? [] : (listAll ? rows : rows.slice(0, LIST_LIMIT)).map(function (r) {
-            var o = { date: time(r.GatepassDate), out: time(r.ActualOutTime), back: time(r.ActualInTime) };
-            ["Id", "EmployeeName", "EmployeeCode", "EmployeeDesignation", "Reason", "FromTime", "ToTime", "PlannedMinutes", "OutsideMinutes",
-                "GatepassStatus", "AddedBy", "Remark"].forEach(function (f) { o[f] = text(r[f]); });
-            return o;
-        });
-    }
-
-    // ---------- পেজ খুললে : চলতি মাসের ১ তারিখ থেকে আজ ----------
-    $scope.gpSetPeriod();
+    // ---------- পেজ খুললে : অর্থবছরের শুরু থেকে আজ, Period = Yesterday ----------
+    gp.FromDate = format(yearStart());
+    gp.ToDate = format(today());
+    $scope.GetGatePassDashboard();
 }
