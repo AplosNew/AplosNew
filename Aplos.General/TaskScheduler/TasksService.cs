@@ -10,6 +10,8 @@ using OTSBD;
 using Syncfusion.XlsIO;
 using System.IO;
 using Library.Service.EmployeeServices;
+using Library.Crosscutting.Security;
+using System.Threading;
 
 namespace Library.General.TaskScheduler
 {
@@ -5146,6 +5148,151 @@ GROUP BY DG.Id,DG.UserName,e.UserName ,TTM.IsTaskMilestone
                 throw ex;
             }
         }
+
+        public IEnumerable<object> GetSalesOrderList()
+        {
+            try
+            {
+                string _sql = @"SELECT SOFlag = CAST(0 AS BIT),
+P.UserName AS Customer,MOI.BuyerReferenceNo , isnull(PO.PONumber,'') AS CustomerPO,MOI.OwnReferenceNo, ART.StandardName AS ArticleName
+	                            , SO.Id AS SalesOrderId,SO.Id SONo, DeliveryDate = REPLACE(CONVERT(CHAR(11), DeliveryDate, 106),' ','-'),SO.Reason
+								,SO.DeliveryGroup,isnull(MOI.ProductionGrouping,'') AS ProductionGroup,SO.MasterOrderItemId
+,ISNULL(fc.CharacteristicsValueId,'') FirstCharacteristicsValueId,ISNULL(cv1.UserName,'') AS FirstCharacteristicsValue
+                       FROM 
+                       [TRN].[SalesOrder] AS SO 
+                       JOIN [TRN].[MasterOrderItem] AS MOI ON SO.MasterOrderItemId=MOI.Id
+                       JOIN [TRN].[MasterOrder] AS MO ON MOI.MasterOrderId = MO.Id
+                       LEFT JOIN [MST].[MaterialMasterArticle] AS ART ON MOI.ArticleId = ART.Id
+                       LEFT JOIN [HKP].[Party] AS P ON MO.PartyId = P.Id
+					   LEFT JOIN HKP.BUYER b on b.Id=MO.BuyerId
+                       LEFT JOIN [TRN].[CustomerPO] AS PO ON SO.CustomerPOId = PO.Id
+                       LEFT JOIN [HKP].[OrderStatus] AS OS ON SO.OrderStatusId = OS.Id
+                       LEFT JOIN [HKP].[OrderCategory] AS OC ON SO.OrderCategoryId = OC.Id
+					   LEFT JOIN trn.FirstCharacteristics AS fc ON fc.SalesOrderId=so.Id
+                       LEFT JOIN hkp.CharacteristicsValue AS cv1 ON cv1.Id=fc.CharacteristicsValueId
+                      WHERE SO.OrderStatusId IN('Active','Running') ORDER BY MOI.ArticleID";
+                return _sqlRepository.GetDataCollection(_sql, null);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        public void SaveSOMap(List<Dictionary<string, object>> data, string masterId)
+        {
+            try
+            {
+                if (data != null)
+                {
+                    DataSet dsMaster;
+                    ConnectionManager.DAL.ConManager con = new ConnectionManager.DAL.ConManager("1");
+                    con.OpenDataSetThroughAdapter("SELECT * FROM dbo.SalesOrderUserTaskManagement Where OrderUserTaskManagementMasterId='" + masterId + "'", out dsMaster, false, "1");
+
+                    foreach (var item in data)
+                    {
+                        DataView dv = new DataView(dsMaster.Tables[0]);
+                        dv.RowFilter = "Id=" + item["Id"] + " AND SalesOrderId='" + item["SalesOrderId"] + "'";
+
+                        if (dv.Count == 0)
+                        {
+                            AddNewRow(dsMaster.Tables[0], item);
+                        }
+                        else
+                        {
+                            DataRow drmo = dv[0].Row;
+                            EditRow(drmo, item);
+                        }
+                    }
+
+
+                    clsStaticInfo obj = new clsStaticInfo();
+                    obj.SaveDataSets(dsMaster);
+                }
+
+
+
+            }
+            catch (Exception ex)
+            {
+                throw (ex);
+            }
+        }
+
+        public IEnumerable<object> GetSalesOrderUserTaskList(string masterId)
+        {
+            try
+            {
+                string _sql = @"SELECT TS.*,
+P.UserName AS Customer,MOI.BuyerReferenceNo , isnull(PO.PONumber,'') AS CustomerPO,MOI.OwnReferenceNo, ART.StandardName AS ArticleName
+	                            , SO.Id AS SalesOrderId,SO.Id SONo, DeliveryDate = REPLACE(CONVERT(CHAR(11), DeliveryDate, 106),' ','-'),SO.Reason
+								,SO.DeliveryGroup,isnull(MOI.ProductionGrouping,'') AS ProductionGroup,SO.MasterOrderItemId
+,ISNULL(fc.CharacteristicsValueId,'') FirstCharacteristicsValueId,ISNULL(cv1.UserName,'') AS FirstCharacteristicsValue
+                       FROM SalesOrderUserTaskManagement TS
+                       LEFT JOIN [TRN].[SalesOrder] AS SO ON SO.Id=TS.SalesOrderId
+                       JOIN [TRN].[MasterOrderItem] AS MOI ON SO.MasterOrderItemId=MOI.Id
+                       JOIN [TRN].[MasterOrder] AS MO ON MOI.MasterOrderId = MO.Id
+                       LEFT JOIN [MST].[MaterialMasterArticle] AS ART ON MOI.ArticleId = ART.Id
+                       LEFT JOIN [HKP].[Party] AS P ON MO.PartyId = P.Id
+					   LEFT JOIN HKP.BUYER b on b.Id=MO.BuyerId
+                       LEFT JOIN [TRN].[CustomerPO] AS PO ON SO.CustomerPOId = PO.Id
+                       LEFT JOIN [HKP].[OrderStatus] AS OS ON SO.OrderStatusId = OS.Id
+                       LEFT JOIN [HKP].[OrderCategory] AS OC ON SO.OrderCategoryId = OC.Id
+					   LEFT JOIN trn.FirstCharacteristics AS fc ON fc.SalesOrderId=so.Id
+                       LEFT JOIN hkp.CharacteristicsValue AS cv1 ON cv1.Id=fc.CharacteristicsValueId
+                      WHERE TS.OrderUserTaskManagementMasterId='" + masterId+"' ORDER BY MOI.ArticleID";
+                return _sqlRepository.GetDataCollection(_sql, null);
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
+        }
+
+        private void AddNewRow(DataTable dt, Dictionary<string, object> sourceData)
+        {
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+            DataRow dr = dt.NewRow();
+
+            foreach (var item in sourceData.Keys)
+            {
+                try
+                {
+                    dr[item] = sourceData[item];
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            dr["AddedBy"] = identity.Name;
+            dr["AddedDate"] = System.DateTime.Now.ToString();
+            dr["AddedFromIP"] = identity.IPAddress;
+
+            dt.Rows.Add(dr);
+        }
+        private void EditRow(DataRow dr, Dictionary<string, object> sourceData)
+        {
+            var identity = (CustomIdentity)Thread.CurrentPrincipal.Identity;
+            dr.BeginEdit();
+
+            foreach (var item in sourceData.Keys)
+            {
+                try
+                {
+                    dr[item] = sourceData[item];
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            dr["UpdatedBy"] = identity.Name;
+            dr["UpdatedDate"] = System.DateTime.Now.ToString();
+            dr["UpdatedFromIP"] = identity.IPAddress;
+            dr.EndEdit();
+        }
+
     }
 }
 

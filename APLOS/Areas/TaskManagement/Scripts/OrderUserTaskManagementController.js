@@ -85,6 +85,7 @@ function OrderUserTaskManagementController(cboService, commonMessage, $scope, $r
 
     $scope.Get = function (args) {
         $scope.ModelNew = Object.assign({}, args.data);
+        $scope.GetOrderUserSelectedTaskMaster();
         $scope.Action = 'Update';
         if (!$rootScope.isCollapsed) {
             $rootScope.toggle();
@@ -148,7 +149,7 @@ function OrderUserTaskManagementController(cboService, commonMessage, $scope, $r
         $scope.ModelNew = Object.assign({}, $scope.ModelTemp);
     }
 
-    
+
 
     //#region OrderUserTask
 
@@ -176,7 +177,7 @@ function OrderUserTaskManagementController(cboService, commonMessage, $scope, $r
         angular.element(document.querySelector('#taskpopUp')).modal('show');
     }
 
-   
+
     $scope.closeTaskPopUp = function () {
         MakeData();
         angular.element(document.querySelector('#taskpopUp')).modal('hide');
@@ -222,7 +223,7 @@ function OrderUserTaskManagementController(cboService, commonMessage, $scope, $r
                     $scope.SelectedTaskMasterList.push(ob);
                     ob = {};
                 }
-                
+
             }
         }
         $scope.SaveTask();
@@ -241,7 +242,7 @@ function OrderUserTaskManagementController(cboService, commonMessage, $scope, $r
         try {
             $http({
                 method: 'POST',
-                url: $scope.path +'CreateOrderUserTaskMaster',
+                url: $scope.path + 'CreateOrderUserTaskMaster',
                 data: { 'data': $scope.SelectedTaskMasterList },
                 dataType: 'JSON'
             }).then(function successCallback(response) {
@@ -250,7 +251,7 @@ function OrderUserTaskManagementController(cboService, commonMessage, $scope, $r
                 }
                 else {
                     ShowResult(response.data.Message, 'success');
-                    $scope.GetOrderUserTaskMaster();
+                    $scope.GetSavedOrderUserTaskMaster();
                 }
             }), function errorCallBack(response) {
                 ShowResult(response.data.Message, 'failure');
@@ -287,10 +288,228 @@ function OrderUserTaskManagementController(cboService, commonMessage, $scope, $r
         }
 
     };
-    
+
 
     $scope.MEHDResponsiblePersonList = [];
     // #endregion RP
+
+    //#region User Task
+    $scope.GetOrderUserSelectedTaskMasterPopUp = function () {
+        angular.element(document.querySelector('#usertaskpopUp')).modal('show');
+    }
+
+    $scope.UserSelectedTaskMasterList = [];
+    $scope.GetOrderUserSelectedTaskMaster = function () {
+        $http({
+            method: 'Get',
+            url: $scope.path + "GetOrderUserSelectedTaskMaster?masterId=" + $scope.ModelNew.Id,
+            dataType: 'JSON'
+        }).then(function successCallback(response) {
+            $scope.UserSelectedTaskMasterList = response.data;
+            $scope.GetSalesOrderUserTask();
+        });
+    }
+
+
+    $scope.closeUserTaskPopUp = function () {
+        MakeUserData();
+        angular.element(document.querySelector('#usertaskpopUp')).modal('hide');
+    }
+
+    $scope.refreshTemplateUserTask = function (args) {
+        $("#headuserchk").ejCheckBox({ "change": CheckBoxSelectAllUserTask });
+    };
+
+    function CheckBoxSelectAllUserTask(e) {
+        var ChkOrUnchk = false;
+        if (e.model.checkState === "check") {
+            ChkOrUnchk = true;
+        }
+
+        var filtered = $("#GridUserTask").data("ejGrid").getFilteredRecords();
+        if (angular.isUndefinedOrNull(filtered) || filtered.length == 0) {
+            for (var i = 0; i < $scope.SelectedTaskMasterList.length; i++) {
+                $scope.SelectedTaskMasterList[i].Selected = ChkOrUnchk;
+            }
+        }
+        else {
+            for (var j = 0; j < filtered.length; j++) {
+                filtered[j].CheckBoxSelect = ChkOrUnchk;
+            }
+        }
+        var gridObj = $("#GridUserTask").data("ejGrid");
+        gridObj.refreshContent();
+    };
+    $scope.UserSelectedTaskMasterList = [];
+    function MakeUserData() {
+        for (var i = 0; i < $scope.SelectedTaskMasterList.length; i++) {
+            if ($scope.SelectedTaskMasterList[i].Selected == true) {
+                if (checkExists($scope.UserSelectedTaskMasterList, $scope.SelectedTaskMasterList[i].TaskManagerMasterId) === false) {
+                    var ob = {};
+                    ob.Id = -(Math.floor(Math.random() * 1000000) + 1);
+                    ob.OrderUserTaskManagementMasterId = $scope.ModelNew.Id;
+                    ob.TaskType = $scope.SelectedTaskMasterList[i].TaskType;
+                    ob.TaskDescription = $scope.SelectedTaskMasterList[i].TaskDescription;
+                    ob.TaskPriority = $scope.SelectedTaskMasterList[i].TaskPriority;
+                    ob.TaskCategory = $scope.SelectedTaskMasterList[i].TaskCategory;
+                    ob.TaskDetailDescription = $scope.SelectedTaskMasterList[i].TaskDetailDescription;
+                    ob.TaskManagerMasterId = $scope.SelectedTaskMasterList[i].TaskManagerMasterId;
+                    $scope.UserSelectedTaskMasterList.push(ob);
+                    ob = {};
+                }
+
+            }
+        }
+        $scope.SaveUserTask();
+    }
+
+    $scope.SaveUserTask = function () {
+        try {
+            $http({
+                method: 'POST',
+                url: $scope.path + 'CreateOrderTaskMaster',
+                data: { 'data': $scope.UserSelectedTaskMasterList, 'masterId': $scope.ModelNew.Id },
+                dataType: 'JSON'
+            }).then(function successCallback(response) {
+                if (response.data.Error === true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult(response.data.Message, 'success');
+                    $scope.GetOrderUserSelectedTaskMaster();
+                }
+            }), function errorCallBack(response) {
+                ShowResult(response.data.Message, 'failure');
+            };
+
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
+    };
+    //#endregion User Task
+
+
+
+
+
+    $scope.SelectedSalesOrderList = [];
+    $scope.SalesOrderList = [];
+    $scope.getSalesOrderByProdOrderList = function () {
+        try {
+            $http({
+                method: 'GET',
+                url: $scope.path + 'GetSalesOrderList'
+            }).then(function successCallback(response) {
+                $scope.SalesOrderList = response.data;
+                angular.element(document.querySelector('#SOPopUp')).modal('show');
+            });
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
+    }
+
+    $scope.refreshTemplateSO = function (args) {
+        $("#soheadchk").ejCheckBox({ "change": CheckBoxSelectAllSO });
+    };
+
+    function CheckBoxSelectAllSO(e) {
+        var ChkOrUnchk = false;
+        if (e.model.checkState === "check") {
+            ChkOrUnchk = true;
+        }
+
+        var filtered = $("#GridSOItems").data("ejGrid").getFilteredRecords();
+        if (angular.isUndefinedOrNull(filtered) || filtered.length == 0) {
+            for (var i = 0; i < $scope.SalesOrderList.length; i++) {
+                $scope.SalesOrderList[i].SOFlag = ChkOrUnchk;
+            }
+        }
+        else {
+            for (var j = 0; j < filtered.length; j++) {
+                filtered[j].CheckBoxSelect = ChkOrUnchk;
+            }
+        }
+        var gridObj = $("#GridSOItems").data("ejGrid");
+        gridObj.refreshContent();
+    };
+
+    $scope.selectedSalesOrderList = [];
+    $scope.closeSOPopup = function () {
+        try {
+            for (var i = 0; i < $scope.SalesOrderList.length; i++) {
+                var getRow = $filter("filter")($scope.selectedSalesOrderList, { "selectedSalesOrderList": $scope.SalesOrderList[i].SalesOrderId, "FirstCharacteristicsValueId": $scope.SalesOrderList[i].FirstCharacteristicsValueId });
+                if (getRow.length == 0) {
+                    if ($scope.SalesOrderList[i].Flag == true) {
+                        var ob = {};
+                        ob.SalesOrderId = $scope.SalesOrderList[i].SalesOrderId;
+                        ob.FirstCharacteristicsValueId = $scope.SalesOrderList[i].FirstCharacteristicsValueId;
+
+                        if (checkExistSOList($scope.selectedSalesOrderList, ob.SalesOrderId) === false) {
+                            ob.Id = $scope.SalesOrderList[i].Id == null ? Math.floor(Math.random() * 9) - 10 : $scope.SalesOrderList[i].Id;
+                            ob.SalesOrderId = $scope.SalesOrderList[i].SalesOrderId;
+                            ob.FirstCharacteristicsValueId = $scope.SalesOrderList[i].FirstCharacteristicsValueId;
+                            ob.Remarks = $scope.SalesOrderList[i].Remarks;
+                            ob.OrderUserTaskManagementMasterId = $scope.ModelNew.Id;
+                            $scope.selectedSalesOrderList.push(ob);
+                        }
+                    }
+                }
+            }
+            $scope.SaveSOMap();
+            angular.element(document.querySelector('#SOPopUp')).modal('hide');
+        } catch (e) {
+            ShowResult(e, 'failure', 'SOPopUp');
+        }
+    }
+    function checkExistSOList(list, SalesOrderId) {
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].SalesOrderId === SalesOrderId) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+
+    $scope.SaveSOMap = function () {
+        try {
+
+            if (baseService.arrayLength($scope.selectedSalesOrderList) == 0) {
+                throw "Select Sales Order.";
+            }
+
+            $http({
+                method: 'POST',
+                url: $scope.path +'CreateSOMap',
+                data: { 'datalist': $scope.selectedSalesOrderList, 'masterId': $scope.ModelNew.Id },
+                dataType: 'JSON'
+            }).then(function successCallback(response) {
+                if (response.data.Error === true) {
+                    ShowResult(response.data.Message, 'failure');
+                }
+                else {
+                    ShowResult(response.data.Message, 'success');
+                    $scope.GetSalesOrderUserTask();
+                }
+            }), function errorCallBack(response) {
+                ShowResult(response.data.Message, 'failure');
+            };
+
+        } catch (e) {
+            ShowResult(e, 'failure');
+        }
+    };
+
+    $scope.selectedSalesOrderList = [];
+    $scope.GetSalesOrderUserTask = function () {
+        $http({
+            method: 'Get',
+            url: $scope.path + "GetSalesOrderUserTaskList?masterId=" + $scope.ModelNew.Id,
+            dataType: 'JSON'
+        }).then(function successCallback(response) {
+            $scope.selectedSalesOrderList = response.data;
+        });
+    }
 
 
 }
