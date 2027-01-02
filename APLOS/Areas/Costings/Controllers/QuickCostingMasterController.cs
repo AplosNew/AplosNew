@@ -216,7 +216,7 @@ namespace Aplos.Areas.Costings.Controllers
                             left join hkp.CostingComponent cc on cc.Id = ci.CostingComponentId
                             LEFT OUTER JOIN hkp.CostingCategory AS cat ON cat.Id=ci.CostingCategoryId
                             LEFT join " + TableName + @" o on o.CostingItemId = ci.Id AND o.CostingMasterTemplateId='" + CostingMasterTemplateId + @"'
-                            WHERE ci.CostingComponentId='" + costingComponentId + @"' "+ aND + @"
+                            WHERE ci.CostingComponentId='" + costingComponentId + @"' AND ci.Active=1 " + aND + @"
                             ORDER BY CONVERT(BIT, CASE WHEN isnull(o.Id,'')<>'' THEN 1 ELSE 0 END), ci.Sequence";
 
             return Json(_sqlRepository.GetDataCollection(sql, null), JsonRequestBehavior.AllowGet);
