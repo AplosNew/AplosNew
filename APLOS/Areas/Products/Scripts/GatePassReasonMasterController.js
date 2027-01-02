@@ -17,6 +17,8 @@ function GatePassReasonMasterController(cboService, commonMessage, $scope, $root
         $scope.plantList = result;
     });
 
+    $scope.CatList = [{ Value: 'Personal', Text: 'Personal' }, { Value: 'Official', Text: 'Official' }, { Value: 'Both', Text: 'Both' }];
+
     $scope.searchByList = [
         { value: "Sequence", name: "Sequence" },
         { value: "Code", name: "Code" },

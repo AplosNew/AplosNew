@@ -439,7 +439,7 @@ function OrderUserTaskManagementController(cboService, commonMessage, $scope, $r
             for (var i = 0; i < $scope.SalesOrderList.length; i++) {
                 var getRow = $filter("filter")($scope.selectedSalesOrderList, { "selectedSalesOrderList": $scope.SalesOrderList[i].SalesOrderId, "FirstCharacteristicsValueId": $scope.SalesOrderList[i].FirstCharacteristicsValueId });
                 if (getRow.length == 0) {
-                    if ($scope.SalesOrderList[i].Flag == true) {
+                    if ($scope.SalesOrderList[i].SOFlag == true) {
                         var ob = {};
                         ob.SalesOrderId = $scope.SalesOrderList[i].SalesOrderId;
                         ob.FirstCharacteristicsValueId = $scope.SalesOrderList[i].FirstCharacteristicsValueId;
@@ -461,6 +461,8 @@ function OrderUserTaskManagementController(cboService, commonMessage, $scope, $r
             ShowResult(e, 'failure', 'SOPopUp');
         }
     }
+
+
     function checkExistSOList(list, SalesOrderId) {
         for (var i = 0; i < list.length; i++) {
             if (list[i].SalesOrderId === SalesOrderId) {

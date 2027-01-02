@@ -342,7 +342,7 @@ Where TM.CurrentStatus<>'Closed'";
         [HttpGet, Authorize]
         public ActionResult GetOrderUserSelectedTaskMaster(string masterId)
         {
-            string CmdText = @"Select TM.TaskType,TM.TaskDescription,TM.TaskPriority,TC.UserName TaskCategory,TM.TaskDetailDescription
+            string CmdText = @"Select TM.TaskType,TM.TaskDescription,TM.TaskPriority,TC.UserName TaskCategory,OTM.TaskDetailDescription
 ,OTM.* from dbo.UserTaskManagement OTM 
 LEFT JOIN [dbo].[TaskManagerMaster] TM  ON OTM.TaskManagerMasterId=TM.Id
 LEFT JOIN HKP.TaskCategory TC ON TC.Id=TM.TaskCategoryId
