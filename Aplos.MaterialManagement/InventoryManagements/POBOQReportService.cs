@@ -2101,12 +2101,6 @@ WHERE po.Id='" + POID+@"'";
                     ,HSNC.Code HSNCode
  	                ,CNO.ContractNo
  	                ,CNO.Id ContractId
-                    --,BuyerReferenceNo=STUFF((SELECT DISTINCT ','+moi.BuyerReferenceNo from
-                    --   BOQ boq
-                    --   INNER JOin trn.POBOQMAP xboqMap on boq.Id=xboqMap.BOQDetailId
-		            --   INNER JOIN trn.PurchaseOrderDetail xpod on xpod.Id=xboqMap.PODetailId
-		            --   LEFT OUTER JOIN trn.MasterOrderItem AS moi ON moi.Id=boq.MasterOrderItemId
-                    --           WHERE xpod.Id=pod.Id for xml path(''),TYPE).value('.', 'VARCHAR(MAX)'), 1, 1, '')
 					,PLC.LCRef LCNumber 
                     ,PLC.BenificiaryBank BeneficiaryBank
                     ,PLC.BenificiaryBank OpeningBank
@@ -2142,7 +2136,7 @@ WHERE po.Id='" + POID+@"'";
                     ,PO.PartyId
                     ,POD.RefferenceNo
                     ,POD.RefferenceNo BuyerReferenceNo
-                    ,isnull(PO.DiscountAmount,0) DiscountAmount
+                    ,CAST(ISNULL(PO.DiscountAmount, 0) AS DECIMAL(28, 4)) AS DiscountAmount
                     ,ISNULL(PO.DeliveryInstruction,'') DeliveryInstruction
                     ,ISNULL(PO.SpecialInstruction,'') SpecialInstruction
                     ,Party.UserName VendorName
@@ -2171,24 +2165,24 @@ WHERE po.Id='" + POID+@"'";
                     ,SC.UserName SecondChar
                     ,TC.Id ThirdCharId
                     ,TC.UserName ThirdChar
-                    ,ROUND(POD.TransactionQty, 2) POTransactionQty
-                    ,ROUND(POD.TransactionRate, 4) TransactionRate
-                    ,ROUND((POD.TransactionQty * POD.TransactionRate), 2) AS TrnAmount
-                    ,POD.BaseAmount
-                    ,POD.TotalTaxAmount AS BaseTaxAmount
+                    ,CAST(POD.TransactionQty AS DECIMAL(28, 4)) AS POTransactionQty
+                    ,CAST(POD.TransactionRate AS DECIMAL(28, 4)) AS TransactionRate
+                    ,CAST(POD.TransactionQty * POD.TransactionRate AS DECIMAL(28, 4)) AS TrnAmount
+                    ,CAST(POD.BaseAmount AS DECIMAL(28, 4)) AS BaseAmount
+                    ,CAST(POD.TotalTaxAmount AS DECIMAL(28, 4)) AS BaseTaxAmount
                     ,REPLACE(Convert(VARCHAR(11), POD.DeliveryDate, 106), ' ', '-') AS DeliveryDate
                     ,TaxAmount = (
-                    SELECT SUM(TaxAmount)
+                    SELECT CAST(SUM(TaxAmount) AS DECIMAL(28, 4))
                     FROM [TRN].[PurchaseOrderTax]
                     WHERE InventoryReceiveDetailId = POD.Id
                     )
                     ,ServiceTaxAmount = (
-                    SELECT SUM(TotalTaxAmount)
+                    SELECT CAST(SUM(TotalTaxAmount) AS DECIMAL(28, 4))
                     FROM [TRN].[POService]
                     WHERE InventoryReceiveId = POD.InventoryReceiveId
                     )
                     ,POD.Description
-                    ,POD.ChargesAmount
+                    ,CAST(POD.ChargesAmount AS DECIMAL(28, 4)) AS ChargesAmount
                     ,POD.CountryId
                     ,POCountry.UserName CountryOfOrigin
                     ,POD.Id PurchaseOrderDetailId

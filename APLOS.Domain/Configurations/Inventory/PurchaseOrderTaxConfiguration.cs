@@ -9,8 +9,8 @@ namespace Library.Model.Configurations.Inventory
         public PurchaseOrderTaxConfiguration()
         {
             HasKey(t => t.Id);
-            Property(t => t.Percentage).HasPrecision(18, 10);
-            Property(t => t.TaxAmount).HasPrecision(18, 10);
+            Property(t => t.Percentage).HasPrecision(18, 5);
+            Property(t => t.TaxAmount).HasPrecision(18, 5);
             ToTable(nameof(PurchaseOrderTax), DbSchema.Transaction);
             Ignore(r => r.ModelState);
            // Ignore(r => r.TotalAmount);

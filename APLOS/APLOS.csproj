@@ -5405,6 +5405,7 @@
     <Content Include="Areas\QMS\Views\QualityProcess\DefectPoint.cshtml" />
     <Content Include="Areas\QMS\Views\QualityProcess\AQLMaster.cshtml" />
     <Content Include="Areas\WorkCenters\Views\WorkCenterMaster\WCGroup.cshtml" />
+    <Content Include="Areas\TaskManagement\Views\OrderUserTaskManagement\Aplos.cshtml" />
     <None Include="Reports\HumanResource\Payrolls\PayrollsDataSet.xsd">
       <Generator>MSDataSetGenerator</Generator>
       <LastGenOutput>PayrollsDataSet.Designer.cs</LastGenOutput>
